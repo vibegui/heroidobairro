@@ -77,7 +77,7 @@ export default function LocationHours({ variant = "map", title = "Onde fica", ad
 	);
 	const talk = (phone || whatsapp) && (
 		<div class="lh-block">
-			<h3>Contato</h3>
+			<h3>Fale com a gente</h3>
 			<p class="lh-contact">
 				{phone && (
 					<a href={telLink(phone)}>

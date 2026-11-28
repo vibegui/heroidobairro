@@ -156,7 +156,7 @@ const lamego: Page = {
 		s("About", {
 			variant: "centered",
 			title: "A padaria",
-			text: "A gente abre antes do sol e conhece a maioria dos clientes pelo nome.\n\nO forno é o mesmo há anos e a receita do pão também.",
+			text: "A gente abre às seis e conhece a maioria dos clientes pelo nome.\n\nO pão francês sai do forno a cada hora, até a padaria fechar.",
 			highlights: ["Fornada toda hora", "Encomendas", "Café coado"],
 			photo: "/assets/lab/padaria-1.webp",
 		}),
@@ -220,7 +220,7 @@ const cida: Page = {
 		s("About", {
 			variant: "highlights",
 			title: "O salão",
-			text: "A Cida corta cabelo na Tijuca desde antes de muita cliente nascer.\n\nAqui ninguém sai com pressa: cada horário tem o tempo que precisa.",
+			text: "A Cida corta cabelo na Tijuca há mais de vinte anos.\n\nToda cliente tem hora marcada, então ninguém espera em pé.",
 			highlights: ["Hora marcada", "Produtos profissionais", "Perto do metrô"],
 		}),
 		s("Gallery", {
@@ -499,7 +499,7 @@ const acai = page(
 		}),
 		s("Services", { variant: "list", title: "Cardápio", items: acaiItems }),
 		s("Reviews", { variant: "score", rating: 4.7, reviews: 530, quotes: [{ text: "Açaí grosso de verdade, não é sorvete roxo.", author: "Bruno T." }] }),
-		s("Cta", { variant: "band", title: "Peça antes e retire sem fila", name: "Açaí da Praça", whatsapp: acaiWa, ctaLabel: "Pedir agora" }),
+		s("Cta", { variant: "band", title: "Peça antes e retire sem fila", name: "Açaí da Praça", whatsapp: acaiWa, ctaLabel: "Pedir no WhatsApp" }),
 		s("LocationHours", { variant: "map", title: "Onde fica", address: "Praça Saens Peña, 45 - Tijuca, Rio de Janeiro - RJ", hours: [{ days: "Todos os dias", time: "9h às 22h" }], whatsapp: acaiWa }),
 		s("Footer", { variant: "brand", name: "Açaí da Praça", tagline: "Açaí na Tijuca", address: "Praça Saens Peña, 45 - Tijuca", whatsapp: acaiWa, instagram: "acaidapraca", preview: true }),
 	],
@@ -532,7 +532,7 @@ const linho = page(
 		}),
 		s("Services", {
 			variant: "cards",
-			title: "Na loja",
+			title: "Peças",
 			items: [
 				{ title: "Camisas", description: "Linho puro, em cinco cores." },
 				{ title: "Calças e bermudas", description: "Cintura com elástico ou alfaiataria." },

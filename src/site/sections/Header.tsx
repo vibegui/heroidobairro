@@ -13,13 +13,17 @@ export interface Props {
 	ctaLabel?: string;
 	/** @title Logo (imagem; vem do Instagram da loja quando é um logo de verdade) */
 	logo?: string;
+	/** @title O logo já traz o nome escrito (esconde o nome ao lado; continua para leitores de tela) */
+	logoHasName?: boolean;
 }
 
 /**
  * Top bar: the name, small and in the text face (the hero already sets it big: the name shows big once), + one small contact button.
+ * With a logo, it leads: a square avatar (Instagram's shape) sits in a 40px tile, a wide one is held to the
+ * same optical weight; it keeps its own background, transparent ones get a neutral tile.
  * simple (sticky) · centered (name on top) · bar (brand color).
  */
-export default function Header({ variant = "simple", name, whatsapp, phone, ctaLabel, logo }: Props) {
+export default function Header({ variant = "simple", name, whatsapp, phone, ctaLabel, logo, logoHasName }: Props) {
 	const action = whatsapp ? (
 		<a class="btn btn-sm hd-cta" href={waLink(whatsapp, name)} target="_blank" rel="noopener" aria-label={`${ctaLabel || "WhatsApp"}: ${name}`}>
 			<WhatsIcon /> <span>{ctaLabel || "WhatsApp"}</span>
@@ -32,9 +36,9 @@ export default function Header({ variant = "simple", name, whatsapp, phone, ctaL
 	return (
 		<header class={`hd hd-${variant}`}>
 			<div class="wrap hd-in">
-				<a class={logo ? "logo logo-has-img" : "logo"} href="#top">
-					{logo && <img class="logo-img" src={logo} alt="" height={36} />}
-					<span>{name}</span>
+				<a class={logo ? "logo logo-has-img" : "logo"} href="#top" aria-label={logo && logoHasName ? name : undefined}>
+					{logo && <img class="logo-img" src={logo} alt="" width={40} height={40} />}
+					{!(logo && logoHasName) && <span>{name}</span>}
 				</a>
 				{action}
 			</div>
@@ -48,7 +52,10 @@ export const css = `
 .logo{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none;font:600 15px/1.2 var(--font-body);letter-spacing:0}
 .logo-has-img{display:flex;align-items:center;gap:var(--s3)}
 .logo-has-img span{overflow:hidden;text-overflow:ellipsis}
-.logo-img{flex:none;height:36px;width:auto;max-width:112px;object-fit:contain;border-radius:6px}
+.logo-img{flex:none;width:auto;height:auto;max-height:40px;max-width:112px;min-width:40px;min-height:28px;object-fit:contain;border-radius:min(var(--radius),10px);background:var(--logo-bg);box-shadow:0 0 0 1px var(--line)}
+.hd-bar .logo-img{box-shadow:0 0 0 1px color-mix(in srgb,currentColor 28%,transparent)}
+.hd-centered .logo-has-img{flex-direction:column;gap:var(--s2)}
+.hd-centered .logo-img{max-height:56px;max-width:160px;min-width:56px}
 .hd-cta{flex:none;background:transparent;color:inherit;border-color:var(--line-strong)}
 .hd-cta:hover{border-color:currentColor}
 @media (max-width:420px){.hd-cta span{display:none}.hd-cta{width:44px;min-height:44px;padding:0}}
