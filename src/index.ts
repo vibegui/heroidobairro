@@ -54,6 +54,41 @@ const notFound = () =>
 		{ status: 404, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex" } },
 	);
 
+/** Demo clip and its poster from R2 (media/<file>), with Range so video players can seek. */
+app.get("/media/:file", async (c) => {
+	const file = c.req.param("file");
+	if (!/^[a-z0-9-]+\.(mp4|jpg)$/.test(file) || !c.env.SITES) return notFound();
+	const obj = await c.env.SITES.get(`media/${file}`, { range: c.req.raw.headers, onlyIf: c.req.raw.headers });
+	if (!obj) return notFound();
+	const headers = new Headers({ "content-type": file.endsWith(".mp4") ? "video/mp4" : "image/jpeg", "cache-control": "public, max-age=300", "accept-ranges": "bytes", etag: obj.httpEtag });
+	if (!("body" in obj)) return new Response(null, { status: 304, headers });
+	const r = obj.range as { offset?: number; length?: number } | undefined;
+	if (c.req.header("range") && r) {
+		const start = r.offset ?? 0, len = r.length ?? obj.size - start;
+		headers.set("content-range", `bytes ${start}-${start + len - 1}/${obj.size}`);
+		headers.set("content-length", String(len));
+		return new Response(obj.body, { status: 206, headers });
+	}
+	headers.set("content-length", String(obj.size));
+	return new Response(obj.body, { headers });
+});
+
+app.get("/video", (c) =>
+	c.html(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Herói do Bairro: o clipe</title><meta name="theme-color" content="#ffc116">
+<meta property="og:title" content="Herói do Bairro: o clipe"><meta property="og:image" content="https://${SITE_DOMAIN}/media/heroi-poster.jpg">
+<style>html,body{margin:0;background:#ffc116;color:#433700;color-scheme:light;font:600 16px/1.4 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 40px}h1{font:900 clamp(28px,6vw,56px)/1 system-ui,sans-serif;text-transform:uppercase;margin:0 0 16px;letter-spacing:-.5px}
+video{display:block;width:100%;aspect-ratio:16/9;background:#052e13;border-radius:16px;box-shadow:0 12px 40px #43370033}
+a.cta{display:inline-flex;gap:8px;align-items:center;margin-top:20px;background:#fff;color:#433700;text-decoration:none;padding:12px 20px;border-radius:99px;font-weight:800}
+p{margin:16px 0 0}</style></head><body><main>
+<h1>Seu bairro precisa de você.</h1>
+<video controls playsinline preload="metadata" poster="/media/heroi-poster.jpg" src="/media/heroi-clipe.mp4"></video>
+<p>Feito em um dia no Builders Day Rio 2026, com IA do roteiro à música.</p>
+<a class="cta" href="https://wa.me/5521923696556?text=Oi!%20Quero%20ser%20her%C3%B3i%20do%20meu%20bairro">Começar no WhatsApp</a>
+</main></body></html>`),
+);
+
 // GET / on the main hosts: the landing in public/ (the Worker runs first on "/", see wrangler.jsonc).
 // The rest of public/ is served by wrangler "assets" before the Worker.
 app.get("/", (c) => (c.env.ASSETS ? c.env.ASSETS.fetch(c.req.raw) : c.notFound()));
