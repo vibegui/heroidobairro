@@ -11,7 +11,9 @@
 	// The webhook stays on *.workers.dev (registered at Tyxter).
 	"routes": [
 		{ "pattern": "heroidobairro.com.br", "custom_domain": true },
-		{ "pattern": "www.heroidobairro.com.br", "custom_domain": true }
+		{ "pattern": "www.heroidobairro.com.br", "custom_domain": true },
+		// One site per shop: <slug>.heroidobairro.com.br. Needs a proxied wildcard DNS record (* AAAA 100::).
+		{ "pattern": "*.heroidobairro.com.br/*", "zone_name": "heroidobairro.com.br" }
 	],
 	"vars": {
 		"TYXTER_PHONE_NUMBER_ID": "cmtqa5qpm004d01pqk8ghtds6",
