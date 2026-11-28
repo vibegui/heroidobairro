@@ -239,8 +239,8 @@ test("open now: PT-BR day ranges and times, overnight spans, next opening", () =
 	// 2026-11-30 is a Monday.
 	const at = (d: number, h: number, m = 0) => new Date(2026, 10, 30 + d, h, m);
 	expect(openStatus(hours, at(0, 10))).toMatchObject({ open: true, label: "Aberto agora · fecha às 20h" });
-	expect(openStatus(hours, at(0, 5, 30))).toMatchObject({ open: false, label: "Fechado agora · abre às 6h" });
-	expect(openStatus(hours, at(-2, 21))).toMatchObject({ open: false, label: "Fechado agora · abre seg às 6h" }); // Saturday night → Monday
+	expect(openStatus(hours, at(0, 5, 30))).toMatchObject({ open: false, label: "Fechado · abre às 6h" });
+	expect(openStatus(hours, at(-2, 21))).toMatchObject({ open: false, label: "Fechado · abre seg às 6h" }); // Saturday night → Monday
 	expect(openStatus([{ days: "Sexta e sábado", time: "12h à 0h" }], new Date(2026, 11, 5, 23, 30))).toMatchObject({ open: true, label: "Aberto agora · fecha à meia-noite" });
 	// Saturday 1h30, still Friday's night: "17h às 2h".
 	expect(openStatus([{ days: "Sexta e sábado", time: "17h às 2h" }], new Date(2026, 11, 5, 1, 30))).toMatchObject({ open: true, label: "Aberto agora · fecha às 2h" });
@@ -248,7 +248,7 @@ test("open now: PT-BR day ranges and times, overnight spans, next opening", () =
 	expect(openStatus([{ days: "Todos os dias", time: "Aberto 24h" }], at(0, 3))).toMatchObject({ open: true, label: "Aberto 24 horas" });
 	expect(openStatus([{ days: "Seg a Sex", time: "7h às 12h" }], at(0, 9))).toMatchObject({ label: "Aberto agora · fecha ao meio-dia" });
 	expect(openStatus([{ days: "segunda-feira", time: "07:00–20:00" }], at(0, 19, 59))!.open).toBe(true);
-	expect(openStatus([{ days: "Seg a Sex", time: "9h às 12h, 14h às 18h" }], at(0, 13))).toMatchObject({ open: false, label: "Fechado agora · abre às 14h" });
+	expect(openStatus([{ days: "Seg a Sex", time: "9h às 12h, 14h às 18h" }], at(0, 13))).toMatchObject({ open: false, label: "Fechado · abre às 14h" });
 	expect(openStatus([{ days: "Feriados", time: "sob consulta" }], at(0, 10))).toBeNull();
 });
 

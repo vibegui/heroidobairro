@@ -50,10 +50,10 @@ const COPY: Record<Name, Schema> = {
 	Header: obj({ variant: variant("simple", "centered", "bar"), ctaLabel: str }),
 	Hero: obj({ variant: variant("photo", "split", "centered", "minimal", "card"), eyebrow: str, title: str, subtitle: str, ctaLabel: str }, ["title"]),
 	Services: obj(
-		{ variant: variant("cards", "list", "icons", "menu"), eyebrow: str, title: str, items: arr(obj({ title: str, description: str, price: str, icon: str }, ["title"])) },
+		{ variant: variant("cards", "list", "icons", "menu"), title: str, items: arr(obj({ title: str, description: str, price: str }, ["title"])) },
 		["items"],
 	),
-	About: obj({ variant: variant("split", "centered", "highlights"), eyebrow: str, title: str, text: str, highlights: arr(str) }, ["text"]),
+	About: obj({ variant: variant("split", "centered", "highlights"), title: str, text: str, highlights: arr(str) }, ["text"]),
 	Gallery: obj({ variant: variant("mosaic", "grid", "strip"), title: str }),
 	Reviews: obj({ variant: variant("cards", "spotlight", "score"), title: str }),
 	LocationHours: obj({ variant: variant("map", "cards", "banner"), title: str }),
@@ -62,11 +62,15 @@ const COPY: Record<Name, Schema> = {
 	Custom: obj({ html: long, css: long }, ["html"]),
 };
 
+const EMOJI_RE = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]/gu;
+
 /** Drop unknown keys and wrong types; undefined when a required field is missing. */
 function clean(v: unknown, s: Schema): unknown {
 	if (s.type === "string") {
-		if (typeof v !== "string" || !v.trim() || (s.enum && !s.enum.includes(v))) return undefined;
-		return v.trim().slice(0, s.max ?? 600);
+		if (typeof v !== "string" || (s.enum && !s.enum.includes(v))) return undefined;
+		// Model copy never carries emoji (they render differently on every phone and read as template).
+		const t = s.enum ? v : v.replace(EMOJI_RE, "").replace(/[ \t]{2,}/g, " ").trim();
+		return t ? t.slice(0, s.max ?? 600) : undefined;
 	}
 	if (s.type === "number") return typeof v === "number" && Number.isFinite(v) ? v : undefined;
 	if (s.type === "boolean") return typeof v === "boolean" ? v : undefined;
@@ -405,7 +409,7 @@ ${JSON.stringify(Object.fromEntries(NAMES.map((n) => [type(n), COPY[n]])))}
 Variantes:
 - Header: simple (barra fixa) · centered (nome centralizado) · bar (barra na cor da marca)
 - Hero: photo (foto em tela cheia) · split (texto e foto) · card (foto com cartão por cima) · centered (sem foto, cor ou textura da personalidade) · minimal (só tipografia). photo, split e card só se houver foto.
-- Services: cards · list (linhas, preço à direita) · icons (grade numerada) · menu (cardápio, bom pra comida)
+- Services: cards (grade) · list (linhas, preço à direita) · icons (igual a cards) · menu (cardápio com pontilhado, bom pra comida)
 - About: split (texto e foto) · centered (frase de abertura grande) · highlights (texto e destaques em blocos)
 - Gallery (precisa de 5 fotos ou mais): mosaic · grid · strip (carrossel)
 - Reviews (precisa de nota boa ou depoimentos): cards · spotlight (um depoimento grande) · score (nota em destaque)
@@ -419,7 +423,8 @@ Telefone, WhatsApp, endereço, horários, fotos, nota e depoimentos o sistema pr
 Como escrever:
 - Português do Brasil falado, direto, como o dono falaria com um cliente no balcão. Nada de travessão, nada de frase de efeito, nada de "experiência", "qualidade", "excelência", "paixão", "o melhor da região".
 - Título do Hero: até 7 palavras, concreto (o que tem ali, a que horas, pra quem). Ruim: "Sabor que encanta". Bom: "Pão quentinho desde as seis".
-- eyebrow só quando ajuda (ex.: "Padaria · Méier"). Não ponha eyebrow em toda seção.
+- eyebrow do Hero: o tipo de negócio e o bairro (ex.: "Padaria · Méier"). Nas outras seções, não escreva eyebrow.
+- Não use emoji em nenhum texto, nem como ícone, nem enfeite.
 - Services: 3 a 6 itens reais pro tipo de negócio, com descrição de uma linha. Preço só se estiver nos dados.
 - About: 2 parágrafos curtos (separe com \\n\\n). Nunca invente história, ano de fundação, nomes, prêmios ou números.
 - highlights: até 4, de 1 a 3 palavras, sem fato inventado.

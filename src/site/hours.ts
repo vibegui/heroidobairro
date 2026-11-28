@@ -80,17 +80,53 @@ export function openStatus(hours: DayHours[], now: Date): { open: boolean; label
 	for (const [a, b] of table[today]!) {
 		if (b - a >= 1440) return { open: true, label: "Aberto 24 horas", today };
 		if (t >= a && t < b) return { open: true, label: `Aberto agora · fecha ${at(b)}`, today };
-		if (t < a) return { open: false, label: `Fechado agora · abre ${at(a)}`, today };
+		if (t < a) return { open: false, label: `Fechado · abre ${at(a)}`, today };
 	}
 	for (let i = 1; i <= 7; i++) {
 		const next = table[(today + i) % 7]![0];
-		if (next) return { open: false, label: `Fechado agora · abre ${i === 1 ? "amanhã" : ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][(today + i) % 7]} ${at(next[0])}`, today };
+		if (next) return { open: false, label: `Fechado · abre ${i === 1 ? "amanhã" : ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][(today + i) % 7]} ${at(next[0])}`, today };
 	}
-	return { open: false, label: "Fechado agora", today };
+	return { open: false, label: "Fechado", today };
+}
+
+/** Day indexes (0 = domingo) a "days" label covers ("Seg a Sex", "Sexta e sábado", "Todos os dias"). Self-contained (inlined). */
+export function dayIndexes(label: string): number[] {
+	const DAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
+	const t = label
+		.toLowerCase()
+		.normalize("NFD")
+		.replace(/[̀-ͯ]/g, "");
+	if (/todos|diariamente|todo dia/.test(t)) return [0, 1, 2, 3, 4, 5, 6];
+	const idx = (w: string) => DAYS.indexOf(w.slice(0, 3));
+	const out: number[] = [];
+	const words = t.match(/[a-z]+/g) || [];
+	for (let i = 0; i < words.length; i++) {
+		const a = idx(words[i]!);
+		if (a < 0) continue;
+		if (words[i + 1] === "a" && words[i + 2] && idx(words[i + 2]!) >= 0) {
+			const b = idx(words[i + 2]!);
+			for (let d = a; ; d = (d + 1) % 7) {
+				out.push(d);
+				if (d === b) break;
+			}
+			i += 2;
+		} else out.push(a);
+	}
+	return out;
+}
+
+/** "08:00–18:00" → "8h às 18h", "12h à 0h" → "12h à meia-noite". Display only; parsing reads the raw text. */
+export function prettyTime(time: string): string {
+	const h = (hh: string, mm?: string) => `${Number(hh)}h${mm && mm !== "00" ? mm : ""}`;
+	return time
+		.replace(/(\d{1,2}):(\d{2})\s*[–—-]\s*(\d{1,2}):(\d{2})/g, (_, a, b, c, d) => `${h(a, b)} às ${h(c, d)}`)
+		.replace(/(^|\s)(?:às|as|à|a)\s+(?:0|00|24)(?::00|h)?(?=\s|$|,)/gi, "$1à meia-noite")
+		.replace(/(^|\s)às\s+12h(?=\s|$|,)/g, "$1ao meio-dia");
 }
 
 /**
- * Inline script: fills every [data-open] inside a [data-hours] element with the status.
+ * Inline script: fills every [data-open] inside a [data-hours] element with the status, and marks
+ * today's row ([data-days]) in the hours tables.
  * `__name` shim: wrangler bundles with esbuild keepNames, which wraps inner functions in __name(...).
  */
-export const OPEN_SCRIPT = `(function(){var __name=function(f){return f};var openStatus=${openStatus.toString()};var now=new Date();document.querySelectorAll("[data-hours]").forEach(function(el){try{var s=openStatus(JSON.parse(el.getAttribute("data-hours")),now);if(!s)return;el.querySelectorAll("[data-open]").forEach(function(o){o.textContent=s.label;o.classList.add(s.open?"is-open":"is-closed");o.hidden=false});}catch(e){}});})();`;
+export const OPEN_SCRIPT = `(function(){var __name=function(f){return f};var openStatus=${openStatus.toString()};var dayIndexes=${dayIndexes.toString()};var now=new Date();document.querySelectorAll("[data-hours]").forEach(function(el){try{var s=openStatus(JSON.parse(el.getAttribute("data-hours")),now);if(!s)return;el.querySelectorAll("[data-open]").forEach(function(o){o.textContent=s.label;o.classList.add(s.open?"is-open":"is-closed");o.hidden=false});}catch(e){}});document.querySelectorAll("[data-days]").forEach(function(r){try{if(dayIndexes(r.getAttribute("data-days")).indexOf(now.getDay())>=0)r.classList.add("is-today")}catch(e){}});})();`;

@@ -1,11 +1,11 @@
-import { Actions, mapsSearch, PinIcon, RatingChip, trusted } from "../ui.tsx";
+import { Actions, mapsSearch } from "../ui.tsx";
 
 export interface Props {
 	/** @title Variação */
 	variant?: "photo" | "split" | "centered" | "minimal" | "card";
 	/** @title Nome do negócio */
 	name: string;
-	/** @title Rótulo acima do título (ex.: Padaria · Tijuca) */
+	/** @title Tipo e bairro (ex.: Padaria · Tijuca), mostrado embaixo do nome */
 	eyebrow?: string;
 	/** @title Título */
 	title: string;
@@ -40,14 +40,25 @@ export interface Props {
 const NEEDS_PHOTO = ["photo", "split", "card"];
 
 /**
- * First screen. photo (full-bleed) · split (text + image) · centered (brand color, no photo needed)
- * · minimal (big type) · card (photo with a floating card). Photo variants fall back to centered.
+ * First screen. The business leads: its NAME is the h1, the title is the line that sells, and what
+ * it is, where and whether it's open sit right under the button, so nobody scrolls to find out
+ * what the place is. photo (photo with the copy on it) · split (copy | photo) · card (photo with a
+ * card) · centered (no photo: color or texture) · minimal (type only). Photo variants fall back to centered.
  */
 export default function Hero(p: Props) {
 	const want = p.variant ?? (p.photo ? "photo" : "centered");
 	const v = !p.photo && NEEDS_PHOTO.includes(want) ? "centered" : want;
-	const facts = (p.address || p.hours?.length) && (
-		<ul class="hero-facts" data-hours={p.hours?.length ? JSON.stringify(p.hours) : undefined}>
+	const long = p.name.length > 24 ? " hero-long" : "";
+	const sub = p.subtitle && v !== "photo" && v !== "card";
+	// "Restaurante italiano · Copacabana" + an address that already says Copacabana: the bairro once.
+	const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+	const kind = p.eyebrow
+		?.split("·")
+		.map((x) => x.trim())
+		.filter((x, i) => x && !(i > 0 && p.address && norm(p.address).includes(norm(x))))
+		.join(" · ");
+	const meta = (p.address || p.hours?.length) && (
+		<ul class="hero-meta" data-hours={p.hours?.length ? JSON.stringify(p.hours) : undefined}>
 			{p.hours?.length ? (
 				<li class="hero-open">
 					<span class="open-now" data-open hidden />
@@ -55,7 +66,6 @@ export default function Hero(p: Props) {
 			) : null}
 			{p.address && (
 				<li>
-					<PinIcon />
 					<a href={p.mapsUrl || mapsSearch(p.address)} target="_blank" rel="noopener">
 						{p.address}
 					</a>
@@ -63,17 +73,18 @@ export default function Hero(p: Props) {
 			)}
 		</ul>
 	);
+	const photo = v === "photo" || v === "card";
 	return (
-		<section id="top" class={`hero hero-${v}`}>
-			{(v === "photo" || v === "card") && <img class="hero-bg" src={p.photo} alt="" fetchpriority="high" />}
+		<section id="top" class={`hero hero-${v}${long}`}>
+			{photo && <img class="hero-bg" src={p.photo} alt={p.name} fetchpriority="high" />}
 			<div class="wrap hero-in">
 				<div class="hero-copy">
-					{p.eyebrow && <p class="eyebrow">{p.eyebrow}</p>}
-					<h1>{p.title}</h1>
-					{p.subtitle && <p class="lead">{p.subtitle}</p>}
+					{kind && <p class="hero-kind">{kind}</p>}
+					<h1>{p.name}</h1>
+					{p.title && p.title !== p.name && <p class="hero-title">{p.title}</p>}
+					{sub && <p class="lead">{p.subtitle}</p>}
 					<Actions {...p} />
-					{trusted(p.rating, p.reviews) && <RatingChip rating={p.rating} reviews={p.reviews} />}
-					{facts}
+					{meta}
 				</div>
 				{v === "split" && <img class="hero-img" src={p.photo} alt={p.name} fetchpriority="high" />}
 			</div>
@@ -83,40 +94,42 @@ export default function Hero(p: Props) {
 
 export const css = `
 .hero{position:relative;overflow:hidden;isolation:isolate}
-.hero h1{font-size:var(--h1);max-width:14ch;overflow-wrap:break-word;hyphens:auto}
-.hero .lead{max-width:40ch}
-.hero .actions{margin-top:calc(var(--space)*4)}
-.hero-facts{list-style:none;display:flex;flex-wrap:wrap;gap:var(--space) calc(var(--space)*3);margin:calc(var(--space)*2.5) 0 0;padding:0;font-size:15px}
-.hero-facts li{display:flex;align-items:center;gap:8px;min-width:0}
-.hero-facts a{overflow-wrap:anywhere}
-.hero-open:has([hidden]){display:none}
-.hero-facts svg{flex:none;width:18px;height:18px;opacity:.8}
-.hero-facts a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
-.hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
-.hero-photo{display:flex;align-items:flex-end;min-height:min(88svh,800px);padding:calc(var(--space)*16) 0 calc(var(--space)*8);background:var(--text);color:var(--on-photo)}
-.hero-photo::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 15%,color-mix(in srgb,var(--scrim) 62%,transparent) 50%,var(--scrim))}
-.hero-photo h1,.hero-photo .lead{text-shadow:0 2px 24px color-mix(in srgb,var(--scrim) 70%,transparent)}
-.hero-photo .eyebrow{color:inherit;opacity:.9}
-.hero-photo .btn-main,.hero-centered .btn-main{background:var(--accent);color:var(--accent-contrast)}
-.hero-split{background:var(--tint);padding:calc(var(--space)*7) 0 calc(var(--space)*8)}
-.hero-split .hero-in{display:grid;gap:calc(var(--space)*5);align-items:center}
-.hero-img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--img-r);box-shadow:var(--shadow)}
-.hero-centered{background:var(--primary);color:var(--primary-contrast);text-align:center;padding:calc(var(--space)*13) 0}
-.hero-centered .eyebrow{color:inherit;opacity:.85}
-.hero-centered h1,.hero-centered .lead{margin-inline:auto}
-.hero-centered .actions,.hero-centered .hero-facts{justify-content:center}
-.hero-minimal{padding:calc(var(--space)*11) 0 calc(var(--space)*10);border-bottom:1px solid var(--line)}
-.hero-minimal h1{font-size:calc(var(--h1)*1.18);max-width:12ch;letter-spacing:calc(var(--h-tr) - .015em)}
-.hero-minimal h1::after{content:"";display:block;width:96px;height:6px;margin-top:calc(var(--space)*3);background:var(--accent)}
-.hero-minimal .lead{font-size:clamp(19px,2.4vw,24px)}
-.hero-card{display:flex;align-items:flex-end;min-height:min(94svh,820px);padding:calc(var(--space)*36) 0 calc(var(--space)*4);background:var(--text)}
-.hero-card .hero-copy{max-width:600px;padding:calc(var(--space)*4);border-radius:var(--card-r);background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
-.hero-card h1{font-size:calc(var(--h1)*.66)}
+.hero-copy{max-width:600px}
+.hero-kind{margin:0 0 var(--s3);font-size:15px;font-weight:600;opacity:.8}
+.hero h1{font-size:var(--h1);max-width:12ch;overflow-wrap:break-word}
+.hero-long h1{font-size:calc(var(--h1)*.68);max-width:16ch}
+.hero-title{margin:var(--s4) 0 0;max-width:36ch;font:400 clamp(18px,1.8vw,21px)/1.5 var(--font-body)}
+.hero .lead{margin-top:var(--s2);max-width:42ch;font-size:16px;opacity:.85}
+.hero .actions{margin-top:var(--s5)}
+.hero-meta{list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s5);margin:var(--s4) 0 0;padding:0;font-size:15px;line-height:1.45}
+.hero-meta li{margin:0;padding:0;min-width:0}
+.hero-meta li::marker{content:none}
+.hero-meta li:has(.open-now[hidden]){display:none}
+.hero-meta a{overflow-wrap:anywhere}
+/* photo: on phones the photo sits on top and the copy below it, on the page color; from 860px the photo fills the screen and the copy sits left over a scrim that only darkens behind it */
+.hero-photo,.hero-card{display:grid;background:var(--bg);color:var(--text)}
+.hero-photo .hero-bg,.hero-card .hero-bg{width:100%;height:min(50svh,460px);object-fit:cover}
+.hero-photo .hero-in,.hero-card .hero-in{padding-block:var(--s5) var(--s6)}
+.hero-split{background:var(--tint);padding:var(--s7) 0}
+.hero-split .hero-in{display:grid;gap:var(--s6);align-items:center}
+.hero-img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--img-r)}
+.hero-centered{background:var(--primary);color:var(--primary-contrast);padding:var(--s9) 0 var(--s8)}
+.hero-centered .btn-main{background:var(--primary-contrast);color:var(--primary)}
+.hero-centered .btn-ghost{color:var(--primary-contrast)}
+.hero-minimal{padding:var(--s9) 0 var(--s8);border-bottom:1px solid var(--line)}
+.hero-minimal h1{font-size:calc(var(--h1)*1.08)}
 @media (min-width:860px){
-.hero-split .hero-in{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:calc(var(--space)*8)}
-.hero-split h1{font-size:min(var(--h1),6.6vw)}
-.hero-split .hero-img{aspect-ratio:4/5;max-height:660px}
-.hero-card{padding-bottom:calc(var(--space)*8)}
-.hero-card .hero-copy{padding:calc(var(--space)*6)}
+.hero-photo,.hero-card{display:flex;align-items:flex-end;min-height:min(calc(100svh - 61px),840px);color:var(--on-photo)}
+.hero-photo .hero-bg,.hero-card .hero-bg{position:absolute;inset:0;height:100%;z-index:-2}
+.hero-photo::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,color-mix(in srgb,var(--scrim) 92%,transparent) 0%,color-mix(in srgb,var(--scrim) 60%,transparent) 34%,transparent 64%),linear-gradient(0deg,color-mix(in srgb,var(--scrim) 50%,transparent),transparent 40%)}
+.hero-photo .hero-in,.hero-card .hero-in{width:100%;padding-block:var(--s8) var(--s7)}
+.hero-photo .btn-main{background:var(--on-photo);color:var(--hb-ink)}
+.hero-photo .btn-ghost{color:var(--on-photo)}
+.hero-card .hero-copy{padding:var(--s7) var(--s6);border-radius:var(--card-r);background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.hero-card h1{font-size:calc(var(--h1)*.66)}
+.hero-split{padding:var(--s8) 0}
+.hero-split .hero-in{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s8)}
+.hero-split h1{font-size:min(var(--h1),6.4vw)}
+.hero-split .hero-img{aspect-ratio:4/5;max-height:640px}
 }
 `;

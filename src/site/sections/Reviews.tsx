@@ -1,4 +1,4 @@
-import { Stars, trusted } from "../ui.tsx";
+import { RatingLine, trusted } from "../ui.tsx";
 
 /** @titleBy author */
 export interface Quote {
@@ -29,93 +29,78 @@ export interface Props {
 const fmt = (n: number) => n.toFixed(1).replace(".", ",");
 
 /**
- * Google rating + real quotes (generate.ts never invents them). cards · spotlight (one big quote) · score (big number panel).
+ * Real quotes lead (generate.ts never invents them); the Google rating is one quiet line under them.
+ * cards / score (title beside a column of quotes) · spotlight (one quote at display size, then the rest).
  * A low or thin rating (below 4,0, or under 10 reviews) is left out; with no quotes either, the section doesn't render.
  */
-export default function Reviews({ variant = "cards", title = "O que dizem no Google", rating: raw, reviews, mapsUrl, quotes = [] }: Props) {
+export default function Reviews({ variant = "cards", title = "Avaliações", rating: raw, reviews, mapsUrl, quotes = [] }: Props) {
 	const rating = trusted(raw, reviews) ? raw : undefined;
 	if (!rating && !quotes.length) return "";
-	const count = (
-		<small>
-			{reviews ? `${reviews} avaliações no Google` : "no Google"}
-			{mapsUrl && (
-				<>
-					{" · "}
-					<a href={mapsUrl} target="_blank" rel="noopener">
-						ver todas
-					</a>
-				</>
-			)}
-		</small>
+	const line = <RatingLine rating={rating} reviews={reviews} href={mapsUrl} />;
+	const item = (q: Quote) => (
+		<li>
+			<blockquote>{q.text}</blockquote>
+			{q.author && <cite>{q.author}</cite>}
+		</li>
 	);
-	const score = !!rating && (
-		<div class="rv-score">
-			<b>{fmt(rating)}</b>
-			<div>
-				<Stars rating={rating} />
-				{count}
-			</div>
-		</div>
-	);
-	const list = (qs: Quote[]) =>
-		qs.length > 0 && (
-			<ul class="rv-quotes">
-				{qs.map((q) => (
-					<li>
-						<blockquote>“{q.text}”</blockquote>
-						{q.author && <cite>{q.author}</cite>}
-					</li>
-				))}
-			</ul>
+	if (!quotes.length)
+		return (
+			<section id="avaliacoes" class="sec rv rv-only">
+				<div class="wrap">
+					<h2>{title}</h2>
+					<p class="rv-stat">
+						<b>{fmt(rating!)}</b> de 5
+					</p>
+					{line}
+				</div>
+			</section>
 		);
-	if (variant === "spotlight" && quotes[0])
+	if (variant === "spotlight")
 		return (
 			<section id="avaliacoes" class="sec rv rv-v-spotlight">
 				<div class="wrap">
-					{rating && <Stars rating={rating} />}
-					<blockquote class="rv-big">“{quotes[0].text}”</blockquote>
-					{quotes[0].author && <cite>{quotes[0].author}</cite>}
-					{rating && (
-						<p class="rv-line">
-							<b>{fmt(rating)}</b> · {count}
-						</p>
-					)}
-					{list(quotes.slice(1, 3))}
+					<figure class="rv-big">
+						<blockquote>{quotes[0]!.text}</blockquote>
+						{quotes[0]!.author && <figcaption>{quotes[0]!.author}</figcaption>}
+					</figure>
+					{quotes.length > 1 && <ul class="rv-quotes rv-small">{quotes.slice(1, 3).map(item)}</ul>}
+					{line}
 				</div>
 			</section>
 		);
 	return (
-		<section id="avaliacoes" class={`sec sec-tint rv rv-v-${variant}`}>
-			<div class={`wrap${variant === "score" && rating && quotes.length ? " rv-two" : ""}`}>
-				<div>
+		<section id="avaliacoes" class="sec rv rv-v-list">
+			<div class="wrap rv-two">
+				<div class="rv-head">
 					<h2>{title}</h2>
-					{score}
+					{line}
 				</div>
-				{list(quotes)}
+				<ul class="rv-quotes">{quotes.slice(0, 4).map(item)}</ul>
 			</div>
 		</section>
 	);
 }
 
 export const css = `
-.rv .stars{font-size:24px}
-.rv-score{display:flex;align-items:center;gap:calc(var(--space)*2.25);margin-bottom:calc(var(--space)*4)}
-.rv-score>b{font:var(--h-w) 76px/1 var(--font-heading);letter-spacing:var(--h-tr);color:var(--primary)}
-.rv-score .stars{display:block;margin-bottom:6px}
-.rv small{color:var(--muted);font-size:15px}
-.rv-quotes{list-style:none;margin:0;padding:0;display:grid;gap:calc(var(--space)*2);grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
-.rv-quotes li{padding:calc(var(--space)*3.25);border-radius:var(--card-r);background:var(--card-bg);border:var(--card-bd);box-shadow:var(--shadow-sm)}
-.rv blockquote{margin:0;font:var(--h-w) 20px/1.42 var(--font-heading);letter-spacing:calc(var(--h-tr)/2)}
-.rv cite{display:block;margin-top:calc(var(--space)*1.75);font-style:normal;color:var(--muted);font-size:15px}
-.rv-v-spotlight{text-align:center}
-.rv-v-spotlight .rv-big{max-width:24ch;margin:calc(var(--space)*3) auto 0;font:var(--h-w) clamp(28px,4.4vw,52px)/1.18 var(--font-heading);text-wrap:balance}
-.rv-v-spotlight .stars{font-size:28px}
-.rv-line{margin:calc(var(--space)*3) 0 calc(var(--space)*6);color:var(--muted)}
-.rv-line b{color:var(--text)}
-.rv-v-spotlight .rv-quotes{text-align:left;max-width:860px;margin:0 auto}
-.rv-v-score .rv-score{flex-direction:column;align-items:flex-start;gap:calc(var(--space)*1.5);padding:calc(var(--space)*4);border-radius:var(--card-r);background:var(--primary);color:var(--primary-contrast)}
-.rv-v-score .rv-score>b{font-size:108px;color:inherit}
-.rv-v-score .rv-score small{color:inherit;opacity:.85}
-.rv-v-score .rv-quotes{grid-template-columns:1fr}
-@media (min-width:860px){.rv-two{display:grid;grid-template-columns:.8fr 1.2fr;gap:calc(var(--space)*8);align-items:start}}
+.rv-quotes{list-style:none;margin:0;padding:0}
+.rv-quotes li{padding:var(--s5) 0;border-top:1px solid var(--line)}
+.rv-quotes li:first-child{border-top:0;padding-top:0}
+.rv blockquote{margin:0;font:var(--h-w) clamp(21px,2.2vw,26px)/1.35 var(--font-heading);letter-spacing:calc(var(--h-tr)/2);quotes:"“" "”"}
+.rv blockquote::before{content:open-quote}
+.rv blockquote::after{content:close-quote}
+.rv cite,.rv figcaption{display:block;margin-top:var(--s3);font:normal 500 15px var(--font-body);color:var(--muted)}
+.rv-head .rating-line{margin-top:calc(var(--s6)*-1 + var(--s3))}
+.rv-two{display:grid;gap:var(--s6)}
+.rv-stat{margin:0 0 var(--s4);font-size:clamp(20px,2.4vw,26px)}
+.rv-stat b{font:var(--h-w) 1.6em/1 var(--font-heading)}
+.rv-big{margin:0 0 var(--s7);max-width:30ch}
+.rv-big blockquote{font-size:clamp(28px,4.2vw,52px);line-height:1.15;text-wrap:balance}
+.rv-small{display:grid;gap:0 var(--s7);margin-bottom:var(--s6)}
+.rv-small li:first-child{border-top:1px solid var(--line);padding-top:var(--s5)}
+.rv-v-spotlight .rv-small blockquote{font-size:clamp(19px,1.8vw,21px)}
+@media (min-width:860px){
+.rv-two{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:var(--s8);align-items:start}
+.rv-head{position:sticky;top:96px}
+.rv-small{grid-template-columns:1fr 1fr}
+}
 `;

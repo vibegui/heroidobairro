@@ -71,20 +71,16 @@ export default function Footer({ variant = "dark", name, tagline, address, phone
 }
 
 export const css = `
-.ft{padding-top:calc(var(--space)*7)}
+.ft{padding-top:var(--s8)}
 .ft-dark{background:var(--text);color:var(--bg)}
 .ft-light{background:var(--surface);color:var(--text);border-top:1px solid var(--line)}
 .ft-brand{background:var(--primary);color:var(--primary-contrast)}
-.ft-in{display:grid;gap:calc(var(--space)*3)}
-.ft-name{margin:0;font:var(--h-w) clamp(26px,3.4vw,36px)/1.05 var(--font-heading);letter-spacing:var(--h-tr);text-transform:var(--h-case)}
-.ft-tag{margin:var(--space) 0 0;opacity:.7}
-.ft-links{list-style:none;margin:0;padding:0;display:grid;gap:calc(var(--space)*1.25)}
-.ft-links a{text-decoration:none;opacity:.85}
-.ft-links a:hover{opacity:1;text-decoration:underline}
-.ft-copy{margin-top:calc(var(--space)*5);padding-top:calc(var(--space)*2.5);padding-bottom:calc(var(--space)*3.5);border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);font-size:14px;opacity:.65}
-.ft-brand .ft-in{text-align:center;justify-items:center}
-.ft-brand .ft-name{font-size:clamp(34px,6vw,64px)}
-.ft-brand .ft-links{grid-auto-flow:row;justify-items:center}
-.ft-brand .ft-copy{text-align:center}
-@media (min-width:760px){.ft-dark .ft-in,.ft-light .ft-in{grid-template-columns:1fr auto;align-items:start}.ft-links{justify-items:end;text-align:right}.ft-brand .ft-links{grid-auto-flow:column;gap:calc(var(--space)*4)}}
+.ft-in{display:grid;gap:var(--s6)}
+.ft-name{margin:0;font:var(--h-w) clamp(26px,3.2vw,36px)/1.05 var(--font-heading);letter-spacing:var(--h-tr);text-transform:var(--h-case)}
+.ft-tag{margin:var(--s2) 0 0;opacity:.72}
+.ft-links{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
+.ft-links a{display:inline-flex;min-height:32px;align-items:center;text-decoration:none}
+.ft-links a:hover{text-decoration:underline}
+.ft-copy{margin-top:var(--s7);padding-top:var(--s4);padding-bottom:var(--s5);border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);font-size:14px;opacity:.7}
+@media (min-width:760px){.ft-in{grid-template-columns:1fr auto;align-items:start}.ft-links{justify-items:end;text-align:right}}
 `;

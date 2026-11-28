@@ -53,7 +53,7 @@ const brisa: Page = {
 		s("Services", {
 			variant: "menu",
 			eyebrow: "Cardápio",
-			title: "O que sai da cozinha",
+			title: "Cardápio",
 			items: [
 				{ title: "Spaghetti alle vongole", description: "Vôngoles, alho, vinho branco e salsinha.", price: "R$ 78" },
 				{ title: "Risoto de camarão", description: "Arbóreo, camarão rosa e limão-siciliano.", price: "R$ 92" },
@@ -66,14 +66,14 @@ const brisa: Page = {
 		s("About", {
 			variant: "split",
 			eyebrow: "A casa",
-			title: "Uma cozinha de família na orla",
+			title: "A casa",
 			text: "A massa é aberta todo dia de manhã, e o peixe chega do mercado antes do almoço.\n\nÀ noite, as mesas do calçadão enchem com quem mora no bairro e quem veio ver o pôr do sol.",
 			highlights: ["Massa feita aqui", "Mesa no calçadão", "Peixe do dia"],
 			photo: "/assets/img/cf-2.webp",
 		}),
 		s("Reviews", {
 			variant: "score",
-			title: "Quem senta, volta",
+			title: "Avaliações",
 			rating: 4.4,
 			reviews: 400,
 			mapsUrl: "https://www.google.com/maps/search/?api=1&query=Brisa+de+Copa",
@@ -85,17 +85,17 @@ const brisa: Page = {
 		}),
 		s("Gallery", {
 			variant: "mosaic",
-			title: "No calçadão",
+			title: "Fotos",
 			photos: [
 				{ src: "/assets/img/cf-1.webp", alt: "Mesa do Brisa de Copa no calçadão" },
 				{ src: "/assets/img/cf-3.webp", alt: "Atendimento no salão" },
 				{ src: "/assets/img/cf-4.webp", alt: "Fim de tarde na orla" },
 			],
 		}),
-		s("Cta", { variant: "band", title: "Reserve sua mesa pro pôr do sol", text: "Responde rápido no WhatsApp.", name: "Brisa de Copa", whatsapp: "(21) 99812-4455", phone: "(21) 2547-1188", ctaLabel: "Reservar no WhatsApp" }),
+		s("Cta", { variant: "band", title: "Reserve sua mesa pro pôr do sol", text: "A gente responde pelo WhatsApp.", name: "Brisa de Copa", whatsapp: "(21) 99812-4455", phone: "(21) 2547-1188", ctaLabel: "Reservar no WhatsApp" }),
 		s("LocationHours", {
 			variant: "map",
-			title: "Na Av. Atlântica",
+			title: "Onde fica",
 			address: "Av. Atlântica, 1702 - Copacabana, Rio de Janeiro - RJ",
 			hours: brisaHours,
 			phone: "(21) 2547-1188",
@@ -134,7 +134,7 @@ const lamego: Page = {
 		s("Services", {
 			variant: "list",
 			eyebrow: "No balcão",
-			title: "Os preferidos do bairro",
+			title: "Cardápio",
 			items: [
 				{ title: "Pão francês", description: "Fornada a cada hora.", price: "R$ 0,90 un." },
 				{ title: "Pão na chapa com café", description: "Manteiga da boa e café coado.", price: "R$ 9" },
@@ -155,14 +155,14 @@ const lamego: Page = {
 		}),
 		s("About", {
 			variant: "centered",
-			title: "Padaria de esquina, do jeito antigo",
+			title: "A padaria",
 			text: "A gente abre antes do sol e conhece a maioria dos clientes pelo nome.\n\nO forno é o mesmo há anos e a receita do pão também.",
 			highlights: ["Fornada toda hora", "Encomendas", "Café coado"],
 			photo: "/assets/lab/padaria-1.webp",
 		}),
 		s("Gallery", {
 			variant: "grid",
-			title: "Do forno pro balcão",
+			title: "Fotos",
 			photos: [
 				{ src: "/assets/img/paochapa.webp", alt: "Pão na chapa com café" },
 				{ src: "/assets/lab-padaria.webp", alt: "Balcão da padaria" },
@@ -171,12 +171,12 @@ const lamego: Page = {
 		}),
 		s("LocationHours", {
 			variant: "cards",
-			title: "Passa aqui",
+			title: "Onde fica",
 			address: "Rua Dias da Cruz, 418 - Méier, Rio de Janeiro - RJ",
 			hours: lamegoHours,
 			whatsapp: "(21) 97733-2210",
 		}),
-		s("Cta", { variant: "card", title: "Bolo pra sábado? Encomenda até quinta.", name: "Padaria Lamego", whatsapp: "(21) 97733-2210", ctaLabel: "Encomendar" }),
+		s("Cta", { variant: "card", title: "Bolo pra sábado: encomende até quinta", name: "Padaria Lamego", whatsapp: "(21) 97733-2210", ctaLabel: "Encomendar" }),
 		s("Footer", { variant: "light", name: "Padaria Lamego", tagline: "Padaria no Méier", address: "Rua Dias da Cruz, 418 - Méier", whatsapp: "(21) 97733-2210", preview: true }),
 	],
 };
@@ -197,7 +197,7 @@ const cida: Page = {
 			variant: "card",
 			name: "Salão da Cida",
 			eyebrow: "Salão de beleza · Tijuca",
-			title: "Seu horário, sem pressa",
+			title: "Corte e cor com hora marcada",
 			subtitle: "Corte, cor e unhas com quem atende a Tijuca há mais de vinte anos.",
 			photo: "/assets/lab/salao-1.webp",
 			whatsapp: "(21) 98654-3321",
@@ -209,7 +209,7 @@ const cida: Page = {
 		}),
 		s("Services", {
 			variant: "cards",
-			title: "Com hora marcada",
+			title: "Serviços",
 			items: [
 				{ title: "Corte feminino", description: "Lavagem, corte e finalização.", price: "R$ 70" },
 				{ title: "Coloração", description: "Raiz ou global, com hidratação.", price: "a partir de R$ 150" },
@@ -219,13 +219,13 @@ const cida: Page = {
 		}),
 		s("About", {
 			variant: "highlights",
-			title: "Atendimento de quem conhece você",
+			title: "O salão",
 			text: "A Cida corta cabelo na Tijuca desde antes de muita cliente nascer.\n\nAqui ninguém sai com pressa: cada horário tem o tempo que precisa.",
-			highlights: ["Hora marcada", "Produtos profissionais", "Ambiente tranquilo", "Pertinho do metrô"],
+			highlights: ["Hora marcada", "Produtos profissionais", "Perto do metrô"],
 		}),
 		s("Gallery", {
 			variant: "strip",
-			title: "O salão",
+			title: "Fotos",
 			photos: [
 				{ src: "/assets/lab/salao-3.webp", alt: "Fachada do salão" },
 				{ src: "/assets/lab/salao-2.webp", alt: "Manicure" },
@@ -235,7 +235,7 @@ const cida: Page = {
 		}),
 		s("Reviews", {
 			variant: "cards",
-			title: "O que dizem as clientes",
+			title: "Avaliações",
 			rating: 4.9,
 			reviews: 87,
 			mapsUrl: "https://www.google.com/maps/search/?api=1&query=Salao+da+Cida+Tijuca",
@@ -245,7 +245,7 @@ const cida: Page = {
 			],
 		}),
 		s("Cta", { variant: "split", title: "Escolha o horário pelo WhatsApp", name: "Salão da Cida", whatsapp: "(21) 98654-3321", ctaLabel: "Marcar pelo WhatsApp" }),
-		s("LocationHours", { variant: "banner", title: "Na Rua Uruguai", address: "Rua Uruguai, 210 - Tijuca, Rio de Janeiro - RJ", hours: cidaHours, whatsapp: "(21) 98654-3321" }),
+		s("LocationHours", { variant: "banner", title: "Onde fica", address: "Rua Uruguai, 210 - Tijuca, Rio de Janeiro - RJ", hours: cidaHours, whatsapp: "(21) 98654-3321" }),
 		s("Footer", { variant: "brand", name: "Salão da Cida", tagline: "Salão de beleza na Tijuca", address: "Rua Uruguai, 210 - Tijuca", whatsapp: "(21) 98654-3321", instagram: "salaodacida", preview: true }),
 	],
 };
@@ -290,7 +290,7 @@ const tiao = page(
 		}),
 		s("Services", {
 			variant: "list",
-			title: "A cadeira",
+			title: "Serviços",
 			items: [
 				{ title: "Corte", description: "Tesoura ou máquina, com acabamento na navalha.", price: "R$ 45" },
 				{ title: "Barba", description: "Toalha quente, navalha e balm.", price: "R$ 35" },
@@ -300,7 +300,7 @@ const tiao = page(
 		}),
 		s("About", {
 			variant: "split",
-			title: "Três cadeiras e uma fila de clientes antigos",
+			title: "A barbearia",
 			text: "O Tião corta cabelo na Conde de Bonfim há quinze anos e atende pelo nome quem senta na cadeira.\n\nHorário marcado pelo WhatsApp, sem esperar em pé.",
 			highlights: ["Hora marcada", "Navalha", "Café na espera"],
 			photo: "/assets/lab/barbearia-2.webp",
@@ -315,8 +315,8 @@ const tiao = page(
 				{ text: "Levo meu filho desde os seis anos.", author: "Marcos V." },
 			],
 		}),
-		s("LocationHours", { variant: "map", title: "Na Conde de Bonfim", address: "Rua Conde de Bonfim, 655 - Tijuca, Rio de Janeiro - RJ", hours: tiaoHours, whatsapp: tiaoWa }),
-		s("Cta", { variant: "band", title: "Cadeira livre hoje?", text: "Pergunte pelo WhatsApp.", name: "Barbearia do Tião", whatsapp: tiaoWa, ctaLabel: "Agendar" }),
+		s("LocationHours", { variant: "map", title: "Onde fica", address: "Rua Conde de Bonfim, 655 - Tijuca, Rio de Janeiro - RJ", hours: tiaoHours, whatsapp: tiaoWa }),
+		s("Cta", { variant: "band", title: "Veja se tem cadeira livre hoje", text: "Pergunte pelo WhatsApp.", name: "Barbearia do Tião", whatsapp: tiaoWa, ctaLabel: "Agendar" }),
 		s("Footer", { variant: "dark", name: "Barbearia do Tião", tagline: "Barbearia na Tijuca", address: "Rua Conde de Bonfim, 655 - Tijuca", whatsapp: tiaoWa, instagram: "barbeariadotiao", preview: true }),
 	],
 );
@@ -356,7 +356,7 @@ const zeca = page(
 		s("Services", {
 			variant: "menu",
 			eyebrow: "No quadro",
-			title: "Pra dividir na mesa",
+			title: "Cardápio",
 			items: [
 				{ title: "Pastel de camarão", description: "Massa fina, recheio farto." },
 				{ title: "Bolinho de bacalhau", description: "A receita do Zeca." },
@@ -368,7 +368,7 @@ const zeca = page(
 		}),
 		s("Gallery", {
 			variant: "mosaic",
-			title: "Fim de tarde na praça",
+			title: "O bar",
 			photos: [
 				{ src: "/assets/lab/boteco-1.webp", alt: "Mesas na calçada" },
 				{ src: "/assets/lab/boteco-2.webp", alt: "Petiscos e cerveja" },
@@ -385,7 +385,7 @@ const zeca = page(
 			],
 		}),
 		s("Cta", { variant: "band", title: "Vem pro jogo de domingo", text: "Reserve a mesa da calçada pelo WhatsApp.", name: "Bar do Zeca", whatsapp: zecaWa, phone: zecaPhone, ctaLabel: "Reservar mesa" }),
-		s("LocationHours", { variant: "banner", title: "Na Praça do Grajaú", address: "Praça Edmundo Rêgo, 12 - Grajaú, Rio de Janeiro - RJ", hours: zecaHours, phone: zecaPhone, whatsapp: zecaWa }),
+		s("LocationHours", { variant: "banner", title: "Onde fica", address: "Praça Edmundo Rêgo, 12 - Grajaú, Rio de Janeiro - RJ", hours: zecaHours, phone: zecaPhone, whatsapp: zecaWa }),
 		s("Footer", { variant: "brand", name: "Bar do Zeca", tagline: "Boteco no Grajaú", address: "Praça Edmundo Rêgo, 12 - Grajaú", phone: zecaPhone, whatsapp: zecaWa, preview: true }),
 	],
 );
@@ -419,7 +419,7 @@ const neide = page(
 		}),
 		s("Services", {
 			variant: "menu",
-			title: "Da vitrine",
+			title: "Cardápio",
 			items: [
 				{ title: "Bolo de rolo", description: "Goiabada, fatia ou inteiro.", price: "R$ 12 a fatia" },
 				{ title: "Brigadeiro de colher", description: "No potinho.", price: "R$ 14" },
@@ -429,7 +429,7 @@ const neide = page(
 		}),
 		s("About", {
 			variant: "centered",
-			title: "Receita de família",
+			title: "A doceria",
 			text: "A Neide aprendeu com a mãe e hoje faz os doces com a neta.\n\nTudo sai da cozinha dos fundos, no mesmo dia.",
 			highlights: ["Feito à mão", "Por encomenda"],
 			photo: "/assets/lab/doceria-2.webp",
@@ -443,10 +443,10 @@ const neide = page(
 				{ text: "Bolo de rolo igual ao de Recife.", author: "Joana S." },
 			],
 		}),
-		s("Cta", { variant: "card", title: "Festa no sábado? Encomende até quarta.", name: "Doces da Vó Neide", whatsapp: neideWa, ctaLabel: "Encomendar" }),
+		s("Cta", { variant: "card", title: "Festa no sábado: encomende até quarta", name: "Doces da Vó Neide", whatsapp: neideWa, ctaLabel: "Encomendar" }),
 		s("LocationHours", {
 			variant: "cards",
-			title: "Em Botafogo",
+			title: "Onde fica",
 			address: "Rua Voluntários da Pátria, 88 - Botafogo, Rio de Janeiro - RJ",
 			hours: [
 				{ days: "Terça a sábado", time: "10h às 19h" },
@@ -497,10 +497,10 @@ const acai = page(
 			address: "Praça Saens Peña, 45 · Tijuca",
 			hours: [{ days: "Todos os dias", time: "9h às 22h" }],
 		}),
-		s("Services", { variant: "list", title: "O cardápio inteiro", items: acaiItems }),
+		s("Services", { variant: "list", title: "Cardápio", items: acaiItems }),
 		s("Reviews", { variant: "score", rating: 4.7, reviews: 530, quotes: [{ text: "Açaí grosso de verdade, não é sorvete roxo.", author: "Bruno T." }] }),
 		s("Cta", { variant: "band", title: "Peça antes e retire sem fila", name: "Açaí da Praça", whatsapp: acaiWa, ctaLabel: "Pedir agora" }),
-		s("LocationHours", { variant: "map", title: "Na Saens Peña", address: "Praça Saens Peña, 45 - Tijuca, Rio de Janeiro - RJ", hours: [{ days: "Todos os dias", time: "9h às 22h" }], whatsapp: acaiWa }),
+		s("LocationHours", { variant: "map", title: "Onde fica", address: "Praça Saens Peña, 45 - Tijuca, Rio de Janeiro - RJ", hours: [{ days: "Todos os dias", time: "9h às 22h" }], whatsapp: acaiWa }),
 		s("Footer", { variant: "brand", name: "Açaí da Praça", tagline: "Açaí na Tijuca", address: "Praça Saens Peña, 45 - Tijuca", whatsapp: acaiWa, instagram: "acaidapraca", preview: true }),
 	],
 );
@@ -514,7 +514,7 @@ const linho = page(
 	"Camisas, calças e vestidos de linho feitos em Vila Isabel. Prova na loja ou pelo WhatsApp.",
 	"/assets/lab/roupa-1.webp",
 	[
-		s("Header", { variant: "simple", name: "Ateliê Linho", whatsapp: linhoWa, ctaLabel: "Falar" }),
+		s("Header", { variant: "simple", name: "Ateliê Linho", whatsapp: linhoWa, ctaLabel: "WhatsApp" }),
 		s("Hero", {
 			variant: "split",
 			name: "Ateliê Linho",
@@ -532,7 +532,7 @@ const linho = page(
 		}),
 		s("Services", {
 			variant: "cards",
-			title: "No ateliê",
+			title: "Na loja",
 			items: [
 				{ title: "Camisas", description: "Linho puro, em cinco cores." },
 				{ title: "Calças e bermudas", description: "Cintura com elástico ou alfaiataria." },
@@ -542,14 +542,14 @@ const linho = page(
 		}),
 		s("About", {
 			variant: "split",
-			title: "Pouca peça, bem feita",
+			title: "O ateliê",
 			text: "Cada modelo sai em pequena quantidade, cortado e costurado no ateliê dos fundos.\n\nSe a peça não servir, o ajuste é na hora.",
 			highlights: ["Linho puro", "Ajuste na hora", "Feito em Vila Isabel"],
 			photo: "/assets/lab/roupa-2.webp",
 		}),
 		s("LocationHours", {
 			variant: "map",
-			title: "Em Vila Isabel",
+			title: "Onde fica",
 			address: "Rua Teodoro da Silva, 301 - Vila Isabel, Rio de Janeiro - RJ",
 			hours: [
 				{ days: "Segunda a sexta", time: "10h às 19h" },
