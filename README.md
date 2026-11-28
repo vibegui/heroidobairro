@@ -105,32 +105,6 @@ Todo o código deste repositório foi escrito em 28/11/2026, a partir das 11h ([
 
 ---
 
-## 🧰 Rodar localmente
-
-```sh
-bun install
-cp .dev.vars.example .dev.vars   # preencha as chaves
-bun run dev                      # http://localhost:8787 · /dev = conversa com o agente no navegador (DEV_CHAT=1)
-bun run check && bun test        # os dois têm que ficar verdes
-```
-
-| Arquivo | O que faz |
-|---|---|
-| [`src/index.ts`](src/index.ts) | Rotas: landing, sites por subdomínio, `/tyxter/webhook`, `/mcp` |
-| [`src/reply.ts`](src/reply.ts) | **O agente de conversa** e as ferramentas que ele chama |
-| [`src/places.ts`](src/places.ts) | Busca por perto, por nome e por tipo (Google Places / OSM) |
-| [`src/raiox.ts`](src/raiox.ts) | Raio-x: identidade, site, Instagram e avaliações |
-| [`src/pick.ts`](src/pick.ts) | A escolha na lista → dados do site |
-| [`src/site/`](src/site) | Gerador de sites: seções, tema, render e publicação no R2 |
-| [`src/proposal.ts`](src/proposal.ts) | Proposta em PDF pro dono |
-| [`src/sales.ts`](src/sales.ts) | Coach de vendas e deals |
-| [`src/credits.ts`](src/credits.ts) | Créditos e Pix |
-| [`src/location.ts`](src/location.ts) | Localização do WhatsApp e geocoding reverso |
-| [`src/mcp.ts`](src/mcp.ts) · [`src/admin-ui.ts`](src/admin-ui.ts) | Servidor MCP e o admin |
-| [`src/tyxter.ts`](src/tyxter.ts) · [`src/db.ts`](src/db.ts) | Cliente da Tyxter, schema e queries do D1 |
-
-Deploy e secrets estão em [AGENTS.md](AGENTS.md).
-
 <div align="center">
 <br>
 
