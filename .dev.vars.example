@@ -17,3 +17,4 @@ APIFY_API_TOKEN=
 
 # Optional: Cloudflare cost in the admin Status tab (Account Analytics + Zone Analytics read)
 CF_ANALYTICS_TOKEN=
+FIRECRAWL_API_KEY=
