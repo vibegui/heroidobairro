@@ -481,6 +481,29 @@ html:not(.js) .cf-step h3{color:#f3efe2}
 .pv-ag span{padding:7px 8px;border-radius:3px;background:#eeeee9;color:#8a8a85;font-weight:500}
 .pv-ag span.bk{background:var(--forest);color:#fff}
 
+/* ===================== QUANTO CUSTA (.pr-) =====================
+   Créditos de herói: 1 crédito = 1 site. Valores de src/credits.ts. */
+.pr{background:var(--paper);color:#1d1d1b;padding:var(--sec-pad) 0}
+.pr h2{font-size:clamp(56px,6.4vw,104px);color:var(--forest)}
+.pr-lead{margin:clamp(14px,2vh,20px) 0 0;font:500 clamp(18px,1.5vw,22px)/1.45 var(--ui);color:#3d3b30;max-width:44ch}
+.pr-grid{list-style:none;margin:clamp(40px,6vh,64px) 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);border-top:1.5px solid #1d1d1b;border-bottom:1.5px solid #1d1d1b}
+.pr-opt{position:relative;padding:clamp(24px,3vh,36px) clamp(18px,2vw,28px) clamp(26px,3.4vh,40px);border-left:1px solid rgba(29,29,27,.2)}
+.pr-opt:first-child{border-left:0}
+.pr-opt h3{font:600 15px/1.2 var(--ui);text-transform:none;letter-spacing:-.01em;color:#55534a}
+.pr-price{display:block;margin:clamp(18px,3vh,30px) 0 10px;font:400 clamp(56px,5.6vw,92px)/.85 var(--display);letter-spacing:-.05em;color:var(--forest)}
+.pr-price small{font-size:.42em;letter-spacing:-.02em;margin-right:.08em;vertical-align:.55em}
+.pr-sites{display:block;font:700 clamp(19px,1.6vw,23px)/1.2 var(--ui);letter-spacing:-.02em}
+.pr-each{display:block;margin-top:6px;font:400 14.5px/1.3 var(--ui);color:#6e6c60}
+.pr-opt.hot{background:var(--forest);color:#f3efe2;border-left-color:var(--forest)}
+.pr-opt.hot + .pr-opt{border-left-color:var(--forest)}
+.pr-opt.hot h3{color:var(--lime)}
+.pr-opt.hot .pr-price{color:#f3efe2}
+.pr-opt.hot .pr-each{color:rgba(243,239,226,.7)}
+.pr-badge{position:absolute;top:clamp(20px,2.6vh,30px);right:clamp(14px,1.6vw,22px);font:700 12px/1 var(--ui);padding:7px 10px;border-radius:4px;background:var(--lime);color:var(--forest)}
+.pr-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px 32px;margin-top:clamp(32px,5vh,52px)}
+.pr-free{margin:0;font:800 clamp(24px,2.4vw,34px)/1.15 var(--ui);letter-spacing:-.03em;color:var(--forest)}
+.pr-note{margin:16px 0 0;font:400 14px/1.4 var(--ui);color:#6e6c60}
+
 /* ===================== MANIFESTO · banner (.mf-) =====================
    Um banner entre seções, sobre o fundo Forest das Perguntas. */
 .mf{background:var(--forest);padding:72px 0 0}
@@ -544,6 +567,14 @@ html:not(.js) .cf-step h3{color:#f3efe2}
 @media (max-width:900px){
   .fq-grid{grid-template-columns:1fr}
   .sv-stage{display:none}
+  .pr-grid{grid-template-columns:1fr}
+  .pr-opt{border-left:0;border-top:1px solid rgba(29,29,27,.2);display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto auto;column-gap:20px;align-items:end;padding:20px 16px}
+  .pr-opt:first-child{border-top:0}
+  .pr-opt h3{grid-column:1/-1}
+  .pr-price{grid-row:2/4;margin:10px 0 0;font-size:56px}
+  .pr-badge{top:18px;right:16px}
+  .pr-foot{display:block}
+  .pr-foot .btn-wa{margin-top:20px}
   .sv-row h3{font-size:clamp(40px,11vw,64px);max-width:none;white-space:normal}
   .sv-mock{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s cubic-bezier(.2,.8,.2,1)}
   .sv-mock > .pv{overflow:hidden;min-height:0;width:min(320px,100%);margin:0;box-shadow:none;border:1px solid rgba(67,55,0,.18)}
@@ -737,6 +768,24 @@ html:not(.js) .cf-step h3{color:#f3efe2}
   </div>
 </section>
 
+<!-- ============ QUANTO CUSTA (.pr-) ============ -->
+<section class="sx pr" id="precos">
+  <div class="sx-in">
+    <h2 class="rv">Quanto custa</h2>
+    <p class="pr-lead rv">Você paga por site que gera. O que o dono te paga é todo&nbsp;seu.</p>
+    <ul class="pr-grid rv">
+      <li class="pr-opt"><h3>Primeiro passo</h3><span class="pr-price"><small>R$</small>5</span><span class="pr-sites">2&nbsp;sites</span><span class="pr-each">R$&nbsp;2,50 por site</span></li>
+      <li class="pr-opt hot"><h3>Herói</h3><span class="pr-badge">Mais escolhido</span><span class="pr-price"><small>R$</small>10</span><span class="pr-sites">5&nbsp;sites</span><span class="pr-each">R$&nbsp;2,00 por site</span></li>
+      <li class="pr-opt"><h3>Herói do bairro</h3><span class="pr-price"><small>R$</small>50</span><span class="pr-sites">30&nbsp;sites</span><span class="pr-each">R$&nbsp;1,67 por site</span></li>
+      <li class="pr-opt"><h3>Lenda</h3><span class="pr-price"><small>R$</small>100</span><span class="pr-sites">70&nbsp;sites</span><span class="pr-each">R$&nbsp;1,43 por site</span></li>
+    </ul>
+    <div class="pr-foot rv">
+      <div><p class="pr-free">Você começa com 10 sites por nossa&nbsp;conta.</p><p class="pr-note">Pagamento por Pix, no próprio WhatsApp. Créditos não&nbsp;expiram.</p></div>
+      <a class="btn-wa dark" data-wa href="#"><img src="/assets/icon-whatsapp.svg" width="24" height="24" alt="">Começar no WhatsApp</a>
+    </div>
+  </div>
+</section>
+
 <!-- ============ MANIFESTO · banner (.mf-) ============ -->
 <section class="sx mf" id="sobre">
   <div class="sx-in">
@@ -756,7 +805,7 @@ html:not(.js) .cf-step h3{color:#f3efe2}
     <h2 class="rv">Perguntas</h2>
     <div class="fq-list">
       <details class="fq-item" name="faq" open><summary>Preciso saber programar?<i aria-hidden="true"></i></summary><p>Não. A gente faz o site. Você escolhe a loja, confere o resultado e conversa com o&nbsp;dono.</p></details>
-      <details class="fq-item" name="faq"><summary>Quanto custa pra usar?<i aria-hidden="true"></i></summary><p>Nada pra&nbsp;começar.</p></details>
+      <details class="fq-item" name="faq"><summary>Quanto custa pra usar?<i aria-hidden="true"></i></summary><p>Você começa com 10 sites grátis. Depois, recargas a partir de R$&nbsp;5 pelo&nbsp;Pix.</p></details>
       <details class="fq-item" name="faq"><summary>Quanto eu ganho?<i aria-hidden="true"></i></summary><p>O que você combinar com o dono. Cada trabalho vem com um preço&nbsp;sugerido.</p></details>
       <details class="fq-item" name="faq"><summary>E se o dono não quiser?<i aria-hidden="true"></i></summary><p>O site fica só como prévia, fora do Google. Você pode tentar outra&nbsp;loja.</p></details>
       <details class="fq-item" name="faq"><summary>O site fica no ar de verdade?<i aria-hidden="true"></i></summary><p>Fica, num endereço próprio. Quando o dono compra, a faixa de prévia&nbsp;sai.</p></details>
@@ -1219,6 +1268,7 @@ else {
 })();
 </script>
 </body>
+
 
 
 
