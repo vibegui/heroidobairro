@@ -11,6 +11,8 @@
 	"assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/"] },
 	// Custom domains: the zone lives in the same Cloudflare account; DNS records and SSL are created on deploy.
 	// The webhook stays on *.workers.dev (registered at Tyxter).
+	// Keep *.workers.dev on: the Tyxter webhook, the AbacatePay webhook and the deco.chat admin connection point there.
+	"workers_dev": true,
 	"routes": [
 		{ "pattern": "heroidobairro.com.br", "custom_domain": true },
 		{ "pattern": "www.heroidobairro.com.br", "custom_domain": true },
