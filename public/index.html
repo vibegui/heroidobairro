@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Herói do Bairro · ganhe dinheiro com IA ajudando o comércio do seu bairro</title>
-<meta name="description" content="Mande sua localização no WhatsApp. O Herói do Bairro acha os negócios em volta sem presença digital, monta a solução pronta e te dá a mensagem pra vender. Você ganha de R$ 100 a R$ 1.000 por loja.">
+<title>Herói do Bairro · vire o herói do seu bairro e ganhe dinheiro com IA</title>
+<meta name="description" content="Vire o herói do seu bairro. Mande sua localização no WhatsApp: seu parceiro de IA acha a loja que ninguém encontra na internet e faz o site. Você leva, o dono paga, e o dinheiro é seu.">
 <meta name="theme-color" content="#0f1f17">
 <meta property="og:title" content="Herói do Bairro">
-<meta property="og:description" content="Ganhe dinheiro com IA ajudando o comércio do seu bairro. Tudo pelo WhatsApp.">
+<meta property="og:description" content="Você usa IA todo dia. Já ganhou dinheiro com ela? Vire o herói do seu bairro.">
 <meta property="og:url" content="https://heroidobairro.com.br">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ffd23f'/%3E%3Cpath d='M32 12 14 26v4h4v20h10V38h8v12h10V30h4v-4z' fill='%230f1f17'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -114,6 +114,17 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.02em;margin:0}
 .final h2{margin:0 auto 26px}
 footer{background:var(--ink);color:#fff;opacity:.6;font-size:14px;padding:28px 0 calc(28px + env(safe-area-inset-bottom));text-align:center}
 
+/* ---------- narrativa: você é o herói ---------- */
+.steps.two{grid-template-columns:1fr 1fr}
+.tag{display:inline-block;font:700 12px var(--body);text-transform:uppercase;letter-spacing:.08em;color:var(--brick);margin-bottom:12px}
+.step.you{background:var(--ink);color:#fff;border-color:var(--ink)}
+.step.you p{color:rgba(255,255,255,.78)}
+.step.you .tag{color:var(--sun)}
+.sub.big{font-size:22px;color:var(--ink);max-width:40ch;margin-top:36px}
+.qsub{font-size:20px;line-height:1.5;opacity:.82;max-width:52ch;margin:22px 0 0}
+.final .pre{font-size:20px;opacity:.8;max-width:46ch;margin:0 auto 18px}
+@media (max-width:860px){.steps.two{grid-template-columns:1fr}}
+
 @media (max-width:860px){
   .hgrid,.mgrid{grid-template-columns:1fr}
   .steps{grid-template-columns:1fr}
@@ -126,32 +137,32 @@ footer{background:var(--ink);color:#fff;opacity:.6;font-size:14px;padding:28px 0
 </head>
 <body>
 
-<!-- ============ HERO ============ -->
+<!-- ============ HERO: você é o herói ============ -->
 <header class="hero">
   <div class="wrap">
     <nav class="nav">
       <div class="logo"><i><svg viewBox="0 0 64 64"><path d="M32 12 14 26v4h4v20h10V38h8v12h10V30h4v-4z" fill="#0f1f17"/></svg></i>Herói do Bairro</div>
-      <a class="small" href="#como">Como funciona</a>
+      <a class="small" href="#missao">Sua primeira missão</a>
     </nav>
     <div class="hgrid">
       <div>
         <span class="kicker">Feito no Rio · Builders Day 2026</span>
-        <h1>Ganhe dinheiro com IA <em>salvando o comércio</em> do seu bairro.</h1>
-        <p class="lead">Mande sua localização no WhatsApp. A gente acha as lojas em volta que ainda não aparecem na internet, monta a solução pronta e te dá a mensagem pra vender.</p>
+        <h1>Você usa IA todo dia. <em>Já ganhou dinheiro com ela?</em></h1>
+        <p class="lead">Vire o herói do seu bairro. Você manda sua localização, seu parceiro de IA acha a loja da esquina que ninguém encontra na internet e faz o site dela. Você leva, o dono paga, e o dinheiro é seu.</p>
         <div class="cta">
-          <a class="btn" data-wa href="#"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4Z"/></svg>Começar no WhatsApp</a>
-          <a class="ghost" href="#como">Ver como funciona</a>
+          <a class="btn" data-wa href="#"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4Z"/></svg>Começar minha primeira missão</a>
+          <a class="ghost" href="#missao">Como funciona</a>
         </div>
       </div>
       <div class="phone" aria-hidden="true">
         <div class="screen">
-          <div class="bar"><i><svg viewBox="0 0 64 64"><path d="M32 12 14 26v4h4v20h10V38h8v12h10V30h4v-4z" fill="#0f1f17"/></svg></i><div>Herói do Bairro<small>online</small></div></div>
+          <div class="bar"><i><svg viewBox="0 0 64 64"><path d="M32 12 14 26v4h4v20h10V38h8v12h10V30h4v-4z" fill="#0f1f17"/></svg></i><div>Seu parceiro · Herói do Bairro<small>online</small></div></div>
           <div class="msgs">
             <div class="m me">📍 Visconde de Pirajá, Ipanema</div>
-            <div class="m bot">Achei <b>7 lojas</b> aqui perto sem site nem atendimento no WhatsApp. As 3 melhores:<span class="shop">🥐 Padaria Flor de Ipanema · 4,7★</span><span class="shop">✂️ Salão da Rô · 4,9★</span><span class="shop">🔑 Chaveiro Pirajá · 4,5★</span></div>
-            <div class="m me">Bora na padaria</div>
-            <div class="m bot">Pronto! Site no ar: <span class="link">florde.heroidobairro.com.br</span><br>Mensagem pro dono + preço sugerido: <b>R$ 350</b> 👇</div>
-            <div class="m bot">“Oi! Fiz o site da Flor de Ipanema, já com cardápio e pedido no WhatsApp. Dá uma olhada…”</div>
+            <div class="m bot">Achei <b>7 lojas</b> perto de você que não aparecem na internet. A que mais precisa:<span class="shop">🥐 Padaria Flor de Ipanema · 4,7★ · 200 avaliações, nenhum site</span>Faço o site dela?</div>
+            <div class="m me">Faz</div>
+            <div class="m bot">Pronto, está no ar e eu conferi: <span class="link">florde.heroidobairro.com.br</span><br>Cobre <b>R$ 350</b>. A mensagem pro dono está aqui embaixo 👇</div>
+            <div class="m bot">“Oi! Sou aqui do bairro e fiz o site da Flor de Ipanema, com cardápio e pedido pelo WhatsApp. Posso te mostrar?”</div>
           </div>
         </div>
       </div>
@@ -159,38 +170,59 @@ footer{background:var(--ink);color:#fff;opacity:.6;font-size:14px;padding:28px 0
   </div>
 </header>
 
-<!-- ============ COMO FUNCIONA ============ -->
-<section id="como" class="sec">
+<!-- ============ O CHAMADO: dois lados da mesma rua ============ -->
+<section class="sec">
   <div class="wrap">
-    <h2>Três mensagens e você tem o que vender.</h2>
-    <p class="sub">Você não precisa saber programar nem ter equipamento. Precisa de um celular e de vontade de falar com o dono da loja da esquina.</p>
+    <h2>Na sua rua tem duas pessoas que precisam uma da outra.</h2>
+    <div class="steps two">
+      <div class="step side"><span class="tag">O dono</span><h3>Tem 50 anos e uma loja que o bairro adora.</h3><p>Mas quem procura no Google não acha. Ele não tem site, não responde avaliação, não atende no WhatsApp depois que fecha. Nunca vai abrir o ChatGPT sozinho, porque não tem tempo nem confiança.</p></div>
+      <div class="step side you"><span class="tag">Você</span><h3>Usa IA todo dia e ainda não ganhou um real com ela.</h3><p>Sabe fazer o que o dono não sabe, mas não sabe por onde começar a cobrar. Achar cliente, montar proposta e chegar na loja parece coisa de agência.</p></div>
+    </div>
+    <p class="sub big">Vocês moram a duzentos metros um do outro e nunca se falaram. <b>O herói é quem atravessa a rua.</b></p>
+  </div>
+</section>
+
+<!-- ============ O PARCEIRO: o produto não é o herói ============ -->
+<section class="sec quote">
+  <div class="wrap">
+    <blockquote>Todo herói tem um parceiro. O seu faz a parte chata.</blockquote>
+    <p class="qsub">Ele acha as lojas, descobre o que falta em cada uma, constrói o site, publica e confere se está no ar. Antes de construir, ele te pergunta. Quem decide, quem atravessa a rua e quem recebe é você.</p>
+  </div>
+</section>
+
+<!-- ============ A MISSÃO: como funciona, do seu ponto de vista ============ -->
+<section id="missao" class="sec">
+  <div class="wrap">
+    <h2>Sua primeira missão cabe numa tarde.</h2>
+    <p class="sub">Não precisa saber programar nem ter computador. Precisa de um celular e de coragem pra dar bom dia pro dono da loja.</p>
     <div class="steps">
-      <div class="step"><div class="n">1</div><h3>Mande onde você está</h3><p>A localização ou o nome da rua. O agente varre os negócios em volta e vê quem está invisível na internet.</p></div>
-      <div class="step"><div class="n">2</div><h3>Escolha uma loja</h3><p>Ele mostra o que falta pra cada uma e monta a solução: site, cardápio, atendimento no WhatsApp, perfil no Google.</p></div>
-      <div class="step"><div class="n">3</div><h3>Leve e cobre</h3><p>Você recebe o link no ar e a mensagem pronta, com preço. Mostra pro dono, fecha e o dinheiro é seu.</p></div>
+      <div class="step"><div class="n">1</div><h3>Mande onde você está</h3><p>Sua localização no WhatsApp. Seu parceiro varre os negócios num raio de 3 km e te mostra quem está invisível na internet.</p></div>
+      <div class="step"><div class="n">2</div><h3>Escolha a loja</h3><p>Ele explica o que falta em cada uma e pergunta se pode construir. Você diz “faz”. Em minutos o site está no ar, já conferido.</p></div>
+      <div class="step"><div class="n">3</div><h3>Atravesse a rua</h3><p>Você chega na loja com o site pronto, não com uma proposta. Mostra no celular, cobra o preço sugerido e o Pix cai na sua conta.</p></div>
     </div>
   </div>
 </section>
 
-<!-- ============ O QUE FALTA ============ -->
+<!-- ============ O QUE VOCÊ ENTREGA PRO BAIRRO ============ -->
 <section class="sec" style="padding-top:0">
   <div class="wrap">
-    <h2>O que o comércio do bairro mais precisa.</h2>
+    <h2>O que você entrega pro bairro.</h2>
+    <p class="sub">Cada loja que você atende passa a ser encontrada por quem mora em volta.</p>
     <div class="fixes">
-      <div class="fix"><div class="e">🌐</div><h3>Um site de verdade</h3><p>Com endereço, horário, fotos e cardápio. No ar em segundos.</p></div>
-      <div class="fix"><div class="e">💬</div><h3>Atendimento no WhatsApp</h3><p>Um agente que responde cliente às 23h, enquanto o dono dorme.</p></div>
-      <div class="fix"><div class="e">📍</div><h3>Google em dia</h3><p>Perfil completo, fotos e horário certos pra quem procura no mapa.</p></div>
+      <div class="fix"><div class="e">🌐</div><h3>Um site de verdade</h3><p>Endereço, horário, fotos e cardápio, no celular de quem procura.</p></div>
+      <div class="fix"><div class="e">💬</div><h3>Atendimento no WhatsApp</h3><p>Um agente que responde o cliente às 23h, enquanto o dono dorme.</p></div>
+      <div class="fix"><div class="e">📍</div><h3>Google em dia</h3><p>Perfil completo e horário certo pra quem procura no mapa.</p></div>
       <div class="fix"><div class="e">⭐</div><h3>Avaliações respondidas</h3><p>Resposta educada pra cada avaliação, boa ou ruim.</p></div>
     </div>
   </div>
 </section>
 
-<!-- ============ DINHEIRO ============ -->
+<!-- ============ A RECOMPENSA ============ -->
 <section class="sec money">
   <div class="wrap mgrid">
     <div>
-      <h2>Quanto dá pra ganhar?</h2>
-      <p class="sub" style="color:#3b3311">Um site simples vale de R$ 100 a R$ 1.000 pro dono, e ele nem sabe por onde começar. Você chega com ele pronto. Cinco lojas por semana já pagam bem mais que um estágio.</p>
+      <h2>Quanto vale ser herói?</h2>
+      <p class="sub" style="color:#3b3311">Um site simples vale de R$ 100 a R$ 1.000 pro dono, e ele nem sabe por onde começar. Seu parceiro sugere o preço de cada trabalho. Algumas lojas por semana já valem mais que um estágio.</p>
     </div>
     <div class="ticket">
       <div class="row"><span>Site da padaria</span><span>R$ 350</span></div>
@@ -201,11 +233,15 @@ footer{background:var(--ink);color:#fff;opacity:.6;font-size:14px;padding:28px 0
   </div>
 </section>
 
-<!-- ============ POR QUE ============ -->
-<section class="sec quote">
+<!-- ============ O QUE VEM ============ -->
+<section class="sec">
   <div class="wrap">
-    <blockquote>“O dono de 50 anos não vai abrir o Claude Code. Mas ele contrata o moleque de 17 que abre.”</blockquote>
-    <cite>A ideia que virou o Herói do Bairro</cite>
+    <h2>Hoje é a primeira loja. Depois, o bairro todo.</h2>
+    <div class="steps">
+      <div class="step"><span class="tag">Hoje</span><h3>Sua primeira missão</h3><p>Localização, lojas em 3 km, diagnóstico, site publicado, preço e mensagem pro dono.</p></div>
+      <div class="step"><span class="tag">Em breve</span><h3>O dono chama você</h3><p>A loja posta o que precisa e quanto paga. Qualquer herói com duas horas livres pega.</p></div>
+      <div class="step"><span class="tag">Em breve</span><h3>O ranking do bairro</h3><p>Cada loja atendida vale pontos. Quem cuida melhor do bairro aparece primeiro.</p></div>
+    </div>
   </div>
 </section>
 
@@ -213,18 +249,21 @@ footer{background:var(--ink);color:#fff;opacity:.6;font-size:14px;padding:28px 0
 <section class="sec faq">
   <div class="wrap">
     <h2>Perguntas</h2>
-    <details><summary>Preciso saber programar?</summary><p>Não. O agente faz o trabalho técnico. Você escolhe a loja, confere o resultado e conversa com o dono.</p></details>
+    <details><summary>Preciso saber programar?</summary><p>Não. Seu parceiro faz o trabalho técnico. Você escolhe a loja, confere o resultado e conversa com o dono.</p></details>
+    <details><summary>E se eu tiver vergonha de entrar na loja?</summary><p>Seu parceiro escreve a mensagem pra você mandar antes. E você não chega pedindo nada: chega mostrando o site da loja dele, já pronto.</p></details>
+    <details><summary>O site fica no ar mesmo se o dono não comprar?</summary><p>Fica como prévia, com uma faixa avisando que não é o site oficial e fora do Google. Só vira oficial quando o dono compra.</p></details>
     <details><summary>Quanto custa pra usar?</summary><p>Nada pra começar. Você só paga se quiser publicar a solução no domínio do cliente.</p></details>
-    <details><summary>E se o dono não quiser?</summary><p>Tudo bem: passa pra próxima loja. O agente já deixa a lista do bairro pronta.</p></details>
-    <details><summary>Funciona fora do Rio?</summary><p>Funciona em qualquer bairro do Brasil. Começamos pelo Rio porque foi aqui que nasceu.</p></details>
+    <details><summary>E se o dono não quiser?</summary><p>Tudo bem: passa pra próxima. Seu parceiro já deixa a lista do bairro pronta.</p></details>
+    <details><summary>Funciona fora do Rio?</summary><p>Em qualquer bairro do Brasil. Começamos pelo Rio porque foi aqui que nasceu.</p></details>
   </div>
 </section>
 
 <!-- ============ CTA FINAL ============ -->
 <section class="sec final">
   <div class="wrap">
-    <h2>Seu bairro está esperando um herói.</h2>
-    <a class="btn" data-wa href="#">Começar no WhatsApp</a>
+    <p class="pre">Todo bairro tem uma rua cheia de loja que ninguém encontra na internet. E alguém ali do lado que sabe resolver isso.</p>
+    <h2>Esse alguém é você.</h2>
+    <a class="btn" data-wa href="#">Começar minha primeira missão</a>
   </div>
 </section>
 
