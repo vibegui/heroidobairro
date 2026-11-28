@@ -1,5 +1,3 @@
-<p align="center"><a href="https://www.heroidobairro.com.br/video"><img src="docs/img/video.webp" alt="▶ Assista ao vídeo do Herói do Bairro" width="100%"></a><br><sub>▶ <a href="https://www.heroidobairro.com.br/video"><b>Assista ao vídeo</b></a> (42 s)</sub></p>
-
 <p align="center"><img src="docs/img/banner.webp" alt="Herói do Bairro: seu bairro precisa de você." width="100%"></p>
 
 <div align="center">
@@ -55,9 +53,7 @@ Você manda o seu CEP no WhatsApp, o agente acha quem precisa de ajuda e monta a
 3. **Site.** Você escolhe quem quer ajudar. O site sai pronto e no ar, em modo prévia. **Quem decide é sempre você.**
 4. **Proposta.** Junto com o site chega um PDF pronto pro dono: o site no celular, o que ele tem, os concorrentes do mesmo ramo por perto que já estão na internet, por que agora e o preço. Com `kit`, o roteiro de venda. Vai lá, mostra a proposta e combina. **O dono paga você direto, no seu Pix.** O Herói do Bairro só cobra os créditos de geração.
 
-<p align="center"><img src="docs/img/conversa.webp" alt="Três telas do WhatsApp com o Herói do Bairro: o pedido e o CEP, o card da Brisa de Copa sem site, e o site no ar com o Pix de R$ 350 recebido." width="100%"></p>
-
-<sub>Telas ilustrativas. Na conversa real, cada resposta é gerada na hora a partir do lugar que você mandar: nada é fixo no código.</sub>
+<p align="center"><a href="https://www.heroidobairro.com.br/video" target="_blank" rel="noopener"><img src="docs/img/video.webp" alt="▶ Assista ao vídeo do Herói do Bairro" width="100%"></a><br><sub>▶ <a href="https://www.heroidobairro.com.br/video" target="_blank" rel="noopener"><b>Assista ao vídeo</b></a> (42 s)</sub></p>
 
 ---
 
