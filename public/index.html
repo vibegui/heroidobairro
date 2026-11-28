@@ -191,7 +191,7 @@ footer{border-top:var(--line) solid var(--ink);background:var(--ink);color:var(-
 .top-links{display:flex;gap:calc(var(--k) * 64);font:500 max(15px,calc(var(--k) * 23))/1.4 var(--ui);letter-spacing:-.01em}
 .top-links a{text-decoration:none}
 .top-links a:hover{text-decoration:underline;text-underline-offset:4px}
-.top-hero{display:flex;flex-direction:column;align-items:center;gap:calc(var(--k) * 34);padding:calc(var(--k) * 50) 24px 0;text-align:center;position:relative;z-index:2}
+.top-hero{display:flex;flex-direction:column;align-items:center;gap:calc(var(--k) * 34);padding:calc(var(--k) * 50 + clamp(18px,2.8vh,36px)) 24px 0;text-align:center;position:relative;z-index:2}
 .top-hero h1{margin:0;font:400 calc(var(--k) * 140)/.8 var(--display);letter-spacing:-.06em;color:var(--pomar-ink);text-transform:none}
 .top-hero h1 span{display:block;white-space:nowrap}
 .top-hero p{margin:0;width:calc(var(--k) * 640);min-width:min(440px,100%);max-width:100%;font:500 max(17px,calc(var(--k) * 26))/1.4 var(--ui);letter-spacing:-.01em}
@@ -199,7 +199,7 @@ footer{border-top:var(--line) solid var(--ink);background:var(--ink);color:var(-
 .btn-wa:hover{transform:translateY(-2px);box-shadow:0 8px 0 rgba(67,55,0,.18)}
 .btn-wa img{width:max(20px,calc(var(--k) * 26));height:auto;display:block}
 /* o PNG do celular tem ~118px de margem transparente em cima: puxa ele pra cima */
-.top-phone-wrap{position:relative;height:calc(var(--k) * var(--phone) * 1010);margin-top:calc(var(--k) * 10)}
+.top-phone-wrap{position:relative;height:calc(var(--k) * var(--phone) * 1010);margin-top:calc(var(--k) * -4)}
 .top-phone{position:absolute;left:calc(50% - var(--k) * var(--phone) * 662);top:calc(var(--k) * var(--phone) * -118);width:calc(var(--k) * var(--phone) * 1382);height:auto;max-width:none;pointer-events:none}
 
 /* faixa inclinada em carrossel infinito, quebrando o topo pra próxima seção */
