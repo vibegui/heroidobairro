@@ -173,6 +173,7 @@ html:not(.js) .faixa .track{animation-play-state:running}
 .hs-msg .hs-t{float:right;margin:7px 0 -2px 10px;font:400 11.5px var(--ui);color:#667781}
 .hs-msg.hs-me .hs-t::after{content:" ✓✓";color:var(--wa-tick);letter-spacing:-3px}
 .hs-msg b{font-weight:600}
+.hs-msg.hs-biz{font-size:15px;line-height:1.42}
 .hs-msg.hs-loc{padding:3px 3px 4px;width:230px}
 .hs-msg.hs-loc .hs-mp{height:110px;border-radius:7px;background:url("/assets/lab-mapa.webp") 38% 52%/400px auto}
 .hs-msg.hs-loc .hs-addr{padding:5px 7px 0;font:500 14px var(--ui)}
@@ -469,19 +470,19 @@ html.js .rv.on .mf-text mark,html.js .mf-block.on mark{background-size:100% 100%
     <!-- CARDS -->
     <div class="hs-cards" aria-hidden="true">
       <article class="hs-card hs-c2" id="hs-c2">
-        <div class="hs-ph-img" style="background-image:url('/assets/lab-salao-card.webp')"></div>
-        <div class="hs-bd"><h3>Primavera</h3>
-          <div class="hs-meta"><b>4,9</b> <span>★</span> · Salão</div>
-          <ul class="hs-issues"><li class="hs-on">Sem agenda</li></ul></div>
+        <div class="hs-ph-img" style="background-image:url('/assets/hero-costela.webp')"></div>
+        <div class="hs-bd"><h3>Costela's</h3>
+          <div class="hs-meta"><b>4,3</b> <span>★</span> · Steakhouse</div>
+          <ul class="hs-issues"><li class="hs-on">Sem site</li></ul></div>
       </article>
       <article class="hs-card hs-c1" id="hs-c1">
-        <div class="hs-ph-img" style="background-image:url('/assets/lab-padaria-card.webp')"></div>
-        <div class="hs-bd"><h3>Padaria Lamego</h3>
-          <div class="hs-meta"><b>4,8</b> <span>★★★★★</span> (212) · Padaria · 90 m</div>
-          <ul class="hs-issues" id="hs-issues"><li>Sem site</li><li>Ninguém sabe o horário</li></ul></div>
+        <div class="hs-ph-img" style="background-image:url('/assets/hero-brisa.webp')"></div>
+        <div class="hs-bd"><h3>Brisa de Copa</h3>
+          <div class="hs-meta"><b>4,4</b> <span>★★★★★</span> (400) · Italiano · 10 m</div>
+          <ul class="hs-issues" id="hs-issues"><li>Sem site</li><li>Preços pouco claros</li></ul></div>
       </article>
       <div class="hs-prop" id="hs-prop"><small>Proposta</small><strong>R$ 350</strong><span>Site no ar ✓</span></div>
-      <div class="hs-ill">Lojas reais do Méier (OpenStreetMap). Notas ilustrativas.</div>
+      <div class="hs-ill">Negócios e fotos ilustrativos.</div>
     </div>
 
     <!-- CELULAR -->
@@ -489,20 +490,21 @@ html.js .rv.on .mf-text mark,html.js .mf-block.on mark{background-size:100% 100%
       <div class="hs-ph">
         <div class="hs-screen" role="img" aria-label="Conversa no WhatsApp com o Herói do Bairro">
           <div class="hs-island"></div>
-          <div class="hs-notif" id="hs-notif"><div class="hs-ap">pix</div><div><b>Pix recebido · R$ 350,00</b><span>Padaria Lamego te enviou um Pix.</span></div><em>agora</em></div>
+          <div class="hs-notif" id="hs-notif"><div class="hs-ap">pix</div><div><b>Pix recebido · R$ 350,00</b><span>Brisa de Copa te enviou um Pix.</span></div><em>agora</em></div>
           <div class="hs-status"><span>14:02</span><span class="hs-ic"><svg viewBox="0 0 18 11"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg><svg viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="#000" opacity=".4"/><rect x="2" y="2" width="19" height="8" rx="2"/><rect x="23.5" y="4" width="2" height="4" rx="1" opacity=".4"/></svg></span></div>
           <div class="hs-wahead"><span class="hs-back"></span><span class="hs-av"><img src="/assets/logo-capivara.svg" alt=""></span><span class="hs-nm"><b>Herói do Bairro</b><small id="hs-presence">online</small></span>
             <svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3"/></svg>
             <svg viewBox="0 0 24 24"><path d="M5 3h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></div>
           <div class="hs-chat" id="hs-chat">
             <div class="hs-msg hs-me" data-k="m1">Quero ser herói do meu bairro! 🦸‍♂️<span class="hs-t">14:02</span></div>
-            <div class="hs-msg hs-him" data-k="m2">Manda sua localização.<span class="hs-t">14:02</span></div>
-            <div class="hs-msg hs-me hs-loc" data-k="m3"><div class="hs-mp"></div><div class="hs-addr">📍 Rua Dias da Cruz, Méier<span class="hs-t">14:03</span></div></div>
-            <div class="hs-msg hs-him" data-k="m4">Achei <b>54 lojas sem site</b> a 600 m. A que mais precisa: <b>Padaria Lamego</b>.<span class="hs-t">14:03</span></div>
-            <div class="hs-msg hs-me" data-k="m5">Faz o site dela<span class="hs-t">14:04</span></div>
-            <div class="hs-msg hs-him" data-k="m6">Pronto, tá no ar ✓ Cobra <b>R$ 350</b>. A mensagem pro dono tá aqui 👇<span class="hs-t">14:06</span></div>
-            <div class="hs-msg hs-him hs-owner" data-k="m7"><small>Pra mandar pro dono</small>Seu Lamego, sou aqui do bairro. Fiz o site da padaria, com cardápio e pedido pelo WhatsApp. Posso te mostrar?<span class="hs-t">14:06</span></div>
-            <div class="hs-msg hs-me" data-k="m8">Fechou 🙌<span class="hs-t">14:07</span></div>
+            <div class="hs-msg hs-him" data-k="m2">Bora! Me manda sua localização ou o CEP 📍<span class="hs-t">14:02</span></div>
+            <div class="hs-msg hs-me" data-k="m3">22021-001<span class="hs-t">14:02</span></div>
+            <div class="hs-msg hs-him" data-k="m4">Achei! <b>Av. Atlântica, Copacabana</b> 🎉 Procurando negócios por perto 🔎<span class="hs-t">14:03</span></div>
+            <div class="hs-msg hs-him hs-biz" data-k="m5"><b>Brisa de Copa</b> · 10 m<br>Restaurante italiano · ⭐ 4,4 (400)<br>🌐 Sem site nem telefone<br>💬 Reclamam: preços pouco claros<br>👉 <b>Cardápio online com preços</b><span class="hs-t">14:03</span></div>
+            <div class="hs-msg hs-him" data-k="m6">Mais 2 aqui perto: Costela's Steak House e Café del Mar<span class="hs-t">14:03</span></div>
+            <div class="hs-msg hs-me" data-k="m7">Faz o da Brisa<span class="hs-t">14:04</span></div>
+            <div class="hs-msg hs-him" data-k="m8">Pronto, tá no ar ✓ Cobra <b>R$ 350</b>. Mensagem pro dono 👇<span class="hs-t">14:06</span></div>
+            <div class="hs-msg hs-me" data-k="m9">Fechou 🙌<span class="hs-t">14:07</span></div>
           </div>
           <div class="hs-inputbar"><span class="hs-plus">+</span><span class="hs-f"></span><i></i></div>
         </div>
@@ -739,23 +741,25 @@ const HS_STEPS = [
   [0.3,  show("m1")],
   [1.0,  typing],
   [2.0,  show("m2")],
-  [3.0,  show("m3")],
-  [3.5,  on("#hs-c1")],
-  [4.5,  issue(0)],
-  [5.1,  issue(1)],
-  [5.5,  typing],
-  [6.7,  show("m4")],
-  [8.0,  show("m5")],
-  [8.6,  typing],
-  [10.0, show("m6")],
-  [10.3, on("#hs-prop")],
-  [11.3, on("#hs-c2")],
-  [12.0, typing],
-  [13.0, show("m7")],
-  [14.2, show("m8")],
-  [15.2, on("#hs-notif")],
+  [3.2,  show("m3")],
+  [3.7,  typing],
+  [5.4,  show("m4")],
+  [6.0,  typing],
+  [8.2,  show("m5")],
+  [8.5,  on("#hs-c1")],
+  [9.4,  issue(0)],
+  [10.0, issue(1)],
+  [10.6, typing],
+  [11.6, show("m6")],
+  [12.0, on("#hs-c2")],
+  [13.4, show("m7")],
+  [14.0, typing],
+  [15.6, show("m8")],
+  [15.9, on("#hs-prop")],
+  [17.4, show("m9")],
+  [18.4, on("#hs-notif")],
 ];
-const LOOP = 20;
+const LOOP = 22.5;
 
 function reset(){
   hideTyping();
