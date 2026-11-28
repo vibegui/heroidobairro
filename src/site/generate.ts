@@ -4,7 +4,7 @@
 import { grant, spend } from "../credits.ts";
 import type { Env } from "../db.ts";
 import type { Business } from "../places.ts";
-import { DEFAULT_MODEL } from "../llm.ts";
+import { type ChatMessage, complete } from "../llm.ts";
 import { PERSONALITIES, PERSONALITY_NAMES, type PersonalityName } from "./personality.ts";
 import { hexToOklch } from "./color.ts";
 import { formatAddress, groupHours } from "./hours.ts";
@@ -607,27 +607,8 @@ async function draftWithModel(env: Env, input: SiteInput): Promise<Draft> {
 				...images.map((url) => ({ type: "image_url", image_url: { url } })),
 			]
 		: facts;
-	const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-		method: "POST",
-		signal: AbortSignal.timeout(40_000),
-		headers: {
-			authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
-			"content-type": "application/json",
-			"http-referer": "https://heroidobairro.com.br",
-			"x-title": "Heroi do Bairro",
-		},
-		body: JSON.stringify({
-			model: env.OPENROUTER_MODEL || DEFAULT_MODEL,
-			max_tokens: 4000,
-			reasoning: { effort: "low" },
-			messages: [
-				{ role: "system", content: SYSTEM },
-				{ role: "user", content: user },
-			],
-		}),
-	});
-	if (!res.ok) throw new Error(`openrouter ${res.status}: ${(await res.text()).slice(0, 300)}`);
-	const text = ((await res.json()) as any).choices?.[0]?.message?.content ?? "";
+	const text =
+		(await complete(env, [{ role: "system", content: SYSTEM }, { role: "user", content: user as ChatMessage["content"] }], { maxTokens: 4000, timeoutMs: 40_000 })) ?? "";
 	const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
 	return JSON.parse(json);
 }

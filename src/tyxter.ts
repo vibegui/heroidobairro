@@ -1,6 +1,8 @@
 // Tyxter: brokered WhatsApp Business API. Plain fetch, no SDK.
 // Docs: https://tyxter.com/docs/ai/docs/api-reference/messages, .../webhooks
 
+import { trackCall } from "./usage.ts";
+
 export class TyxterError extends Error {
 	constructor(
 		readonly status: number,
@@ -12,7 +14,7 @@ export class TyxterError extends Error {
 }
 
 export async function tyxter<T = unknown>(
-	env: { TYXTER_API_KEY?: string; TYXTER_API_BASE_URL?: string },
+	env: { TYXTER_API_KEY?: string; TYXTER_API_BASE_URL?: string; DB?: D1Database },
 	method: string,
 	path: string,
 	body?: unknown,
@@ -41,6 +43,9 @@ export async function tyxter<T = unknown>(
 			json?.error?.message ?? `${method} ${path} failed`,
 		);
 	}
+	// Billable: each accepted send (transport fee) and each payment created (initiation fee).
+	if (method === "POST" && path === "/v1/messages") await trackCall(env, "tyxter.message");
+	if (method === "POST" && path === "/v1/payments") await trackCall(env, "tyxter.payment_create");
 	return json as T;
 }
 

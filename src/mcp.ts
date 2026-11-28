@@ -1,4 +1,5 @@
 // Admin as an MCP App: tools + one ui:// HTML resource, stateless Streamable HTTP.
+import { costs } from "./usage.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
@@ -129,7 +130,7 @@ function server(env: Env, origin: string) {
 
 	s.registerTool(
 		"status",
-		{ description: "Health of the integrations: Tyxter active number and webhook endpoints, OpenRouter/AbacatePay keys present, generated sites count.", inputSchema: range, _meta: ui },
+		{ description: "Health of the integrations (Tyxter number + webhooks, keys present, sites count) and the cost of every paid API in the range: costs.byService (OpenRouter real, Places/Apify/Tyxter/AbacatePay at list price, Cloudflare from its analytics), Tyxter wallet balance.", inputSchema: range, _meta: ui },
 		async ({ range }) => ok(await status(env, range)),
 	);
 
@@ -313,7 +314,7 @@ export async function handleMcp(req: Request, env: Env): Promise<Response> {
 const failed = (err: unknown) => ({ error: String((err as Error)?.message ?? err) });
 
 async function status(env: Env, range: Range = "1d") {
-	const [number, webhooks, sites, openrouter, outstanding, spent, generated] = await Promise.all([
+	const [number, webhooks, sites, openrouter, outstanding, spent, generated, cost] = await Promise.all([
 		(async () => {
 			const id = await senderId(env);
 			const { data } = await tyxter<{ data: { id: string; phone: string; status: string }[] }>(env, "GET", "/v1/phone-numbers");
@@ -329,8 +330,9 @@ async function status(env: Env, range: Range = "1d") {
 		env.DB.prepare(`SELECT COALESCE(SUM(delta), 0) AS n FROM credits`).all<{ n: number }>().then((r) => Number(r.results[0]?.n ?? 0)),
 		series(env.DB, range, "credits WHERE reason = 'site_generated'", "-delta"),
 		sitesGenerated(env, range),
+		costs(env, range).catch(failed),
 	]);
-	return { number, webhooks, openrouter: !!env.OPENROUTER_API_KEY, openrouterUsage: openrouter, abacatepay: !!env.ABACATEPAY_API_KEY, sites, credits: { outstanding }, activity: { sites: generated, creditsSpent: spent } };
+	return { costs: cost, number, webhooks, openrouter: !!env.OPENROUTER_API_KEY, openrouterUsage: openrouter, abacatepay: !!env.ABACATEPAY_API_KEY, sites, credits: { outstanding }, activity: { sites: generated, creditsSpent: spent } };
 }
 
 /** OpenRouter key usage in USD: {usage, limit (null = unlimited), limit_remaining}. */

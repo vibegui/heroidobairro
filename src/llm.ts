@@ -1,4 +1,5 @@
 import type { Env } from "./db.ts";
+import { track } from "./usage.ts";
 
 // OpenRouter model id; override with the OPENROUTER_MODEL var without a code change.
 export const DEFAULT_MODEL = "anthropic/claude-opus-5.5";
@@ -26,6 +27,7 @@ export async function complete(
 		plugins?: { id: string; [k: string]: unknown }[]; // e.g. [{ id: "web" }]: OpenRouter web search
 	} = {},
 ): Promise<string | null> {
+	const chosen = model || env.OPENROUTER_MODEL || DEFAULT_MODEL;
 	const res = await fetch(ENDPOINT, {
 		method: "POST",
 		signal: AbortSignal.timeout(timeoutMs),
@@ -36,7 +38,8 @@ export async function complete(
 			"x-title": "Heroi do Bairro",
 		},
 		body: JSON.stringify({
-			model: model || env.OPENROUTER_MODEL || DEFAULT_MODEL,
+			model: chosen,
+			usage: { include: true }, // response carries usage.cost (USD, what OpenRouter charged)
 			max_tokens: maxTokens,
 			reasoning: { effort: "low" }, // chat: low latency
 			...(plugins ? { plugins } : {}),
@@ -45,6 +48,11 @@ export async function complete(
 	});
 	if (!res.ok) throw new Error(`openrouter ${res.status}: ${(await res.text()).slice(0, 300)}`);
 
-	const data = (await res.json()) as { choices?: { message?: { content?: string | null } }[] };
+	const data = (await res.json()) as {
+		choices?: { message?: { content?: string | null } }[];
+		usage?: { cost?: number; prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+	};
+	const u = data.usage;
+	await track(env, "openrouter", chosen, u?.total_tokens ?? 0, Number(u?.cost ?? 0), u && { in: u.prompt_tokens, out: u.completion_tokens });
 	return data.choices?.[0]?.message?.content?.trim() || null;
 }
