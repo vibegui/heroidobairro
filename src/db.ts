@@ -59,6 +59,8 @@ export function ensureSchema(db: D1Database) {
 				// Sales pipeline per hero+business (src/sales.ts); data = the Business JSON (facts for the kit).
 				`CREATE TABLE IF NOT EXISTS deals (id INTEGER PRIMARY KEY AUTOINCREMENT, contact TEXT NOT NULL, business TEXT NOT NULL, slug TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('site_pronto','abordado','objecao','fechado','perdido')), price INTEGER, notes TEXT, data TEXT, updated_at INTEGER NOT NULL, UNIQUE (contact, slug))`,
 				`CREATE INDEX IF NOT EXISTS deals_updated ON deals (updated_at)`,
+				// The shop's brand read in the raio-x (src/brand.ts): colors, logo and posts for its site.
+				`CREATE TABLE IF NOT EXISTS brands (key TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)`,
 			].map((sql) => db.prepare(sql)),
 		)
 		.catch((err) => {

@@ -3,7 +3,8 @@ import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
 import { loadNearby, pickedNumber, saveNearby, siteInput, tapped } from "./pick.ts";
 import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, searchByName, searchNearby } from "./places.ts";
-import { raioX } from "./raiox.ts";
+import { saveBrand, withBrand } from "./brand.ts";
+import { type Instagram, raioXWithInstagram } from "./raiox.ts";
 import { proposalPrep, sendProposal } from "./proposal.ts";
 import { afterSite, KIT_TIP } from "./sales.ts";
 import { generateAndPublish } from "./site/generate.ts";
@@ -158,14 +159,20 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 
 	// Raio-x of all of them starts now, in parallel; each goes out as one card (photo +
 	// title + raio-x) as soon as it and the ones before it are ready, in order.
-	const raios = found.map((b, i) => raioX(env, b, i));
+	const raios = found.map((b, i) => raioXWithInstagram(env, b, i));
 	await send({ text: SEARCHING_DONE });
 	for (const [i, b] of found.entries()) {
-		const raio = await raios[i];
+		const raio = (await raios[i]!).text;
 		await send(b.photoUrl ? { image: b.photoUrl, caption: card(b, i, raio, CAPTION_MAX) } : { text: card(b, i, raio, Infinity) });
 	}
 	if (who) await saveNearby(env.DB, who.contact, found).catch((err) => console.error("save nearby failed", { err: String(err) }));
 	await send(pickList(found));
+	await saveBrands(env, found, raios);
+}
+
+/** After the list went out: each shop's brand (logo, colors, posts) for the site the hero may pick. */
+async function saveBrands(env: Env, found: Business[], raios: Promise<{ instagram?: Instagram }>[]) {
+	await Promise.allSettled(found.map(async (b, i) => saveBrand(env, b, (await raios[i]!).instagram)));
 }
 
 /**
@@ -185,14 +192,15 @@ async function byName(env: Env, name: string, kind: "name" | "type", history: Me
 		const answer = await chat(env, note, [...history, { id: 0, contact: "", direction: "in", text: note, at: Date.now() }]);
 		return send({ text: answer?.replace(BY_NAME, "").trim() || `Não achei *${name}* no Google Maps. Me manda o nome como aparece lá, ou a rua e o bairro?` });
 	}
-	const raios = found.map((b, i) => raioX(env, b, i));
+	const raios = found.map((b, i) => raioXWithInstagram(env, b, i));
 	await send({ text: FOUND_BY_NAME });
 	for (const [i, b] of found.entries()) {
-		const raio = await raios[i];
+		const raio = (await raios[i]!).text;
 		await send(b.photoUrl ? { image: b.photoUrl, caption: card(b, i, raio, CAPTION_MAX) } : { text: card(b, i, raio, Infinity) });
 	}
 	if (who) await saveNearby(env.DB, who.contact, found).catch((err) => console.error("save nearby failed", { err: String(err) }));
 	await send(pickList(found, found.length === 1 ? IS_IT : PICK_ONE));
+	await saveBrands(env, found, raios);
 }
 
 export const PROPOSAL_NEXT = "\n\n📄 Agora tô montando a proposta pra você mostrar pro dono, chega aqui em seguida.";
@@ -220,7 +228,7 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 		await send({ text: `Boa escolha! Pra montar o site de *${b.name}* precisa de 1 crédito, e os seus acabaram.\n\nPacotes (Pix):\n${PACKAGE_LIST}` });
 		return true;
 	}
-	const site = generateAndPublish(env, siteInput(b), { contact: who.charge ? who.contact : undefined, origin: who.origin }).then(
+	const site = generateAndPublish(env, await withBrand(env, b, siteInput(b)), { contact: who.charge ? who.contact : undefined, origin: who.origin }).then(
 		(r) => ({ ok: true as const, ...r }),
 		(err) => ({ ok: false as const, err }),
 	);

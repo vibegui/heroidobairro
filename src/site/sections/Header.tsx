@@ -11,13 +11,15 @@ export interface Props {
 	phone?: string;
 	/** @title Texto do botão */
 	ctaLabel?: string;
+	/** @title Logo (imagem; vem do Instagram da loja quando é um logo de verdade) */
+	logo?: string;
 }
 
 /**
  * Top bar: the name, small and in the text face (the hero already sets it big: the name shows big once), + one small contact button.
  * simple (sticky) · centered (name on top) · bar (brand color).
  */
-export default function Header({ variant = "simple", name, whatsapp, phone, ctaLabel }: Props) {
+export default function Header({ variant = "simple", name, whatsapp, phone, ctaLabel, logo }: Props) {
 	const action = whatsapp ? (
 		<a class="btn btn-sm hd-cta" href={waLink(whatsapp, name)} target="_blank" rel="noopener" aria-label={`${ctaLabel || "WhatsApp"}: ${name}`}>
 			<WhatsIcon /> <span>{ctaLabel || "WhatsApp"}</span>
@@ -30,8 +32,9 @@ export default function Header({ variant = "simple", name, whatsapp, phone, ctaL
 	return (
 		<header class={`hd hd-${variant}`}>
 			<div class="wrap hd-in">
-				<a class="logo" href="#top">
-					{name}
+				<a class={logo ? "logo logo-has-img" : "logo"} href="#top">
+					{logo && <img class="logo-img" src={logo} alt="" height={36} />}
+					<span>{name}</span>
 				</a>
 				{action}
 			</div>
@@ -43,6 +46,9 @@ export const css = `
 .hd{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:saturate(1.3) blur(10px);backdrop-filter:saturate(1.3) blur(10px);border-bottom:1px solid var(--line)}
 .hd-in{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);min-height:60px}
 .logo{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none;font:600 15px/1.2 var(--font-body);letter-spacing:0}
+.logo-has-img{display:flex;align-items:center;gap:var(--s3)}
+.logo-has-img span{overflow:hidden;text-overflow:ellipsis}
+.logo-img{flex:none;height:36px;width:auto;max-width:112px;object-fit:contain;border-radius:6px}
 .hd-cta{flex:none;background:transparent;color:inherit;border-color:var(--line-strong)}
 .hd-cta:hover{border-color:currentColor}
 @media (max-width:420px){.hd-cta span{display:none}.hd-cta{width:44px;min-height:44px;padding:0}}

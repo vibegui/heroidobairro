@@ -5,6 +5,7 @@ import { z } from "zod";
 import { balance, buyCredits, grant, PACKAGES } from "./credits.ts";
 import { type Env, ensureSchema, getConversation, listConversations, saveMessage, type Range, RANGES, bucketize, series } from "./db.ts";
 import { abacatepay, paymentsOverview } from "./abacatepay.ts";
+import { withBrand } from "./brand.ts";
 import { ADMIN_HTML } from "./admin-ui.ts";
 import { nearbyLeads } from "./leads.ts";
 import { buildProposal } from "./proposal.ts";
@@ -162,7 +163,8 @@ function server(env: Env, origin: string) {
 		},
 		async ({ business, slug, contact }) => {
 			try {
-				return ok({ ok: true, ...(await generateAndPublish(env, business, { slug, origin, contact: contact && toE164(contact) })) });
+				const input = await withBrand(env, business, business);
+				return ok({ ok: true, ...(await generateAndPublish(env, input, { slug, origin, contact: contact && toE164(contact) })) });
 			} catch (err) {
 				return { ...ok({ ok: false, error: String(err) }), isError: true };
 			}
