@@ -80,6 +80,27 @@ const notFound = () =>
 		{ status: 404, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex" } },
 	);
 
+/** The /demo recording, served from static assets with Range (assets alone don't do 206, so players can't seek). */
+app.get("/demo.mp4", async (c) => {
+	if (!c.env.ASSETS) return notFound();
+	const res = await c.env.ASSETS.fetch(new URL("/assets/demo/demo.mp4", c.req.url));
+	if (!res.ok) return notFound();
+	const buf = await res.arrayBuffer();
+	const size = buf.byteLength;
+	const headers = new Headers({ "content-type": "video/mp4", "accept-ranges": "bytes", "cache-control": "public, max-age=300" });
+	const m = /^bytes=(\d*)-(\d*)$/.exec(c.req.header("range") ?? "");
+	if (m && (m[1] || m[2])) {
+		const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+		const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+		if (start >= size || start > end) return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
+		headers.set("content-range", `bytes ${start}-${end}/${size}`);
+		headers.set("content-length", String(end - start + 1));
+		return new Response(buf.slice(start, end + 1), { status: 206, headers });
+	}
+	headers.set("content-length", String(size));
+	return new Response(buf, { headers });
+});
+
 /** Demo clip and its poster from R2 (media/<file>), with Range so video players can seek. */
 app.get("/media/:file", async (c) => {
 	const file = c.req.param("file");
