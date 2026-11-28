@@ -1139,10 +1139,19 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
     map = new maplibregl.Map({
       container: "mp-map", style: "https://tiles.openfreemap.org/styles/positron",
       center: [c[1], c[0]], zoom: innerWidth < 900 ? 15 : 15.4, attributionControl: false,
-      cooperativeGestures: true, dragRotate: false, pitchWithRotate: false,
-      locale: { "CooperativeGesturesHandler.WindowsHelpText": "Use Ctrl + rolagem para dar zoom", "CooperativeGesturesHandler.MacHelpText": "Use ⌘ + rolagem para dar zoom", "CooperativeGesturesHandler.MobileHelpText": "Use dois dedos para mover o mapa" }
+      // Sem cooperativeGestures: a rolagem da página passa direto, sem aviso por cima do mapa.
+      // Zoom pelos botões +/− (e duplo clique); no toque, pinça com dois dedos.
+      cooperativeGestures: false, scrollZoom: false, dragRotate: false, pitchWithRotate: false, touchPitch: false,
+      locale: { "NavigationControl.ZoomIn": "Aproximar", "NavigationControl.ZoomOut": "Afastar", "NavigationControl.ResetBearing": "Norte para cima", "AttributionControl.ToggleAttribution": "Créditos do mapa", "Map.Title": "Mapa", "Marker.Title": "Marcador", "Popup.Close": "Fechar" }
     });
     map.touchZoomRotate.disableRotation();
+    // No toque, um dedo rola a página; arrastar o mapa só depois de tocar nele (até tocar fora).
+    if (matchMedia("(hover: none), (pointer: coarse)").matches) {
+      map.dragPan.disable();
+      const box = document.getElementById("mp-map");
+      box.addEventListener("click", () => map.dragPan.enable());
+      document.addEventListener("touchstart", e => { if (!box.contains(e.target)) map.dragPan.disable(); }, { passive: true });
+    }
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     const pad = () => map.setPadding(innerWidth >= 900 ? { left: 0, right: Math.min(480, innerWidth * .34), top: 120, bottom: 0 } : { left: 0, right: 0, top: 300, bottom: 120 });
     pad(); addEventListener("resize", pad);
