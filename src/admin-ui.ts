@@ -63,14 +63,20 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
 .pill.PAID,.pill.ACTIVE,.pill.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
 .pill.PENDING,.pill.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
 .pill.bad,.pill.EXPIRED,.pill.CANCELLED,.pill.REFUNDED{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
-/* activity bars: 30m / 1d / 7d / 30d */
-.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:14px}
+/* time-series charts with a range toggle */
+.range{display:flex;gap:4px;margin-bottom:10px}
+.range button{font:inherit;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer}
+.range button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:14px}
 .chart{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
-.chart>span{font-size:12px;color:var(--muted)}
-.bars{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-items:end;height:84px;margin-top:6px}
-.bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px;font-size:11px;color:var(--muted)}
-.bar b{font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-.bar i{display:block;width:100%;max-width:34px;min-height:2px;border-radius:5px 5px 2px 2px;background:var(--accent)}
+.chart .top{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--muted)}
+.chart .top b{font-size:18px;color:var(--ink);font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:10px;font-size:11px;color:var(--muted)}.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+.cols{display:flex;align-items:flex-end;gap:2px;height:90px;margin-top:8px;border-bottom:1px solid var(--line)}
+.cols>div{flex:1;display:flex;flex-direction:column-reverse;height:100%;min-width:0}
+.cols>div:hover{background:var(--soft)}
+.cols i{display:block;width:100%;border-radius:2px 2px 0 0}
+.axis{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:3px}
 .phone{font-size:12px;color:var(--muted);font-weight:400}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
 .dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
@@ -87,7 +93,7 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
 <main>
   <div class="err" id="err" role="alert"></div>
   <section id="conversas">
-    <div class="charts" id="convCharts"></div>
+    <div id="convCharts"></div>
     <div id="conv">
       <div id="list"><div class="empty">Carregando…</div></div>
       <div id="thread">
@@ -126,19 +132,33 @@ const when = (t) => { if (!t) return ""; const d = new Date(t), s = (Date.now() 
   return s < 60 ? "agora" : s < 3600 ? Math.floor(s / 60) + " min" : s < 86400 ? Math.floor(s / 3600) + " h" : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }); };
 const fail = (err) => ($("err").textContent = err.message || String(err));
 const empty = (text) => el("div", "empty", text);
-const PERIODS = ["30m", "1d", "7d", "30d"];
-/** One small bar chart: label + 4 bars (last 30m / 1d / 7d / 30d), heights relative to the biggest. */
-function chart(label, w, fmt = String) {
-  const max = Math.max(1, ...PERIODS.map((k) => w?.[k] || 0));
-  const bars = PERIODS.map((k) => { const i = el("i"); i.style.height = ((w?.[k] || 0) / max) * 100 + "%"; return h("div", "bar", el("b", "", fmt(w?.[k] || 0)), i, el("span", "", k)); });
-  return h("div", "chart", el("span", "", label), h("div", "bars", ...bars));
+const RANGES = ["30m", "1h", "1d", "7d", "30d"], COLORS = ["var(--accent)", "var(--warn)"];
+let range = "1d";
+const tick = (t) => { const d = new Date(t); return range === "7d" || range === "30d" ? d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
+/** Bar chart over time: one or more {name, series} stacked per bucket, total on top. */
+function chart(label, lines, fmt = String) {
+  lines = (Array.isArray(lines) ? lines : [{ series: lines }]).filter((l) => l.series);
+  const s0 = lines[0]?.series; if (!s0) return h("div", "chart", h("div", "top", el("span", "", label), el("b", "", "—")));
+  const sums = s0.buckets.map((_, i) => lines.reduce((n, l) => n + (l.series.buckets[i] || 0), 0));
+  const max = Math.max(1, ...sums);
+  const cols = s0.buckets.map((_, i) => {
+    const c = h("div", "", ...lines.map((l, j) => { const b = el("i"); b.style.height = ((l.series.buckets[i] || 0) / max) * 100 + "%"; b.style.background = COLORS[j]; return b; }));
+    c.title = tick(s0.start + i * s0.step) + " · " + lines.map((l) => (l.name ? l.name + " " : "") + fmt(l.series.buckets[i] || 0)).join(" · ");
+    return c;
+  });
+  const legend = lines.length > 1 ? h("div", "legend", ...lines.map((l, j) => { const i = el("i"); i.style.background = COLORS[j]; return h("span", "", i, l.name + " " + fmt(l.series.total)); })) : null;
+  return h("div", "chart", h("div", "top", el("span", "", label), el("b", "", fmt(sums.reduce((a, b) => a + b, 0)))), legend, h("div", "cols", ...cols),
+    h("div", "axis", el("span", "", tick(s0.start)), el("span", "", tick(s0.start + (s0.buckets.length / 2) * s0.step)), el("span", "", "agora")));
 }
-const charts = (...cs) => h("div", "charts", ...cs);
+function rangeToggle() {
+  return h("div", "range", ...RANGES.map((r) => { const b = el("button", "", r); b.setAttribute("aria-pressed", String(r === range)); b.onclick = () => { range = r; loaded.clear(); show(tab, true); }; return b; }));
+}
+const charts = (...cs) => h("div", "", rangeToggle(), h("div", "charts", ...cs));
 
 // Conversas
 async function loadList() {
-  const { conversations, activity } = await tool("list_conversations");
-  $("convCharts").replaceChildren(chart("Mensagens", activity));
+  const { conversations, activity } = await tool("list_conversations", { range });
+  $("convCharts").replaceChildren(charts(chart("Mensagens", [{ name: "recebidas", series: activity?.inbound }, { name: "enviadas", series: activity?.outbound }])));
   $("list").replaceChildren(...(conversations.length ? conversations.map((c) => {
     const b = h("button", c.contact === current ? "on" : "", h("div", "row1", c.name || c.contact, el("span", "", when(c.last_at))), c.name ? el("div", "phone", c.contact) : null, el("div", "preview", c.last_text ?? ""));
     b.onclick = () => open(c.contact, c.name).catch(fail);
@@ -165,7 +185,7 @@ $("f").onsubmit = async (e) => {
 
 // Pagamentos
 async function loadPayments() {
-  const { products, payments, totals, activity } = await tool("payments_overview");
+  const { products, payments, totals, activity } = await tool("payments_overview", { range });
   const kpi = (v, label) => h("div", "kpi", el("b", "", v), el("span", "", label));
   $("pagamentos").replaceChildren(
     charts(chart("Pagamentos de créditos (pagos)", activity?.count), chart("Receita", activity?.revenue, brl)),
@@ -181,7 +201,7 @@ async function loadPayments() {
 
 // Status
 async function loadStatus() {
-  const s = await tool("status");
+  const s = await tool("status", { range });
   const row = (state, label, detail) => h("div", "item", el("span", "dot " + state), h("div", "grow", el("div", "", label), detail ? el("div", "muted", detail) : null));
   const hooks = s.webhooks.error ? [row("bad", "Webhook", s.webhooks.error)] : s.webhooks.length ? s.webhooks.map((w) => row(w.status === "active" ? "ok" : "warn", "Webhook · " + w.status, w.url)) : [row("bad", "Webhook", "nenhum endpoint cadastrado")];
   const usd = (n) => n == null ? "sem limite" : "US$ " + Number(n).toFixed(2);
