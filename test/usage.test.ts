@@ -51,17 +51,20 @@ test("costs: per service and op, series in the range, Cloudflare from GraphQL", 
 	const hour = new Date(now - 3_600_000).toISOString().slice(0, 13) + ":00:00Z";
 	globalThis.fetch = mock(async (url: any, init: any) => {
 		if (String(url).includes("/zones?")) return Response.json({ result: [{ id: "z1" }] });
+		if (String(url).includes("/queues?")) return Response.json({ result: [{ queue_id: "q1", queue_name: "heroidobairro-replies" }] });
+		if (String(url).endsWith("/credits")) return Response.json({ data: { total_credits: 500, total_usage: 353.5 } });
 		const q = JSON.parse(init.body).query as string;
-		if (q.includes("zones(")) return Response.json({ data: { viewer: { zones: [{ h: [{ count: 10, sum: { edgeResponseBytes: 2e6 } }] }] } } });
+		if (q.includes("zones(")) return Response.json({ data: { viewer: { zones: [{ h: [{ count: 10, sum: { edgeResponseBytes: 2e6 }, dimensions: { t: hour } }] }] } } });
 		return Response.json({
 			data: {
 				viewer: {
 					accounts: [
 						{
-							w: [{ sum: { requests: 1e6, errors: 0, cpuTimeUs: 1e9 }, dimensions: { datetimeHour: hour } }],
-							r2: [{ sum: { requests: 1e6 }, dimensions: { actionType: "PutObject" } }, { sum: { requests: 1e6 }, dimensions: { actionType: "GetObject" } }],
+							w: [{ sum: { requests: 1e6, errors: 0, cpuTimeUs: 1e9 }, dimensions: { t: hour } }],
+							r2: [{ sum: { requests: 1e6 }, dimensions: { actionType: "PutObject", t: hour } }, { sum: { requests: 1e6 }, dimensions: { actionType: "GetObject", t: hour } }],
 							st: [{ max: { payloadSize: 0, objectCount: 0 } }],
-							d1: [{ sum: { readQueries: 1, writeQueries: 1, rowsRead: 1e6, rowsWritten: 1e6 } }],
+							d1: [{ sum: { readQueries: 1, writeQueries: 1, rowsRead: 1e6, rowsWritten: 1e6 }, dimensions: { t: hour } }],
+							q: [{ count: 7, dimensions: { queueId: "q1", actionType: "WriteMessage", t: hour } }, { count: 99, dimensions: { queueId: "other", actionType: "WriteMessage", t: hour } }],
 						},
 					],
 				},
@@ -69,15 +72,20 @@ test("costs: per service and op, series in the range, Cloudflare from GraphQL", 
 		});
 	}) as any;
 
-	const c = await costs({ DB: db, CF_ANALYTICS_TOKEN: "t" } as any, "1d");
+	const c = await costs({ DB: db, CF_ANALYTICS_TOKEN: "t", OPENROUTER_API_KEY: "k" } as any, "1d");
 	const or = c.byService.find((s) => s.service === "openrouter")!;
 	expect(or.costUsd).toBeCloseTo(0.3);
 	expect(or.series.total).toBeCloseTo(0.3);
 	expect(or.series.buckets.at(-1)).toBeCloseTo(0.2);
+	expect(or.ops[0].series!.total).toBeCloseTo(0.3); // per-op series, for one chart per provider
+	expect(c.openrouter).toEqual({ balanceUsd: 146.5, creditsUsd: 500, usageUsd: 353.5 });
 	const cf = c.byService.find((s) => s.service === "cloudflare")!;
 	// 1M requests 0.30 + 1M CPU ms 0.02 + R2 A 4.50 + B 0.36 + D1 read 0.001 + written 1.00
 	expect(cf.costUsd).toBeCloseTo(6.181);
-	expect(cf.series.total).toBeCloseTo(0.32);
+	expect(cf.series.total).toBeCloseTo(6.181); // every op in its real bucket now
+	const charts = (c.cloudflare as any).charts as { name: string; lines: { name: string; series: { total: number } }[] }[];
+	expect(charts.find((x) => x.name === "R2 · operações")!.lines.map((l) => l.series.total)).toEqual([1e6, 1e6]);
+	expect(charts.find((x) => x.name === "Queue · mensagens")!.lines[0].series.total).toBe(7); // only our queue
 	expect(c.totalUsd).toBeCloseTo(0.314 + 6.181);
 	expect(c.tyxter).toBeNull();
 	expect((c.cloudflare as any).bandwidth).toEqual({ requests: 10, bytes: 2e6 });
