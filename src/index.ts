@@ -5,6 +5,7 @@ import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage, se
 import { dev } from "./dev.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { handleMcp } from "./mcp.ts";
+import { geoRoute, lojasRoute } from "./mapa.ts";
 import { proposalCommand, proposalKey } from "./proposal.ts";
 import { salesCommand } from "./sales.ts";
 import { asText, type Outbound, reply, type Send } from "./reply.ts";
@@ -57,6 +58,17 @@ const notFound = () =>
 // GET / on the main hosts: the landing in public/ (the Worker runs first on "/", see wrangler.jsonc).
 // The rest of public/ is served by wrangler "assets" before the Worker.
 app.get("/", (c) => (c.env.ASSETS ? c.env.ASSETS.fetch(c.req.raw) : c.notFound()));
+
+// Mapa da landing: lojas sem site num raio e CEP/bairro → coordenadas (src/mapa.ts).
+const execCtx = (c: { readonly executionCtx: { waitUntil(p: Promise<unknown>): void } }) => {
+	try {
+		return c.executionCtx;
+	} catch {
+		return undefined; // testes sem ExecutionContext
+	}
+};
+app.get("/api/lojas", (c) => lojasRoute(c.req.raw, c.env, execCtx(c)));
+app.get("/api/geo", (c) => geoRoute(c.req.raw, c.env, execCtx(c)));
 
 app.get("/health", (c) =>
 	c.json({

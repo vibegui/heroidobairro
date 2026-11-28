@@ -278,7 +278,7 @@ const OSM_LABELS: Record<string, string> = {
 	sports: "Artigos esportivos", toys: "Brinquedos", music: "Loja de música", tobacco: "Tabacaria", nutrition_supplements: "Suplementos",
 };
 
-const osmLabel = (tag?: string) => (tag ? (OSM_LABELS[tag] ?? tag.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())) : undefined);
+export const osmLabel = (tag?: string) => (tag ? (OSM_LABELS[tag] ?? tag.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())) : undefined);
 
 /** Haversine, meters. */
 export function distance(lat1: number, lon1: number, lat2: number, lon2: number): number {
