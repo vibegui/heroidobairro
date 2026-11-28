@@ -1,0 +1,197 @@
+// The ui://heroidobairro/admin page (MCP App). One HTML string, no build, no external JS.
+// Hand-rolled MCP Apps bridge (postMessage JSON-RPC to the host) instead of bundling @modelcontextprotocol/ext-apps.
+export const ADMIN_HTML = /* html */ `<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Herói do Bairro · admin</title>
+<style>
+:root{--bg:#fffdf7;--panel:#fff;--ink:#16140f;--muted:#6b665a;--line:#ece6d6;--soft:#f6f1e3;--accent:#1b3bff;--accent-ink:#fff;--yellow:#ffc116;--ok:#1a7948;--warn:#b7791f;--bad:#d40f0f;--out:#1b3bff;--out-ink:#fff;
+  color-scheme:light;font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#121110;--panel:#1b1a18;--ink:#f3efe4;--muted:#a19b8c;--line:#2e2c27;--soft:#24221e;--accent:#6f86ff;--out:#2d47e0;--ok:#4cc38a;--warn:#e0a84a;--bad:#ff6b6b;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+button,input,textarea{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:15px;margin:0;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+h1 i{width:10px;height:10px;border-radius:3px;background:var(--yellow);box-shadow:4px 4px 0 var(--accent)}
+nav{display:flex;gap:4px;background:var(--soft);padding:3px;border-radius:10px;margin-left:auto}
+nav button{border:0;background:none;padding:6px 12px;border-radius:8px;cursor:pointer;color:var(--muted);font-weight:500}
+nav button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px #0002}
+.icon{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 10px;cursor:pointer}
+main{padding:16px}
+section[hidden]{display:none!important}
+.muted{color:var(--muted)}
+.err{color:var(--bad);margin:8px 0}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+/* Conversas */
+#conv{display:grid;grid-template-columns:minmax(220px,1fr) 2fr;height:560px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel)}
+#list{border-right:1px solid var(--line);overflow:auto}
+#list button{display:block;width:100%;text-align:left;padding:10px 14px;border:0;border-bottom:1px solid var(--line);background:none;cursor:pointer}
+#list button:hover{background:var(--soft)}
+#list button.on{background:var(--soft);box-shadow:inset 3px 0 0 var(--accent)}
+.row1{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.row1 span{font-weight:400;font-size:12px;color:var(--muted);flex:none}
+.preview{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#thread{display:flex;flex-direction:column;min-height:0;min-width:0}
+#thead{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);min-height:44px}
+#back{display:none}
+#msgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.m{max-width:78%;padding:7px 11px;border-radius:14px 14px 14px 4px;background:var(--panel);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.m.out{align-self:flex-end;background:var(--out);color:var(--out-ink);border-color:transparent;border-radius:14px 14px 4px 14px}
+.m time{display:block;font-size:11px;opacity:.65;margin-top:2px;text-align:right}
+form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+textarea{flex:1;resize:none;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);height:40px}
+.primary{border:0;background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:0 16px;font-weight:600;cursor:pointer}
+.primary:disabled{opacity:.5}
+@media (max-width:640px){
+  #conv{grid-template-columns:1fr;height:calc(100vh - 120px);min-height:460px}
+  #conv.open #list{display:none}#conv:not(.open) #thread{display:none}
+  #back{display:inline-block}
+}
+/* Pagamentos / Status */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kpi b{display:block;font-size:22px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:var(--muted)}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 0 8px;font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.item{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item .grow{flex:1;min-width:0}
+.item .grow div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.num{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.pill{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.pill.PAID,.pill.ACTIVE,.pill.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.pill.PENDING,.pill.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.pill.bad,.pill.EXPIRED,.pill.CANCELLED,.pill.REFUNDED{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+</style></head><body>
+<header>
+  <h1><i></i>Herói do Bairro</h1>
+  <nav role="tablist">
+    <button role="tab" data-tab="conversas" aria-selected="true">Conversas</button>
+    <button role="tab" data-tab="pagamentos" aria-selected="false">Pagamentos</button>
+    <button role="tab" data-tab="status" aria-selected="false">Status</button>
+  </nav>
+  <button class="icon" id="refresh" title="Atualizar" aria-label="Atualizar">↻</button>
+</header>
+<main>
+  <div class="err" id="err" role="alert"></div>
+  <section id="conversas">
+    <div id="conv">
+      <div id="list"><div class="empty">Carregando…</div></div>
+      <div id="thread">
+        <div id="thead"><button class="icon" id="back" aria-label="Voltar">←</button><b id="who" class="muted">Selecione uma conversa</b></div>
+        <div id="msgs"></div>
+        <form id="f" hidden><textarea id="t" placeholder="Responder (janela de 24h)" aria-label="Mensagem"></textarea><button class="primary" id="send">Enviar</button></form>
+      </div>
+    </div>
+  </section>
+  <section id="pagamentos" hidden><div class="empty">Carregando…</div></section>
+  <section id="status" hidden><div class="empty">Carregando…</div></section>
+</main>
+<script>
+let seq = 0, current = null, tab = "conversas";
+const pending = new Map(), $ = (id) => document.getElementById(id);
+const post = (m) => parent.postMessage({ jsonrpc: "2.0", ...m }, "*");
+const rpc = (method, params) => new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); post({ id, method, params }); });
+addEventListener("message", (e) => {
+  const m = e.data;
+  if (e.source !== parent || !m || m.jsonrpc !== "2.0") return;
+  if (m.id != null && !m.method && pending.has(m.id)) {
+    const p = pending.get(m.id); pending.delete(m.id);
+    return m.error ? p.rej(new Error(m.error.message)) : p.res(m.result);
+  }
+  if (m.id != null && m.method) post({ id: m.id, result: {} }); // ping, teardown
+});
+async function tool(name, args = {}) {
+  const r = await rpc("tools/call", { name, arguments: args });
+  if (r.isError) throw new Error(r.structuredContent?.error ?? r.content?.[0]?.text ?? "tool error");
+  return r.structuredContent;
+}
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const h = (tag, cls, ...kids) => { const n = el(tag, cls); n.append(...kids.filter((k) => k != null)); return n; };
+const brl = (cents) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((cents || 0) / 100);
+const when = (t) => { if (!t) return ""; const d = new Date(t), s = (Date.now() - d) / 1000;
+  return s < 60 ? "agora" : s < 3600 ? Math.floor(s / 60) + " min" : s < 86400 ? Math.floor(s / 3600) + " h" : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }); };
+const fail = (err) => ($("err").textContent = err.message || String(err));
+const empty = (text) => el("div", "empty", text);
+
+// Conversas
+async function loadList() {
+  const { conversations } = await tool("list_conversations");
+  $("list").replaceChildren(...(conversations.length ? conversations.map((c) => {
+    const b = h("button", c.contact === current ? "on" : "", h("div", "row1", c.name || c.contact, el("span", "", when(c.last_at))), el("div", "preview", c.last_text ?? ""));
+    b.onclick = () => open(c.contact, c.name).catch(fail);
+    return b;
+  }) : [empty("Nenhuma conversa ainda")]));
+}
+async function open(contact, name) {
+  current = contact; $("err").textContent = ""; $("f").hidden = false; $("conv").classList.add("open");
+  $("who").textContent = name ? name + " · " + contact : contact; $("who").className = "";
+  const { messages } = await tool("get_conversation", { contact });
+  $("msgs").replaceChildren(...messages.map((m) => h("div", "m " + m.direction, m.text, el("time", "", new Date(m.at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })))));
+  $("msgs").scrollTop = 1e9;
+  loadList().catch(fail);
+}
+$("back").onclick = () => $("conv").classList.remove("open");
+$("t").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("f").requestSubmit(); } };
+$("f").onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $("t").value.trim(); if (!text || !current) return;
+  $("send").disabled = true;
+  try { await tool("send_message", { contact: current, text }); $("t").value = ""; await open(current, null); }
+  catch (err) { fail(err); } finally { $("send").disabled = false; }
+};
+
+// Pagamentos
+async function loadPayments() {
+  const { products, payments, totals } = await tool("payments_overview");
+  const kpi = (v, label) => h("div", "kpi", el("b", "", v), el("span", "", label));
+  $("pagamentos").replaceChildren(
+    h("div", "kpis", kpi(brl(totals.paidAmount), "recebido"), kpi(totals.paid, "pagos"), kpi(totals.pending, "pendentes"), kpi(products.length, "produtos")),
+    el("h2", "", "Produtos"),
+    h("div", "card", ...(products.length ? products.map((p) => h("div", "item", h("div", "grow", el("div", "", p.name)), p.devMode ? el("span", "pill warn", "dev") : null, el("span", "pill " + p.status, p.status), el("span", "num", brl(p.price)))) : [empty("Nenhum produto")])),
+    el("h2", "", "Pagamentos recentes"),
+    h("div", "card", ...(payments.length ? payments.map((p) => h("div", "item",
+      h("div", "grow", el("div", "", p.customer || p.id), el("div", "muted", (p.kind === "pix" ? "PIX" : "Checkout") + " · " + (p.createdAt ? new Date(p.createdAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : ""))),
+      el("span", "pill " + p.status, p.status), el("span", "num", brl(p.amount)))) : [empty("Nenhum pagamento ainda")])),
+  );
+}
+
+// Status
+async function loadStatus() {
+  const s = await tool("status");
+  const row = (state, label, detail) => h("div", "item", el("span", "dot " + state), h("div", "grow", el("div", "", label), detail ? el("div", "muted", detail) : null));
+  const hooks = s.webhooks.error ? [row("bad", "Webhook", s.webhooks.error)] : s.webhooks.length ? s.webhooks.map((w) => row(w.status === "active" ? "ok" : "warn", "Webhook · " + w.status, w.url)) : [row("bad", "Webhook", "nenhum endpoint cadastrado")];
+  $("status").replaceChildren(
+    el("h2", "", "WhatsApp (Tyxter)"),
+    h("div", "card",
+      s.number.error ? row("bad", "Número", s.number.error) : s.number.phone ? row("ok", "Número ativo · " + s.number.phone, s.number.id) : row("bad", "Número", "nenhum número ativo"),
+      ...hooks),
+    el("h2", "", "Chaves e serviços"),
+    h("div", "card",
+      row(s.openrouter ? "ok" : "warn", "OpenRouter", s.openrouter ? "chave configurada" : "sem chave: o agente só ecoa"),
+      row(s.abacatepay ? "ok" : "warn", "AbacatePay", s.abacatepay ? "chave configurada" : "sem chave"),
+      s.sites == null ? row("", "Sites", "sem binding SITES (R2)") : row("ok", "Sites gerados · " + s.sites, null)),
+  );
+}
+
+const loaders = { conversas: loadList, pagamentos: loadPayments, status: loadStatus };
+const loaded = new Set();
+function show(name, force) {
+  tab = name; $("err").textContent = "";
+  for (const b of document.querySelectorAll("nav button")) b.setAttribute("aria-selected", String(b.dataset.tab === name));
+  for (const k in loaders) $(k).hidden = k !== name;
+  if (force || !loaded.has(name)) { loaded.add(name); (name === "conversas" && current && force ? open(current, null) : loaders[name]()).catch(fail); }
+}
+for (const b of document.querySelectorAll("nav button")) b.onclick = () => show(b.dataset.tab);
+$("refresh").onclick = () => show(tab, true);
+
+(async () => {
+  await rpc("ui/initialize", { appInfo: { name: "heroidobairro-admin", version: "1.0.0" }, appCapabilities: {}, protocolVersion: "2026-01-26" });
+  post({ method: "ui/notifications/initialized", params: {} });
+  new ResizeObserver(() => post({ method: "ui/notifications/size-changed", params: { height: Math.max(640, document.documentElement.scrollHeight) } })).observe(document.body);
+  show("conversas");
+})().catch(fail);
+</script></body></html>`;

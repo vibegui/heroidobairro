@@ -10,7 +10,9 @@
 	"vars": {
 		// Empty = the Tyxter project's first active number (src/tyxter.ts senderId).
 		"TYXTER_PHONE_NUMBER_ID": "",
-		"TYXTER_API_BASE_URL": "https://api.tyxter.com"
+		"TYXTER_API_BASE_URL": "https://api.tyxter.com",
+		// Who may open /mcp from deco.chat without a token (X-Vibebook-Identity JWT email).
+		"ADMIN_EMAILS": "gui@deco.cx,tavano@deco.cx,valls@deco.cx"
 	},
 	"d1_databases": [
 		{
@@ -19,5 +21,5 @@
 			"database_id": "011a0016-5b0d-4365-bd9d-4119f61c1e90"
 		}
 	]
-	// Secrets (wrangler secret put): TYXTER_API_KEY, TYXTER_WEBHOOK_SIGNING_SECRET, MCP_AUTH_TOKEN
+	// Secrets (wrangler secret put): TYXTER_API_KEY, TYXTER_WEBHOOK_SIGNING_SECRET, MCP_AUTH_TOKEN, ABACATEPAY_API_KEY
 }

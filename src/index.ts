@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { mcpAuthorized } from "./auth.ts";
 import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage } from "./db.ts";
 import { dev } from "./dev.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
@@ -110,22 +111,10 @@ async function sendPick(env: Env, contact: string, m: Extract<Outbound, { list: 
 	}
 }
 
-// MCP gate. Token via `Authorization: Bearer`, `x-mcp-auth`, or `?token=` for
-// clients (deco.chat) that only store a URL. Fails closed when unset.
+// MCP gate: deco.chat identity JWT (email in ADMIN_EMAILS) or MCP_AUTH_TOKEN. Fails closed.
 app.all("/mcp", async (c) => {
-	const expected = c.env.MCP_AUTH_TOKEN;
-	const got =
-		c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? c.req.header("x-mcp-auth") ?? c.req.query("token");
-	if (!expected || !got || !same(got, expected)) return c.json({ error: "unauthorized" }, 401);
+	if (!(await mcpAuthorized(c.req.raw, c.env))) return c.json({ error: "unauthorized" }, 401);
 	return handleMcp(c.req.raw, c.env);
 });
-
-/** Constant-time string compare. */
-function same(a: string, b: string) {
-	if (a.length !== b.length) return false;
-	let diff = 0;
-	for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-	return diff === 0;
-}
 
 export default app;
