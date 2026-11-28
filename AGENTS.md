@@ -1,6 +1,6 @@
 # AGENTS.md
 
-WhatsApp agent for Builders Day 2026 (hackathon; all code written 2026-11-28).
+Herói do Bairro (heroidobairro.com.br): WhatsApp agent built at Builders Day Rio 2026 (hackathon; all code written 2026-11-28). Worker name stays `builders-day-2026` (webhook URL is registered at Tyxter).
 One Cloudflare Worker (Hono + D1). Inbound WhatsApp via Tyxter, admin as an MCP App.
 
 ## Map
@@ -8,7 +8,7 @@ One Cloudflare Worker (Hono + D1). Inbound WhatsApp via Tyxter, admin as an MCP 
 - `src/reply.ts` — **the agent**: `reply(text, history)`. Echo placeholder; swap in the LLM here.
 - `src/tyxter.ts` — Tyxter client (`sendText`, `markRead`), signature verify, E.164 fix
 - `src/db.ts` — D1 schema (`ensureSchema`, `CREATE TABLE IF NOT EXISTS`) + queries
-- `src/mcp.ts` — MCP server (stateless Streamable HTTP): `list_conversations`, `get_conversation`, `send_message`, and the `ui://builders-day/admin` HTML (hand-rolled MCP Apps postMessage bridge)
+- `src/mcp.ts` — MCP server (stateless Streamable HTTP): `list_conversations`, `get_conversation`, `send_message`, and the `ui://heroidobairro/admin` HTML (hand-rolled MCP Apps postMessage bridge)
 - `scripts/tyxter-setup.ts` — list numbers/endpoints, register `<worker>/tyxter/webhook`
 
 ## Run

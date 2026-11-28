@@ -47,7 +47,7 @@ try {
 			const created = await tyxter<{ id: string; signing_secret: string }>(env, "POST", "/v1/webhook-endpoints", {
 				url: target,
 				subscribed_events: ["message.received"],
-				description: "builders-day-2026 inbound",
+				description: "heroidobairro inbound",
 			});
 			console.log(`\nRegistered ${target} id=${created.id}`);
 			console.log("Signing secret (shown once). Store it now:");

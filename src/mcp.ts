@@ -5,7 +5,7 @@ import { z } from "zod";
 import { type Env, ensureSchema, getConversation, listConversations, saveMessage } from "./db.ts";
 import { sendText, toE164 } from "./tyxter.ts";
 
-const UI = "ui://builders-day/admin";
+const UI = "ui://heroidobairro/admin";
 const MCP_APP_MIME = "text/html;profile=mcp-app";
 const ui = { ui: { resourceUri: UI } };
 
@@ -15,7 +15,7 @@ const ok = (data: Record<string, unknown>) => ({
 });
 
 function server(env: Env) {
-	const s = new McpServer({ name: "builders-day-2026", version: "0.1.0" });
+	const s = new McpServer({ name: "heroidobairro", version: "0.1.0" });
 
 	s.registerTool(
 		"list_conversations",
@@ -138,7 +138,7 @@ $("f").onsubmit = async (e) => {
   catch (err) { $("err").textContent = err.message; }
 };
 (async () => {
-  await rpc("ui/initialize", { appInfo: { name: "builders-day-admin", version: "0.1.0" }, appCapabilities: {}, protocolVersion: "2026-01-26" });
+  await rpc("ui/initialize", { appInfo: { name: "heroidobairro-admin", version: "0.1.0" }, appCapabilities: {}, protocolVersion: "2026-01-26" });
   post({ method: "ui/notifications/initialized", params: {} });
   new ResizeObserver(() => post({ method: "ui/notifications/size-changed", params: { height: Math.max(420, document.documentElement.scrollHeight) } })).observe(document.body);
   loadList().catch((err) => ($("err").textContent = err.message));

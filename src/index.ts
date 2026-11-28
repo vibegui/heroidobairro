@@ -8,8 +8,8 @@ const app = new Hono<{ Bindings: Env }>();
 
 app.get("/", (c) =>
 	c.html(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>builders-day-2026</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem}</style></head>
-<body><h1>builders-day-2026</h1><p>Um agente no WhatsApp. Mensagens chegam via Tyxter em <code>/tyxter/webhook</code>; o admin é um MCP App em <code>/mcp</code>.</p></body></html>`),
+<title>Herói do Bairro</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem}</style></head>
+<body><h1>Herói do Bairro</h1><p>heroidobairro.com.br · o agente no WhatsApp que acha os negócios do seu bairro sem presença digital e monta a solução pra você vender. Mensagens chegam via Tyxter em <code>/tyxter/webhook</code>; o admin é um MCP App em <code>/mcp</code>.</p></body></html>`),
 );
 
 app.get("/health", (c) =>

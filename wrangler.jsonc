@@ -13,8 +13,7 @@
 		{
 			"binding": "DB",
 			"database_name": "builders-day-2026",
-			// TODO: run `bunx wrangler d1 create builders-day-2026` and paste the id here.
-			"database_id": "00000000-0000-0000-0000-000000000000"
+			"database_id": "011a0016-5b0d-4365-bd9d-4119f61c1e90"
 		}
 	]
 	// Secrets (wrangler secret put): TYXTER_API_KEY, TYXTER_WEBHOOK_SIGNING_SECRET, MCP_AUTH_TOKEN
