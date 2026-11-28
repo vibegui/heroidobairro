@@ -23,6 +23,14 @@
 
 ---
 
+## 🎬 Assista a demo
+
+A gravação real no WhatsApp: do CEP ao raio-x dos negócios, o site da loja no ar e a proposta em PDF pro dono.
+
+<p align="center"><a href="https://www.heroidobairro.com.br/demo" target="_blank" rel="noopener"><img src="docs/img/demo.webp" alt="▶ Assista à demo do Herói do Bairro no WhatsApp" width="100%"></a><br><sub>▶ <a href="https://www.heroidobairro.com.br/demo" target="_blank" rel="noopener"><b>Assista à demo</b></a> (1 min 9 s)</sub></p>
+
+---
+
 ## 🧪 Teste você
 
 No celular ou no [WhatsApp Web](https://web.whatsapp.com), sem cadastro. Todo número novo ganha 10 créditos, então não precisa pagar nada.
