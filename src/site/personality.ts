@@ -193,7 +193,7 @@ body.p-classico{background-image:${GRAIN}}
 .p-delicado .btn-ghost{border-width:1px}
 .p-delicado .hero-centered{background:color-mix(in srgb,var(--accent) 45%,var(--bg));color:var(--text)}
 .p-delicado .hero-centered .btn-main{background:var(--primary);color:var(--primary-contrast)}
-.p-delicado .sv-price{color:var(--primary);font-style:italic}
+.p-delicado .sv-price{color:color-mix(in srgb,var(--primary) 78%,var(--text));font-style:italic}
 .p-delicado .ct-band{background:color-mix(in srgb,var(--accent) 45%,var(--bg));color:var(--text)}
 .p-delicado .ct-band .btn-main{background:var(--primary);color:var(--primary-contrast)}
 `,

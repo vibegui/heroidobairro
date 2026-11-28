@@ -77,10 +77,10 @@ export const css = `
 .ft-brand{background:var(--primary);color:var(--primary-contrast)}
 .ft-in{display:grid;gap:var(--s6)}
 .ft-name{margin:0;font:var(--h-w) clamp(26px,3.2vw,36px)/1.05 var(--font-heading);letter-spacing:var(--h-tr);text-transform:var(--h-case)}
-.ft-tag{margin:var(--s2) 0 0;opacity:.72}
+.ft-tag{margin:var(--s2) 0 0;opacity:.86}
 .ft-links{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
 .ft-links a{display:inline-flex;min-height:32px;align-items:center;text-decoration:none}
 .ft-links a:hover{text-decoration:underline}
-.ft-copy{margin-top:var(--s7);padding-top:var(--s4);padding-bottom:var(--s5);border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);font-size:14px;opacity:.7}
+.ft-copy{margin-top:var(--s7);padding-top:var(--s4);padding-bottom:var(--s5);border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);font-size:14px;opacity:.86}
 @media (min-width:760px){.ft-in{grid-template-columns:1fr auto;align-items:start}.ft-links{justify-items:end;text-align:right}}
 `;
