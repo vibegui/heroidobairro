@@ -4,8 +4,8 @@
 // rest go to D1 `brands`. Everything here is best effort: a failure never blocks a card or a site.
 import type { Env } from "./db.ts";
 import type { Business } from "./places.ts";
-import type { Instagram } from "./raiox.ts";
-import type { SiteCheck } from "./sitecheck.ts";
+import { classify, type Instagram } from "./raiox.ts";
+import { type SiteCheck, type SiteContent, scrapeSite, siteContent } from "./sitecheck.ts";
 import { dataUrlBytes, readBrand } from "./site/brand.ts";
 import { SITE_DOMAIN, type SiteInput } from "./site/generate.ts";
 
@@ -21,6 +21,8 @@ export interface Brand {
 	ink?: string;
 	/** The current site's critique from the raio-x (score + problems): the proposal shows it. */
 	site?: SiteCheck;
+	/** What the current site says (text, photos, WhatsApp): the new site reuses it. */
+	content?: SiteContent;
 }
 
 const norm = (s?: string) =>
@@ -56,9 +58,10 @@ async function putImage(env: Env, key: string, name: string, dataUrl?: string): 
 /**
  * After a raio-x: the profile picture and posts to R2, the palette (logo first, then the facade
  * and the posts) and the rest to D1. Without an Instagram it still saves the facade's palette.
- * `site`: the raio-x's critique of the current site, kept for the proposal.
+ * `site`: the raio-x's critique of the current site, kept for the proposal; `content`: what that site
+ * says, kept for the new one.
  */
-export async function saveBrand(env: Env, b: Business, ig?: Instagram, site?: SiteCheck): Promise<Brand | undefined> {
+export async function saveBrand(env: Env, b: Business, ig?: Instagram, site?: SiteCheck, content?: SiteContent): Promise<Brand | undefined> {
 	try {
 		const key = await brandKey(b);
 		const facade = b.photoUrl ?? b.photos?.[0];
@@ -78,6 +81,7 @@ export async function saveBrand(env: Env, b: Business, ig?: Instagram, site?: Si
 			mono: palette.mono,
 			ink: palette.ink,
 			site,
+			content,
 		};
 		await env.DB.prepare(`INSERT INTO brands (key, data, at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET data = excluded.data, at = excluded.at`)
 			.bind(key, JSON.stringify(brand), Date.now())
@@ -110,21 +114,39 @@ export function brandInput(brand: Brand): Partial<SiteInput> {
 		instagramPosts: brand.posts?.length ? brand.posts : undefined,
 		instagramFollowers: brand.followers,
 		instagramBio: brand.bio,
+		...contentInput(brand.content),
 	};
 }
 
+/** The current site's content as SiteInput fields: its text and photos, and its WhatsApp. */
+const contentInput = (c?: SiteContent): Partial<SiteInput> => (c ? { currentSite: c, whatsapp: c.whatsapp } : {});
+
 /**
  * The site input with the shop's brand: what the raio-x saved for this business, or (never shown
- * in a raio-x, e.g. the MCP tool) the facade's palette alone, read now within 6s. Never throws.
+ * in a raio-x, e.g. the MCP tool) the facade's palette alone, read now within 6s. An own site the
+ * raio-x never read is scraped now (≤14s, alongside), so the new site still reuses its content.
+ * Never throws.
  */
 export async function withBrand(env: Env, b: Business, input: SiteInput): Promise<SiteInput> {
 	const saved = await loadBrand(env, b);
-	if (saved) return { ...input, ...dropUndefined(brandInput(saved)), instagram: saved.handle ?? input.instagram };
+	// Already tried by the raio-x (saved.site set, even if it didn't open): not again.
+	const scraping = !saved?.site && classify(b.website).kind === "own" ? currentContent(env, b.website!) : Promise.resolve(undefined);
+	if (saved) {
+		const content = saved.content ?? (await scraping);
+		return { ...input, ...dropUndefined(brandInput({ ...saved, content })), instagram: saved.handle ?? input.instagram };
+	}
 	const facade = b.photoUrl ?? b.photos?.[0];
-	if (!facade) return input;
-	const read = await Promise.race([readBrand({ facade }).catch(() => undefined), new Promise<undefined>((r) => setTimeout(r, 6_000))]);
+	const [read, content] = await Promise.all([
+		facade ? Promise.race([readBrand({ facade }).catch(() => undefined), new Promise<undefined>((r) => setTimeout(r, 6_000))]) : undefined,
+		scraping,
+	]);
 	const colors = read?.palette.colors ?? [];
-	return colors.length ? { ...input, brandColors: colors } : input;
+	return { ...input, ...(colors.length && { brandColors: colors }), ...dropUndefined(contentInput(content)) };
+}
+
+async function currentContent(env: Env, url: string): Promise<SiteContent | undefined> {
+	const scrape = await scrapeSite(env, url).catch(() => undefined);
+	return scrape && siteContent(scrape);
 }
 
 const dropUndefined = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;

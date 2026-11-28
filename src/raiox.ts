@@ -9,7 +9,7 @@ import { trackCall } from "./usage.ts";
 import type { Env } from "./db.ts";
 import { type ChatMessage, complete } from "./llm.ts";
 import type { Business } from "./places.ts";
-import { pageExcerpt, type Scrape, type SiteCheck, scoreLine, scoreSite, scrapeSite, withProblems } from "./sitecheck.ts";
+import { pageExcerpt, type Scrape, type SiteCheck, type SiteContent, scoreLine, scoreSite, scrapeSite, siteContent, withProblems } from "./sitecheck.ts";
 
 export type SiteKind = "none" | "social" | "booking" | "delivery" | "own";
 
@@ -353,6 +353,8 @@ export interface RaioX {
 	instagram?: Instagram;
 	/** The current site's critique (own sites, with FIRECRAWL_API_KEY): saved with the brand for the proposal. */
 	siteCheck?: SiteCheck;
+	/** What the current site says (text, photos, WhatsApp): saved with the brand, the new site reuses it. */
+	siteContent?: SiteContent;
 }
 
 /** The raio-x, the Instagram it read (for src/brand.ts: the site uses the same logo, colors and posts) and the site critique. */
@@ -367,7 +369,8 @@ export async function raioXWithInstagram(env: Env, b: Business, i: number): Prom
 	const [profile, scrape, print] = await Promise.all([found ? instagramProfile(env, found) : undefined, scraping, shooting]);
 	const instagram: Instagram | undefined = found ? { handle: found, via: onSite ? "site" : "busca", ...profile } : undefined;
 	const check: SiteCheck | undefined = scrape && { ...scoreSite(scrape), at: Date.now() };
-	if (!env.OPENROUTER_API_KEY) return { text: plainRaioX(b, i, site, instagram, false, check), instagram, siteCheck: check };
+	const content = scrape && check && siteContent(scrape, check);
+	if (!env.OPENROUTER_API_KEY) return { text: plainRaioX(b, i, site, instagram, false, check), instagram, siteCheck: check, siteContent: content };
 	const shot = check?.checks.online ? print : undefined;
 
 	const igImages = [instagram?.photo, ...(instagram?.postImages ?? [])].filter((u): u is string => !!u);
@@ -426,10 +429,10 @@ export async function raioXWithInstagram(env: Env, b: Business, i: number): Prom
 		const text = await complete(env, messages, { maxTokens: 2_000, timeoutMs: 15_000 }); // thinking counts against max_tokens
 		const siteCheck = check && text ? withProblems(check, jsonOf(text)?.site_problemas) : check;
 		const out = text && fromModel(i, b.name, text, instagram, siteCheck);
-		if (out) return { text: out, instagram, siteCheck };
+		if (out) return { text: out, instagram, siteCheck, siteContent: content };
 		console.warn("raio-x off format", { name: b.name, text: text?.slice(0, 300) });
 	} catch (err) {
 		console.error("raio-x model failed", { name: b.name, err: String(err) });
 	}
-	return { text: plainRaioX(b, i, site, instagram, false, check), instagram, siteCheck: check };
+	return { text: plainRaioX(b, i, site, instagram, false, check), instagram, siteCheck: check, siteContent: content };
 }

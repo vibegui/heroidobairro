@@ -169,3 +169,62 @@ export function pageExcerpt(s: Scrape, max = 2_500): string {
 		.trim()
 		.slice(0, max);
 }
+
+/**
+ * What the business already wrote on its own site, for the new one (src/site/generate.ts): the
+ * page text (services, menu, prices, its story, in the owner's words), its photos and the WhatsApp
+ * it links to. Only from a site that opens (the checklist's gate): a parked page has nothing to reuse.
+ */
+export interface SiteContent {
+	url: string;
+	title?: string;
+	description?: string;
+	/** The page as plain text (pageExcerpt), cut short. */
+	text: string;
+	/** https photos (jpg/png/webp), no logos/icons/tracking pixels; after Google's and Instagram's on the site. */
+	photos?: string[];
+	/** Digits (55…) from a wa.me / api.whatsapp.com link on the page. */
+	whatsapp?: string;
+}
+
+const NOT_PHOTO = /logo|icon|favicon|sprite|pixel|avatar|badge|selo|placeholder|loading|spinner|whats|insta|facebook|tiktok|youtube|google|maps|payment|pagamento|cartao|bandeira|\b1x1\b/i;
+
+/** The photos on the page: https, a real image extension, nothing that looks like a logo or an icon. */
+export function sitePhotos(s: Scrape, max = 6): string[] {
+	const urls = [...s.markdown.matchAll(/!\[[^\]]*\]\((https:\/\/[^)\s]+)/g)].map((m) => m[1]!);
+	return [...new Set(urls)]
+		.filter((u) => {
+			try {
+				const p = new URL(u).pathname;
+				return /\.(jpe?g|png|webp)$/i.test(p) && !NOT_PHOTO.test(p);
+			} catch {
+				return false;
+			}
+		})
+		.slice(0, max);
+}
+
+/** The WhatsApp the site links to, as digits with the country code (a Brazilian mobile only). */
+export function siteWhatsapp(s: Scrape): string | undefined {
+	const all = `${s.links.join("\n")}\n${s.html.slice(0, 300_000)}`;
+	for (const m of all.matchAll(/(?:wa\.me\/|api\.whatsapp\.com\/send\/?\?(?:[^"'\s]*?&)?phone=|whatsapp:\/\/send\/?\?phone=)\+?(\d{10,13})/gi)) {
+		const d = m[1]!.startsWith("55") ? m[1]! : `55${m[1]}`;
+		if (/^55\d{2}9\d{8}$/.test(d)) return d;
+	}
+}
+
+/** The scrape → what the new site may reuse. Undefined for a site that doesn't open or has no text. */
+export function siteContent(s: Scrape, check: Pick<SiteCheck, "checks"> = scoreSite(s)): SiteContent | undefined {
+	if (!check.checks.online) return;
+	const text = pageExcerpt(s, 6_000);
+	if (text.length < 80) return;
+	const photos = sitePhotos(s);
+	return {
+		url: s.url,
+		title: s.title,
+		description: s.description,
+		text,
+		...(photos.length && { photos }),
+		...(siteWhatsapp(s) && { whatsapp: siteWhatsapp(s) }),
+	};
+}

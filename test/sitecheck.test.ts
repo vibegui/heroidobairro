@@ -1,7 +1,7 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import type { Business } from "../src/places.ts";
 import { raioXWithInstagram } from "../src/raiox.ts";
-import { copyrightYear, pageExcerpt, type Scrape, scoreSite, scrapeSite, withProblems } from "../src/sitecheck.ts";
+import { copyrightYear, pageExcerpt, type Scrape, scoreSite, scrapeSite, siteContent, sitePhotos, siteWhatsapp, withProblems } from "../src/sitecheck.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -121,4 +121,24 @@ test("raio-x with Firecrawl, no model: the checklist's problems, and a weak site
 	const r = await raioXWithInstagram({ DB: {} as any, FIRECRAWL_API_KEY: "fc" }, { name: "Bar", distanceM: 5, website: "http://bar.com.br", rating: 4.5, reviews: 30 }, 0);
 	expect(r.text).toContain("🌐 *Site*\n- site próprio, nota 1/10 (bar.com.br)\n- não se adapta ao celular");
 	expect(r.text).toEndWith("- *Site*: o site atual tira nota 1/10");
+});
+
+test("siteContent: the page text, its real photos and its WhatsApp for the new site; nothing from a site that doesn't open", () => {
+	const page: Scrape = {
+		...good,
+		title: "Padaria do Zé",
+		description: "Pão na Tijuca",
+		markdown: `${good.markdown}\n![](https://padariadoze.com.br/img/sonho.jpg) ![](https://padariadoze.com.br/img/logo.png) ![](https://padariadoze.com.br/icons/whatsapp.png) ![](https://padariadoze.com.br/a.svg) ![](http://padariadoze.com.br/b.jpg) ![](https://padariadoze.com.br/img/sonho.jpg)`,
+		html: '<a href="https://api.whatsapp.com/send?text=oi&phone=21988887777">zap</a>',
+		links: [],
+	};
+	expect(sitePhotos(page)).toEqual(["https://padariadoze.com.br/img/sonho.jpg"]);
+	expect(siteWhatsapp(page)).toBe("5521988887777");
+	expect(siteWhatsapp({ ...page, html: '<a href="https://wa.me/552133334444">fixo</a>' })).toBeUndefined(); // a landline isn't a WhatsApp
+	const c = siteContent(page);
+	expect(c).toMatchObject({ url: "https://padariadoze.com.br/", title: "Padaria do Zé", description: "Pão na Tijuca", whatsapp: "5521988887777", photos: ["https://padariadoze.com.br/img/sonho.jpg"] });
+	expect(c!.text).toContain("forno a lenha desde 1987");
+	expect(c!.text).not.toContain("](");
+	expect(siteContent({ ...page, markdown: "# Em construção\nSite em construção", status: 200 })).toBeUndefined();
+	expect(siteContent({ ...page, status: 404 })).toBeUndefined();
 });
