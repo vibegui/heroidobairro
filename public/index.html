@@ -3,276 +3,310 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Herói do Bairro · ganhe dinheiro salvando o comércio do seu bairro</title>
-<meta name="description" content="Vire o herói do seu bairro. Mande sua localização no WhatsApp: seu parceiro de IA acha a loja que ninguém encontra na internet e faz o site. Você leva, o dono paga, e o dinheiro é seu.">
-<meta name="theme-color" content="#0f1f17">
-<meta property="og:title" content="Herói do Bairro">
-<meta property="og:description" content="Ganhe dinheiro salvando o comércio do seu bairro. Vire o herói do seu bairro.">
+<title>Herói do Bairro · seu bairro precisa de você</title>
+<meta name="description" content="Tem loja na sua rua que ninguém acha na internet. Você resolve isso hoje e sai com dinheiro no bolso. Só precisa de um celular.">
+<meta name="theme-color" content="#0d0906">
+<meta property="og:title" content="Procura-se herói. Seu bairro precisa de você.">
+<meta property="og:description" content="Tem loja na sua rua que ninguém acha na internet. Você resolve isso hoje e sai com dinheiro no bolso.">
 <meta property="og:url" content="https://heroidobairro.com.br">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ffd23f'/%3E%3Cpath d='M32 12 14 26v4h4v20h10V38h8v12h10V30h4v-4z' fill='%230f1f17'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff2a1f'/%3E%3Ctext x='32' y='46' font-family='Impact,sans-serif' font-size='40' text-anchor='middle' fill='%23fef0ac'%3EH%3C/text%3E%3C/svg%3E">
+<script>if(!/[?&]static\b/.test(location.search)&&"IntersectionObserver" in window)document.documentElement.classList.add("js")</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;700;800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <style>
 /* ======================================================================
-   Herói do Bairro · landing
-   Tudo neste arquivo. Cores e fontes nos tokens abaixo; textos direto no HTML.
-   O link do WhatsApp está em WA (no fim do arquivo).
+   Herói do Bairro · landing (lambe-lambe)
+   Um arquivo só. Cores e fontes nos tokens; textos direto no HTML.
+   O número do WhatsApp está em WA, no fim do arquivo.
    ====================================================================== */
 :root{
-  --ink:#0f1f17;        /* verde quase preto: fundo do hero e textos */
-  --paper:#fbf7ee;      /* creme: fundo das seções claras */
-  --sun:#ffd23f;        /* amarelo: destaque e botões */
-  --leaf:#1f8a4c;       /* verde WhatsApp-ish: confirmação */
-  --brick:#e4572e;      /* laranja tijolo: acentos */
-  --mut:#5d6b62;
-  --line:#e7dfcc;
-  --r:20px;
-  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
-  --body:"Inter",ui-sans-serif,system-ui,sans-serif;
+  --ink:#0d0906;      /* tinta */
+  --paper:#f6ecd2;    /* papel de cartaz */
+  --cream:#fef0ac;    /* creme claro */
+  --red:#ff2a1f;      /* vermelho de cartaz */
+  --lime:#d0ec1a;     /* lima de adesivo */
+  --wa:#25d366;
+  --poster:"Anton",Impact,"Arial Narrow",sans-serif;
+  --voice:"Instrument Serif",Georgia,serif;
+  --body:"Archivo",ui-sans-serif,system-ui,sans-serif;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.05 0 0 0 0 0.04 0 0 0 0 0.02 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--ink);color:var(--ink);color-scheme:light}
-body{font:17px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+html{overflow-x:clip}
+html,body{margin:0;background:var(--paper);color:var(--ink);color-scheme:light}
+body{font:18px/1.55 var(--body);-webkit-font-smoothing:antialiased;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;background:var(--grain);pointer-events:none;z-index:50;mix-blend-mode:multiply}
 a{color:inherit}
-.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
-section{background:var(--paper)}
-h1,h2,h3{font-family:var(--display);letter-spacing:-.02em;margin:0}
-.btn{display:inline-flex;align-items:center;gap:10px;background:var(--sun);color:var(--ink);font:700 18px/1 var(--body);padding:18px 26px;border-radius:999px;text-decoration:none;box-shadow:0 6px 0 #c9a21d;transition:transform .12s,box-shadow .12s}
-.btn:hover{transform:translateY(2px);box-shadow:0 4px 0 #c9a21d}
-.btn:active{transform:translateY(6px);box-shadow:0 0 0 #c9a21d}
-.btn svg{width:22px;height:22px}
-.ghost{color:#fff;opacity:.8;font-weight:500;text-decoration:underline;text-underline-offset:4px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+@media (max-width:480px){.wrap{padding:0 16px}}
+h1,h2,h3{margin:0;font-weight:400}
+.poster{font-family:var(--poster);text-transform:uppercase;letter-spacing:.005em;line-height:.9}
 
-/* ---------- hero ---------- */
-.hero{background:var(--ink);color:#fff;padding:22px 0 0;overflow:hidden}
-.nav{display:flex;justify-content:space-between;align-items:center}
-.logo{display:flex;align-items:center;gap:10px;font:800 20px var(--display)}
-.logo i{width:34px;height:34px;border-radius:10px;background:var(--sun);display:grid;place-items:center}
-.logo i svg{width:20px}
-.nav a.small{font-size:15px;opacity:.85}
-.hgrid{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:end;padding:56px 0 0}
-.kicker{display:inline-block;background:rgba(255,210,63,.14);color:var(--sun);font:600 14px var(--body);padding:6px 12px;border-radius:999px;margin-bottom:18px}
-.hero h1{font-size:clamp(44px,7vw,84px);line-height:.98;font-weight:800}
-.hero h1 em{font-style:normal;color:var(--sun)}
-.hero p.lead{font-size:20px;line-height:1.5;max-width:34ch;opacity:.88;margin:22px 0 30px}
-.cta{display:flex;flex-wrap:wrap;align-items:center;gap:22px;padding-bottom:56px}
-.proof{display:flex;gap:26px;margin-top:6px;font-size:14px;opacity:.75;flex-wrap:wrap}
-.proof b{display:block;font:800 26px var(--display);color:var(--sun);opacity:1}
+/* botão: adesivo do WhatsApp */
+.btn{display:inline-flex;align-items:center;gap:12px;background:var(--ink);color:var(--cream);font:800 19px/1 var(--body);padding:20px 28px;border-radius:999px;text-decoration:none;box-shadow:5px 5px 0 var(--red);transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--red)}
+.btn:active{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--red)}
+.btn svg{width:24px;height:24px;color:var(--wa)}
+.btn.light{background:var(--cream);color:var(--ink);box-shadow:5px 5px 0 var(--ink)}
+.btn.light:hover{box-shadow:7px 7px 0 var(--ink)}
 
-/* phone mock */
-.phone{justify-self:center;width:min(340px,100%);background:#0b1510;border-radius:42px 42px 0 0;padding:14px 14px 0;box-shadow:0 -10px 60px rgba(255,210,63,.18)}
-.screen{background:#ece5dd;border-radius:30px 30px 0 0;min-height:470px;padding:0 0 16px;overflow:hidden}
-.bar{background:#075e54;color:#fff;padding:14px 16px;display:flex;gap:10px;align-items:center;font-size:15px}
-.bar i{width:34px;height:34px;border-radius:50%;background:var(--sun);display:grid;place-items:center}
-.bar i svg{width:18px}
-.bar small{display:block;opacity:.75;font-size:12px}
+/* fita adesiva */
+.tape{position:absolute;width:110px;height:30px;background:rgba(254,240,172,.72);box-shadow:0 1px 2px rgba(0,0,0,.12);z-index:3}
+
+/* ---------- nav ---------- */
+.nav{display:flex;justify-content:space-between;align-items:center;padding:20px 0}
+.brand{font:400 22px var(--poster);text-transform:uppercase;text-decoration:none;display:flex;align-items:center;gap:10px}
+.brand b{background:var(--red);color:var(--cream);font-weight:400;width:36px;height:36px;display:grid;place-items:center;border-radius:8px;transform:rotate(-6deg)}
+.nav .go{font:700 15px var(--body);text-decoration:none;border-bottom:2px solid var(--red)}
+
+/* ---------- hero: cartaz de procura-se ---------- */
+.hero{position:relative;padding:28px 0 90px}
+.hero .wanted{display:inline-block;background:var(--red);color:var(--cream);font:400 clamp(18px,2.4vw,26px)/1 var(--poster);text-transform:uppercase;letter-spacing:.06em;padding:10px 16px 8px}
+.hero h1{font-size:clamp(68px,14vw,200px);line-height:1.03;margin:22px 0 0}
+.hero h1 > span{display:block}
+.hero h1 .you{color:var(--red);position:relative;display:inline-block}
+.hero h1 .you::after{content:"";position:absolute;left:-2%;right:-2%;bottom:.04em;height:.09em;background:var(--ink);transform-origin:left;animation:strike .7s 1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes strike{from{transform:scaleX(0) rotate(-1.2deg)}to{transform:scaleX(1) rotate(-1.2deg)}}
+.hgrid{display:grid;grid-template-columns:1.25fr .75fr;gap:48px;align-items:end;margin-top:34px}
+.hero .lead{font-size:clamp(22px,2.4vw,28px);line-height:1.35;max-width:30ch;margin:0 0 30px}
+.hero .lead em{font-family:var(--voice);font-size:1.18em;line-height:1}
+.hero .small{font-size:15px;opacity:.7;margin-top:18px}
+
+/* celular: a conversa */
+.phone{position:relative;width:min(330px,100%);justify-self:end;background:var(--ink);border-radius:40px;padding:12px;box-shadow:14px 18px 0 rgba(13,9,6,.14)}
+.phone .tape{top:-14px;left:50%;margin-left:-55px;transform:rotate(-4deg)}
+.screen{background:#efe7dc;border-radius:30px;overflow:hidden;min-height:440px}
+.bar{background:#0b5c4f;color:#fff;padding:14px 16px;display:flex;gap:10px;align-items:center;font:600 15px var(--body)}
+.bar i{width:34px;height:34px;border-radius:50%;background:var(--red);color:var(--cream);display:grid;place-items:center;font:400 18px var(--poster);font-style:normal}
+.bar small{display:block;opacity:.75;font-size:12px;font-weight:400}
 .msgs{padding:14px 12px;display:flex;flex-direction:column;gap:8px}
-.m{max-width:84%;padding:8px 11px;border-radius:10px;font-size:14px;line-height:1.4;color:#111;box-shadow:0 1px 0 rgba(0,0,0,.08);opacity:0;transform:translateY(8px);animation:pop .4s forwards}
-.m.me{align-self:flex-end;background:#dcf8c6;border-top-right-radius:2px}
+.m{max-width:86%;padding:8px 11px;border-radius:10px;font:15px/1.4 var(--body);color:#111;box-shadow:0 1px 0 rgba(0,0,0,.08)}
+.js .m{opacity:0;transform:translateY(8px) scale(.98);animation:pop .4s forwards}
+.m.me{align-self:flex-end;background:#d9fdd3;border-top-right-radius:2px}
 .m.bot{align-self:flex-start;background:#fff;border-top-left-radius:2px}
-.m b{font-weight:600}
-.m .shop{display:block;margin-top:4px}
+.m b{font-weight:700}
 .m .link{color:#0a7cff;text-decoration:underline}
-.m:nth-child(1){animation-delay:.3s}.m:nth-child(2){animation-delay:1.2s}.m:nth-child(3){animation-delay:2.4s}.m:nth-child(4){animation-delay:3.6s}.m:nth-child(5){animation-delay:4.8s}
+.m:nth-child(1){animation-delay:1.1s}.m:nth-child(2){animation-delay:2.2s}.m:nth-child(3){animation-delay:3.4s}.m:nth-child(4){animation-delay:4.5s}.m:nth-child(5){animation-delay:5.8s}
 @keyframes pop{to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.m{animation:none;opacity:1;transform:none}}
 
-/* ---------- sections ---------- */
-.sec{padding:96px 0}
-.sec h2{font-size:clamp(34px,4.6vw,54px);line-height:1.05;font-weight:800;max-width:18ch}
-.sec .sub{color:var(--mut);font-size:19px;max-width:56ch;margin:16px 0 0}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:48px}
-.step{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:26px}
-.step .n{font:800 15px var(--display);background:var(--ink);color:var(--sun);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;margin-bottom:18px}
-.step h3{font-size:23px;margin-bottom:8px}
-.step p{margin:0;color:var(--mut)}
+/* ---------- faixa de bairros ---------- */
+.strip{background:var(--ink);color:var(--cream);overflow:hidden;transform:rotate(-1.5deg);margin:0 -20px;padding:14px 0;position:relative;z-index:2}
+.strip .track{display:flex;gap:28px;width:max-content;animation:run 38s linear infinite;font:400 28px/1 var(--poster);text-transform:uppercase}
+.strip .track span::after{content:"✦";color:var(--red);margin-left:28px}
+@keyframes run{to{transform:translateX(-50%)}}
 
-.money{background:var(--sun)}
-.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
-.ticket{background:var(--ink);color:#fff;border-radius:var(--r);padding:28px;font-size:16px}
-.ticket .row{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px dashed rgba(255,255,255,.18)}
-.ticket .row:last-child{border:0;font:800 24px var(--display);color:var(--sun)}
+/* ---------- a missão: três cartazes colados ---------- */
+.sec{padding:110px 0;position:relative}
+.eyebrow{font:400 20px var(--poster);text-transform:uppercase;letter-spacing:.08em;color:var(--red)}
+.sec h2{font-size:clamp(52px,8vw,112px);line-height:.95;margin:22px 0 0}
+.posters{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin-top:56px}
+.card{position:relative;background:var(--cream);padding:30px 26px 34px;box-shadow:0 2px 0 rgba(0,0,0,.06),8px 10px 0 rgba(13,9,6,.08);rotate:-2deg}
+.card:nth-child(2){rotate:1.5deg;margin-top:18px;background:var(--lime)}
+.card:nth-child(3){rotate:-1deg;background:var(--red);color:var(--cream)}
+.card .tape{top:-13px;left:24px;transform:rotate(-6deg)}
+.card:nth-child(2) .tape{left:auto;right:28px;transform:rotate(5deg)}
+.card .n{font:400 76px/1 var(--poster);opacity:.9}
+.card h3{font:400 36px/1.02 var(--poster);text-transform:uppercase;margin:14px 0 12px}
+.card p{margin:0;font-size:18px}
 
-.fixes{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:44px}
-.fix{border-radius:var(--r);padding:22px;background:#fff;border:1px solid var(--line)}
-.fix .e{font-size:28px}
-.fix h3{font-size:19px;margin:10px 0 6px}
-.fix p{margin:0;color:var(--mut);font-size:15px}
+/* ---------- o que você entrega: adesivos ---------- */
+.dark{background:var(--ink);color:var(--cream)}
+.dark .eyebrow{color:var(--lime)}
+.stickers{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:54px}
+.sticker{border:2px solid rgba(254,240,172,.22);border-radius:22px;padding:26px 22px;transition:rotate .2s,scale .2s,background .2s,color .2s}
+.sticker:hover{rotate:-2deg;scale:1.02;background:var(--cream);color:var(--ink)}
+.sticker .e{font-size:40px;line-height:1}
+.sticker h3{font:400 30px/1 var(--poster);text-transform:uppercase;margin:18px 0 8px}
+.sticker p{margin:0;font-size:16px;opacity:.85}
+.dark .line{font-family:var(--voice);font-style:italic;font-size:clamp(28px,3.4vw,44px);line-height:1.15;max-width:26ch;margin:64px 0 0}
+.dark .line b{font-style:normal;font-family:var(--poster);text-transform:uppercase;color:var(--lime);font-weight:400}
 
-.quote{background:var(--ink);color:#fff}
-.quote blockquote{margin:0;font:700 clamp(28px,3.8vw,44px)/1.2 var(--display);max-width:24ch}
-.quote cite{display:block;margin-top:18px;font:500 16px var(--body);opacity:.7;font-style:normal}
+/* ---------- grana: recibo ---------- */
+.money .mgrid{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:center}
+.big{font:400 clamp(64px,11vw,140px)/.95 var(--poster);color:var(--red);margin-top:16px}
+.big .l2{white-space:nowrap}
+.big .a{font-family:var(--voice);font-style:italic;text-transform:none;color:var(--ink);font-size:.55em}
+.big small{display:block;font-size:.3em;color:var(--ink);margin-top:16px}
+.receipt{background:#fff;padding:28px 26px 34px;font:500 16px/1.5 ui-monospace,"SF Mono",Menlo,monospace;rotate:2deg;box-shadow:10px 12px 0 rgba(13,9,6,.1);position:relative}
+.receipt::after{content:"";position:absolute;left:0;right:0;bottom:-15px;height:16px;background:radial-gradient(circle at 8px 0,transparent 8px,#fff 8.5px);background-size:16px 16px}
+.receipt .tape{top:-14px;right:30px;transform:rotate(7deg)}
+.receipt h4{margin:0 0 14px;font:400 26px var(--poster);text-transform:uppercase}
+.receipt .row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed #cfc6b2}
+.receipt .tot{border:0;font-weight:800;font-size:20px;padding-top:14px}
+.receipt .note{margin:14px 0 0;font-size:12px;opacity:.6}
 
-.faq details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 22px;margin-top:12px}
-.faq summary{font-weight:600;cursor:pointer;list-style:none}
-.faq summary::after{content:"+";float:right;font-weight:700}
-.faq details[open] summary::after{content:"–"}
-.faq p{color:var(--mut);margin:10px 0 0}
+/* ---------- medos: respostas curtas ---------- */
+.fears{display:grid;grid-template-columns:1fr 1fr;gap:0 56px;margin-top:40px}
+.fear{padding:26px 0;border-top:2px solid var(--ink)}
+.fear h3{font:400 34px/1.05 var(--poster);text-transform:uppercase}
+.fear p{margin:10px 0 0;font-size:19px;max-width:40ch}
 
-.final{background:var(--ink);color:#fff;text-align:center}
-.final h2{margin:0 auto 26px}
-footer{background:var(--ink);color:#fff;opacity:.6;font-size:14px;padding:28px 0 calc(28px + env(safe-area-inset-bottom));text-align:center}
+/* ---------- final ---------- */
+.final{background:var(--red);color:var(--cream);text-align:center;padding:120px 0 130px;overflow:hidden}
+.final .pre{font-family:var(--voice);font-style:italic;font-size:clamp(26px,3vw,38px);margin:0}
+.final h2{font-size:clamp(60px,11vw,160px);line-height:.98;margin:14px 0 40px}
+.final h2 span{color:var(--ink)}
+footer{background:var(--ink);color:var(--cream);font-size:14px;padding:26px 0 calc(26px + env(safe-area-inset-bottom))}
+footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;opacity:.7}
 
-/* ---------- narrativa: você é o herói ---------- */
-.steps.two{grid-template-columns:1fr 1fr}
-.tag{display:inline-block;font:700 12px var(--body);text-transform:uppercase;letter-spacing:.08em;color:var(--brick);margin-bottom:12px}
-.step.you{background:var(--ink);color:#fff;border-color:var(--ink)}
-.step.you p{color:rgba(255,255,255,.78)}
-.step.you .tag{color:var(--sun)}
-.sub.big{font-size:22px;color:var(--ink);max-width:40ch;margin-top:36px}
-.qsub{font-size:20px;line-height:1.5;opacity:.82;max-width:52ch;margin:22px 0 0}
-.final .pre{font-size:20px;opacity:.8;max-width:46ch;margin:0 auto 18px}
-@media (max-width:860px){.steps.two{grid-template-columns:1fr}}
+/* entrada: os cartazes são colados um por um */
+.js .in{opacity:0;translate:0 24px;animation:glue .7s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes glue{to{opacity:1;translate:0 0}}
+.wanted.in{rotate:-2deg}.phone.in{rotate:3deg}
+.js .reveal{opacity:0;translate:0 30px;transition:opacity .7s,translate .7s cubic-bezier(.2,.8,.2,1)}
+.js .reveal.on{opacity:1;translate:0 0}
 
-@media (max-width:860px){
-  .hgrid,.mgrid{grid-template-columns:1fr}
-  .steps{grid-template-columns:1fr}
-  .fixes{grid-template-columns:1fr 1fr}
-  .sec{padding:72px 0}
-  .phone{margin-top:12px}
+@media (max-width:900px){
+  .hgrid,.money .mgrid{grid-template-columns:1fr}
+  .phone{justify-self:center;margin-top:10px}
+  .posters{grid-template-columns:1fr;gap:34px}
+  .card:nth-child(2){margin-top:0}
+  .stickers{grid-template-columns:1fr 1fr}
+  .fears{grid-template-columns:1fr}
+  .sec{padding:84px 0}
 }
-@media (max-width:480px){.fixes{grid-template-columns:1fr}.btn{width:100%;justify-content:center}}
+@media (max-width:520px){
+  .stickers{gap:12px}
+  .sticker{padding:20px 16px}
+  .sticker h3{font-size:26px}
+  .btn{width:100%;justify-content:center}
+  .strip .track{font-size:22px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .js .m,.js .in,.js .reveal{opacity:1;translate:none;transform:none}
+}
 </style>
 </head>
 <body>
 
-<!-- ============ HERO: você é o herói ============ -->
-<header class="hero">
+<header class="wrap">
+  <nav class="nav">
+    <a class="brand" href="#"><b>H</b>Herói do Bairro</a>
+    <a class="go" data-wa href="#">Quero ser o herói</a>
+  </nav>
+</header>
+
+<main>
+<!-- ============ HERO: procura-se ============ -->
+<section class="hero">
   <div class="wrap">
-    <nav class="nav">
-      <div class="logo"><i><svg viewBox="0 0 64 64"><path d="M32 12 14 26v4h4v20h10V38h8v12h10V30h4v-4z" fill="#0f1f17"/></svg></i>Herói do Bairro</div>
-      <a class="small" href="#missao">Sua primeira missão</a>
-    </nav>
+    <span class="wanted in">Procura-se herói</span>
+    <h1 class="poster">
+      <span class="in" style="animation-delay:.15s">Seu bairro</span>
+      <span class="in" style="animation-delay:.3s">precisa de <span class="you">você.</span></span>
+    </h1>
     <div class="hgrid">
-      <div>
-        <span class="kicker">Feito no Rio · Builders Day 2026</span>
-        <h1>Ganhe dinheiro <em>salvando o comércio</em> do seu bairro.</h1>
-        <p class="lead">Vire o herói do seu bairro. Você manda sua localização, seu parceiro de IA acha a loja da esquina que ninguém encontra na internet e faz o site dela. Você leva, o dono paga, e o dinheiro é seu.</p>
-        <div class="cta">
-          <a class="btn" data-wa href="#"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4Z"/></svg>Começar minha primeira missão</a>
-          <a class="ghost" href="#missao">Como funciona</a>
-        </div>
+      <div class="in" style="animation-delay:.5s">
+        <p class="lead">Tem loja na sua rua que ninguém acha na internet. <em>Você</em> resolve isso hoje e sai com dinheiro no bolso.</p>
+        <a class="btn" data-wa href="#"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4Z"/></svg>Quero ser o herói</a>
+        <p class="small">Só precisa de um celular. Começa pelo WhatsApp.</p>
       </div>
-      <div class="phone" aria-hidden="true">
+      <div class="phone in" style="animation-delay:.7s" aria-hidden="true">
+        <span class="tape"></span>
         <div class="screen">
-          <div class="bar"><i><svg viewBox="0 0 64 64"><path d="M32 12 14 26v4h4v20h10V38h8v12h10V30h4v-4z" fill="#0f1f17"/></svg></i><div>Seu parceiro · Herói do Bairro<small>online</small></div></div>
+          <div class="bar"><i>H</i><div>Herói do Bairro<small>online</small></div></div>
           <div class="msgs">
-            <div class="m me">📍 Visconde de Pirajá, Ipanema</div>
-            <div class="m bot">Achei <b>7 lojas</b> perto de você que não aparecem na internet. A que mais precisa:<span class="shop">🥐 Padaria Flor de Ipanema · 4,7★ · 200 avaliações, nenhum site</span>Faço o site dela?</div>
-            <div class="m me">Faz</div>
-            <div class="m bot">Pronto, está no ar e eu conferi: <span class="link">florde.heroidobairro.com.br</span><br>Cobre <b>R$ 350</b>. A mensagem pro dono está aqui embaixo 👇</div>
-            <div class="m bot">“Oi! Sou aqui do bairro e fiz o site da Flor de Ipanema, com cardápio e pedido pelo WhatsApp. Posso te mostrar?”</div>
+            <div class="m me">📍 Rua Dias da Cruz, Méier</div>
+            <div class="m bot">Achei <b>9 lojas</b> aqui perto que ninguém acha no Google. A que mais precisa de você: 🥐 <b>Padaria Estrela</b>, 4,8★ e nenhum site.<br>Faço o dela?</div>
+            <div class="m me">Bora</div>
+            <div class="m bot">No ar ✅ <span class="link">estrela.heroidobairro.com.br</span><br>Cobra <b>R$ 350</b>. Mensagem pro dono 👇</div>
+            <div class="m bot">“Seu Zé, sou aqui do bairro. Fiz o site da padaria, com cardápio e pedido pelo WhatsApp. Posso te mostrar?”</div>
           </div>
         </div>
       </div>
     </div>
   </div>
-</header>
-
-<!-- ============ O CHAMADO: dois lados da mesma rua ============ -->
-<section class="sec">
-  <div class="wrap">
-    <h2>Na sua rua tem duas pessoas que precisam uma da outra.</h2>
-    <div class="steps two">
-      <div class="step side"><span class="tag">O dono</span><h3>Tem 50 anos e uma loja que o bairro adora.</h3><p>Mas quem procura no Google não acha. Ele não tem site, não responde avaliação, não atende no WhatsApp depois que fecha. Nunca vai abrir o ChatGPT sozinho, porque não tem tempo nem confiança.</p></div>
-      <div class="step side you"><span class="tag">Você</span><h3>Usa IA todo dia e ainda não ganhou um real com ela.</h3><p>Sabe fazer o que o dono não sabe, mas não sabe por onde começar a cobrar. Achar cliente, montar proposta e chegar na loja parece coisa de agência.</p></div>
-    </div>
-    <p class="sub big">Vocês moram a duzentos metros um do outro e nunca se falaram. <b>O herói é quem atravessa a rua.</b></p>
-  </div>
 </section>
 
-<!-- ============ O PARCEIRO: o produto não é o herói ============ -->
-<section class="sec quote">
-  <div class="wrap">
-    <blockquote>Todo herói tem um parceiro. O seu faz a parte chata.</blockquote>
-    <p class="qsub">Ele acha as lojas, lê o que os clientes reclamam no Google, descobre o que falta em cada uma, constrói a solução, publica e confere se está no ar. Antes de construir, ele te pergunta. Quem decide, quem atravessa a rua e quem recebe é você.</p>
+<!-- ============ faixa de bairros ============ -->
+<div class="strip" aria-hidden="true">
+  <div class="track">
+    <span>Méier</span><span>Madureira</span><span>Tijuca</span><span>Campo Grande</span><span>Rocinha</span><span>Copacabana</span><span>Bangu</span><span>Penha</span><span>Maré</span><span>Botafogo</span><span>Realengo</span><span>Ilha do Governador</span><span>Vila Isabel</span><span>Niterói</span>
+    <span>Méier</span><span>Madureira</span><span>Tijuca</span><span>Campo Grande</span><span>Rocinha</span><span>Copacabana</span><span>Bangu</span><span>Penha</span><span>Maré</span><span>Botafogo</span><span>Realengo</span><span>Ilha do Governador</span><span>Vila Isabel</span><span>Niterói</span>
   </div>
-</section>
+</div>
 
-<!-- ============ A MISSÃO: como funciona, do seu ponto de vista ============ -->
-<section id="missao" class="sec">
+<!-- ============ a missão ============ -->
+<section class="sec" id="missao">
   <div class="wrap">
-    <h2>Sua primeira missão cabe numa tarde.</h2>
-    <p class="sub">Não precisa saber programar nem ter computador. Precisa de um celular e de coragem pra dar bom dia pro dono da loja.</p>
-    <div class="steps">
-      <div class="step"><div class="n">1</div><h3>Mande onde você está</h3><p>Sua localização no WhatsApp. Seu parceiro varre os negócios num raio de 3 km e te mostra quem está invisível na internet.</p></div>
-      <div class="step"><div class="n">2</div><h3>Escolha a loja</h3><p>Ele explica o que falta em cada uma: identidade, site, posts ou um sistema. Pergunta se pode construir, você diz “faz”, e em minutos está no ar, já conferido.</p></div>
-      <div class="step"><div class="n">3</div><h3>Atravesse a rua</h3><p>Você chega na loja com o site pronto, não com uma proposta. Mostra no celular, cobra o preço sugerido e o Pix cai na sua conta.</p></div>
+    <div class="eyebrow reveal">Sua missão de hoje</div>
+    <h2 class="poster reveal">Três passos.<br>Uma tarde.</h2>
+    <div class="posters">
+      <div class="card reveal"><span class="tape"></span><div class="n">01</div><h3>Manda onde você tá</h3><p>Sua localização no WhatsApp. Pronto, começou.</p></div>
+      <div class="card reveal"><span class="tape"></span><div class="n">02</div><h3>Escolhe a loja</h3><p>Você vê quem tá sumido da internet na sua rua. Diz “bora” e tudo fica pronto em minutos.</p></div>
+      <div class="card reveal"><span class="tape"></span><div class="n">03</div><h3>Atravessa a rua</h3><p>Chega com a solução no celular, não com papo. Mostra pro dono e cobra.</p></div>
     </div>
   </div>
 </section>
 
-<!-- ============ O QUE VOCÊ ENTREGA PRO BAIRRO: as 4 vertentes ============ -->
-<section class="sec" style="padding-top:0">
+<!-- ============ o que você leva ============ -->
+<section class="sec dark">
   <div class="wrap">
-    <h2>O que você entrega pro bairro.</h2>
-    <p class="sub">Você não chega na loja com uma proposta. Chega com o problema resolvido, numa destas quatro frentes.</p>
-    <div class="fixes">
-      <div class="fix"><div class="e">🎨</div><h3>Identidade visual</h3><p>Logo, cores e tipografia pra loja que só tinha a placa da fachada.</p></div>
-      <div class="fix"><div class="e">🌐</div><h3>Site</h3><p>No ar, com endereço, horário, fotos e botão de WhatsApp.</p></div>
-      <div class="fix"><div class="e">📣</div><h3>Posts pras redes</h3><p>Arte e legenda prontas pra semana inteira.</p></div>
-      <div class="fix"><div class="e">⚙️</div><h3>Sistema interno</h3><p>Nasce do que os clientes reclamam no Google: se reclamam de demora, um sistema de pedidos; se reclamam de horário, uma agenda.</p></div>
+    <div class="eyebrow reveal">O que você leva pra loja</div>
+    <h2 class="poster reveal">Você chega com<br>tudo resolvido.</h2>
+    <div class="stickers">
+      <div class="sticker reveal"><div class="e">🎨</div><h3>Identidade</h3><p>Logo e cores pra loja que só tinha a placa da fachada.</p></div>
+      <div class="sticker reveal"><div class="e">🌐</div><h3>Site</h3><p>Endereço, horário, fotos e botão de WhatsApp.</p></div>
+      <div class="sticker reveal"><div class="e">📣</div><h3>Posts</h3><p>Arte e legenda pra semana inteira nas redes.</p></div>
+      <div class="sticker reveal"><div class="e">⚙️</div><h3>Sistema</h3><p>Cliente reclama de demora? Pedido online. De horário? Agenda.</p></div>
     </div>
+    <p class="line reveal">O dono nunca vai mexer com isso sozinho. <b>Você</b> vai.</p>
   </div>
 </section>
 
-<!-- ============ A RECOMPENSA ============ -->
+<!-- ============ grana ============ -->
 <section class="sec money">
   <div class="wrap mgrid">
-    <div>
-      <h2>Quanto vale ser herói?</h2>
-      <p class="sub" style="color:#3b3311">Um site, uma identidade, os posts da semana ou um sistema simples valem de R$ 100 a R$ 1.000 pro dono, e ele nem sabe por onde começar. Seu parceiro sugere o preço de cada trabalho. Algumas lojas por semana já valem mais que um estágio.</p>
+    <div class="reveal">
+      <div class="eyebrow">Quanto vale</div>
+      <div class="big">R$&nbsp;100<br><span class="l2"><span class="a">a</span> R$&nbsp;1.000</span><small>por loja atendida.</small></div>
     </div>
-    <div class="ticket">
+    <div class="receipt reveal">
+      <span class="tape"></span>
+      <h4>Sua semana</h4>
       <div class="row"><span>Site da padaria</span><span>R$ 350</span></div>
       <div class="row"><span>Agenda do salão</span><span>R$ 500</span></div>
-      <div class="row"><span>Posts da semana do chaveiro</span><span>R$ 150</span></div>
-      <div class="row"><span>Sua semana</span><span>R$ 1.000</span></div>
+      <div class="row"><span>Posts do chaveiro</span><span>R$ 150</span></div>
+      <div class="row tot"><span>Total</span><span>R$ 1.000</span></div>
+      <p class="note">Valores de exemplo. O preço de cada trabalho vem sugerido junto com a mensagem pro dono.</p>
     </div>
   </div>
 </section>
 
-<!-- ============ O QUE VEM ============ -->
-<section class="sec">
+<!-- ============ medos ============ -->
+<section class="sec" style="padding-top:20px">
   <div class="wrap">
-    <h2>Hoje é a primeira loja. Depois, o bairro todo.</h2>
-    <div class="steps">
-      <div class="step"><span class="tag">Hoje</span><h3>Sua primeira missão</h3><p>Localização, lojas em 3 km, diagnóstico, site publicado, preço e mensagem pro dono.</p></div>
-      <div class="step"><span class="tag">Em breve</span><h3>O dono chama você</h3><p>A loja posta o que precisa e quanto paga. Qualquer herói com duas horas livres pega.</p></div>
-      <div class="step"><span class="tag">Em breve</span><h3>O ranking do bairro</h3><p>Cada loja atendida vale pontos. Quem cuida melhor do bairro aparece primeiro.</p></div>
+    <div class="eyebrow reveal">Antes que você pergunte</div>
+    <div class="fears">
+      <div class="fear reveal"><h3>“Não sei programar.”</h3><p>Nem precisa. Você escolhe, confere e conversa. O resto fica pronto sozinho.</p></div>
+      <div class="fear reveal"><h3>“Tenho vergonha de chegar na loja.”</h3><p>Você não chega pedindo nada. Chega mostrando o site da loja dele. Quem vai querer conversar é ele.</p></div>
+      <div class="fear reveal"><h3>“E se o dono disser não?”</h3><p>Próxima. Sua rua tem dezenas de lojas esperando.</p></div>
+      <div class="fear reveal"><h3>“Quanto custa pra mim?”</h3><p>Nada pra começar. O que o dono paga é seu.</p></div>
     </div>
   </div>
 </section>
 
-<!-- ============ FAQ ============ -->
-<section class="sec faq">
+<!-- ============ final ============ -->
+<section class="final">
   <div class="wrap">
-    <h2>Perguntas</h2>
-    <details><summary>Preciso saber programar?</summary><p>Não. Seu parceiro faz o trabalho técnico. Você escolhe a loja, confere o resultado e conversa com o dono.</p></details>
-    <details><summary>E se eu tiver vergonha de entrar na loja?</summary><p>Seu parceiro escreve a mensagem pra você mandar antes. E você não chega pedindo nada: chega mostrando o site da loja dele, já pronto.</p></details>
-    <details><summary>O site fica no ar mesmo se o dono não comprar?</summary><p>Fica como prévia, com uma faixa avisando que não é o site oficial e fora do Google. Só vira oficial quando o dono compra.</p></details>
-    <details><summary>Quanto custa pra usar?</summary><p>Nada pra começar. Você só paga se quiser publicar a solução no domínio do cliente.</p></details>
-    <details><summary>E se o dono não quiser?</summary><p>Tudo bem: passa pra próxima. Seu parceiro já deixa a lista do bairro pronta.</p></details>
-    <details><summary>Funciona fora do Rio?</summary><p>Em qualquer bairro do Brasil. Começamos pelo Rio porque foi aqui que nasceu.</p></details>
+    <p class="pre reveal">Todo bairro tem um herói.</p>
+    <h2 class="poster reveal">No seu, pode<br>ser <span>você.</span></h2>
+    <a class="btn light reveal" data-wa href="#"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4Z"/></svg>Começar agora no WhatsApp</a>
   </div>
 </section>
+</main>
 
-<!-- ============ CTA FINAL ============ -->
-<section class="sec final">
-  <div class="wrap">
-    <p class="pre">Todo bairro tem uma rua cheia de loja que ninguém encontra na internet. E alguém ali do lado que sabe resolver isso.</p>
-    <h2>Esse alguém é você.</h2>
-    <a class="btn" data-wa href="#">Começar minha primeira missão</a>
-  </div>
-</section>
-
-<footer>Herói do Bairro · heroidobairro.com.br · feito no Builders Day Rio, 1565 × Taicor</footer>
+<footer><div class="wrap"><span>heroidobairro.com.br</span><span>Feito no Rio</span></div></footer>
 
 <script>
 // Número e mensagem inicial do WhatsApp (todos os botões usam isto).
 const WA = { phone: "5517956941170", text: "Oi! Quero ser herói do meu bairro 🦸" };
 document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA.phone}?text=${encodeURIComponent(WA.text)}`);
+// Revela as seções ao rolar.
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("on"); io.unobserve(e.target); } }), { threshold: .15 });
+document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = (i % 4) * 90 + "ms"; io.observe(el); });
 </script>
 </body>
 </html>
