@@ -3,7 +3,7 @@ import { balance, grant } from "../src/credits.ts";
 import { ensureSchema, type Message } from "../src/db.ts";
 import { loadNearby, pickedNumber, saveNearby, siteInput } from "../src/pick.ts";
 import type { Business } from "../src/places.ts";
-import { type Outbound, PICK_ONE, reply, siteReady, type Who } from "../src/reply.ts";
+import { asText, IS_IT, type Outbound, PICK_ONE, reply, siteReady, type Who } from "../src/reply.ts";
 import { fakeD1 } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
@@ -114,4 +114,37 @@ test("playground: no charge, link to /s/<slug> on the local origin", async () =>
 	await saveNearby(env.DB, "dev", found);
 	const out = await run(env, "1", history("1"), { contact: "dev", charge: false, origin: "http://localhost:8787" });
 	expect(out[1]).toEqual({ text: siteReady("Shell Helix Troca De Óleo", "http://localhost:8787/s/shell-helix-troca-de-oleo") });
+});
+
+test("pickedNumber: one result (\"É esse?\"): a yes picks it, only right after it", () => {
+	const one = [{ name: "Gajos d'Ouro" }] as any;
+	for (const t of ["sim", "Sim!", "é esse", "isso mesmo", "esse mesmo", "pode ser"]) expect(pickedNumber(t, one, true)).toBe(1);
+	expect(pickedNumber("sim", one, false)).toBeUndefined();
+	expect(pickedNumber("não", one, true)).toBeUndefined();
+	expect(pickedNumber("sim", [{ name: "A" }, { name: "B" }] as any, true)).toBeUndefined();
+});
+
+test("found by name → \"É esse?\" → \"sim\" makes the site", async () => {
+	const { env, store } = await setup();
+	await grant(env.DB, C, 3, "promo_builders_day", C);
+	globalThis.fetch = (async (url: any, init: any) => {
+		const u = String(url);
+		if (u.endsWith("places:searchText")) {
+			if (JSON.parse(init.body).pageSize === 1) return Response.json({ places: [] }); // not a typed location
+			return Response.json({ places: [{ displayName: { text: "Gajos d'Ouro" }, types: ["restaurant"], shortFormattedAddress: "R. Aníbal de Mendonça, 31 - Ipanema" }] });
+		}
+		if (u.startsWith("https://openrouter.ai")) return Response.json({ choices: [{ message: { content: "Vou procurar!\n[buscar negócio: Gajos d'Ouro, Ipanema]" } }] });
+		return Response.json({});
+	}) as any;
+	const ask: Message = { id: 1, contact: C, direction: "in", text: "Procura voce ai", at: 1 };
+	const out = await run({ ...env, OPENROUTER_API_KEY: "k", GOOGLE_PLACES_API_KEY: "g" }, ask.text, [ask], who);
+	const list = out.at(-1)!;
+	expect(list).toMatchObject({ list: { body: IS_IT } });
+	expect((await loadNearby(env.DB, C)).map((b) => b.name)).toEqual(["Gajos d'Ouro"]);
+
+	globalThis.fetch = realFetch;
+	const h: Message[] = [ask, { id: 2, contact: C, direction: "out", text: asText(list), at: 2 }, { id: 3, contact: C, direction: "in", text: "sim", at: 3 }];
+	const site = await run(env, "sim", h, who);
+	expect(site.at(-1)).toEqual({ text: `${siteReady("Gajos d'Ouro", "https://gajos-d-ouro.heroidobairro.com.br")}\n\nUsou 1 crédito (saldo: 2).` });
+	expect([...store.keys()].some((k) => k.endsWith("/index.html"))).toBe(true);
 });

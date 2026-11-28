@@ -5,7 +5,7 @@
 export interface Business {
 	name: string;
 	category?: string;
-	distanceM: number;
+	distanceM?: number; // from the searched point; none when found by name
 	rating?: number;
 	reviews?: number;
 	website?: string;
@@ -51,7 +51,7 @@ export async function searchNearby(
 
 /** The hero's best shot: places without a website first, then the closest. */
 const rank = <T extends Business>(list: T[]) =>
-	[...list].sort((a, b) => Number(!!a.website) - Number(!!b.website) || a.distanceM - b.distanceM);
+	[...list].sort((a, b) => Number(!!a.website) - Number(!!b.website) || (a.distanceM ?? Infinity) - (b.distanceM ?? Infinity));
 
 /** PICK of the ranked candidates, the ones with a photo first (stable: rank order otherwise). */
 export const preferPhotos = <T extends Business>(ranked: T[]) =>
@@ -67,66 +67,98 @@ export function pickPhoto(photos: PlacePhoto[] | undefined, placeName: string | 
 	return (own || photos?.[0])?.name;
 }
 
-async function searchGoogle(key: string, latitude: number, longitude: number): Promise<Business[]> {
-	const res = await fetch("https://places.googleapis.com/v1/places:searchNearby", {
+const FIELDS = [
+	"displayName", "primaryTypeDisplayName", "location", "rating", "userRatingCount", "websiteUri", "googleMapsUri",
+	"photos.name", "photos.authorAttributions", "businessStatus", "shortFormattedAddress", "reviews",
+	"nationalPhoneNumber", "regularOpeningHours.weekdayDescriptions", "types",
+].map((f) => `places.${f}`).join(",");
+
+type GoogleBusiness = Business & { photoNames: string[] };
+
+async function placesApi(key: string, method: "searchNearby" | "searchText", body: object): Promise<any[]> {
+	const res = await fetch(`https://places.googleapis.com/v1/places:${method}`, {
 		method: "POST",
 		signal: AbortSignal.timeout(8_000),
-		headers: {
-			"content-type": "application/json",
-			"x-goog-api-key": key,
-			"x-goog-fieldmask":
-				"places.displayName,places.primaryTypeDisplayName,places.location,places.rating,places.userRatingCount,places.websiteUri,places.googleMapsUri,places.photos.name,places.photos.authorAttributions,places.businessStatus,places.shortFormattedAddress,places.reviews,places.nationalPhoneNumber,places.regularOpeningHours.weekdayDescriptions",
-		},
-		body: JSON.stringify({
-			includedTypes: GOOGLE_TYPES,
-			maxResultCount: 20,
-			rankPreference: "DISTANCE",
-			languageCode: "pt-BR",
-			regionCode: "BR",
-			locationRestriction: { circle: { center: { latitude, longitude }, radius: RADIUS_M } },
-		}),
+		headers: { "content-type": "application/json", "x-goog-api-key": key, "x-goog-fieldmask": FIELDS },
+		body: JSON.stringify({ languageCode: "pt-BR", regionCode: "BR", ...body }),
 	});
 	if (!res.ok) throw new Error(`places ${res.status}: ${(await res.text()).slice(0, 300)}`);
 	const { places = [] } = (await res.json()) as { places?: any[] };
+	return places.filter((p) => p.businessStatus === undefined || p.businessStatus === "OPERATIONAL");
+}
 
-	const all: (Business & { photoNames: string[] })[] = places
-		.filter((p) => p.businessStatus === undefined || p.businessStatus === "OPERATIONAL")
-		.map((p) => ({
-			name: p.displayName?.text ?? "?",
-			category: p.primaryTypeDisplayName?.text,
-			distanceM: distance(latitude, longitude, p.location?.latitude, p.location?.longitude),
-			rating: p.rating,
-			reviews: p.userRatingCount,
-			website: p.websiteUri,
-			mapsUrl: p.googleMapsUri,
-			address: p.shortFormattedAddress,
-			// The business's own photo first (Gui's #9: storefront/logo over customer snapshots), then the rest.
-			photoNames: [pickPhoto(p.photos, p.displayName?.text), ...(p.photos ?? []).map((f: PlacePhoto) => f.name)]
-				.filter((n, i, all): n is string => !!n && all.indexOf(n) === i)
-				.slice(0, 4),
-			photoCount: p.photos?.length ?? 0,
-			ownerPhotos: (p.photos ?? []).filter((f: PlacePhoto) =>
-				f.authorAttributions?.some((a) => !!p.displayName?.text && norm(a.displayName) === norm(p.displayName.text)),
-			).length,
-			reviewSamples: (p.reviews ?? [])
-				.filter((r: any) => r.text?.text)
-				.map((r: any) => ({ rating: r.rating, text: r.text.text, when: r.relativePublishTimeDescription })),
-			phone: p.nationalPhoneNumber,
-			hasHours: !!p.regularOpeningHours,
-			openingHours: p.regularOpeningHours?.weekdayDescriptions,
-		}));
-	// Photos only for the top POOL: the media endpoint with skipHttpRedirect returns a
-	// googleusercontent URL that is safe to hand to WhatsApp (no key in it). Then the PICK
-	// shown are the ones whose photo came back, so every card can be an image.
-	const pool = rank(all).slice(0, POOL);
+/** A Places (New) result → Business; distance only when there is a point to measure from. */
+function fromGoogle(p: any, from?: { latitude: number; longitude: number }): GoogleBusiness {
+	return {
+		name: p.displayName?.text ?? "?",
+		category: p.primaryTypeDisplayName?.text,
+		distanceM: from ? distance(from.latitude, from.longitude, p.location?.latitude, p.location?.longitude) : undefined,
+		rating: p.rating,
+		reviews: p.userRatingCount,
+		website: p.websiteUri,
+		mapsUrl: p.googleMapsUri,
+		address: p.shortFormattedAddress,
+		// The business's own photo first (Gui's #9: storefront/logo over customer snapshots), then the rest.
+		photoNames: [pickPhoto(p.photos, p.displayName?.text), ...(p.photos ?? []).map((f: PlacePhoto) => f.name)]
+			.filter((n, i, all): n is string => !!n && all.indexOf(n) === i)
+			.slice(0, 4),
+		photoCount: p.photos?.length ?? 0,
+		ownerPhotos: (p.photos ?? []).filter((f: PlacePhoto) =>
+			f.authorAttributions?.some((a) => !!p.displayName?.text && norm(a.displayName) === norm(p.displayName.text)),
+		).length,
+		reviewSamples: (p.reviews ?? [])
+			.filter((r: any) => r.text?.text)
+			.map((r: any) => ({ rating: r.rating, text: r.text.text, when: r.relativePublishTimeDescription })),
+		phone: p.nationalPhoneNumber,
+		hasHours: !!p.regularOpeningHours,
+		openingHours: p.regularOpeningHours?.weekdayDescriptions,
+	};
+}
+
+/** Photos as public URLs: the media endpoint with skipHttpRedirect returns a googleusercontent
+ *  URL that is safe to hand to WhatsApp (no key in it). */
+async function withPhotos(key: string, list: GoogleBusiness[]): Promise<Business[]> {
 	await Promise.all(
-		pool.map(async (b) => {
+		list.map(async (b) => {
 			const urls = await Promise.all(b.photoNames.map((name) => photoUri(key, name)));
 			b.photos = urls.filter((u): u is string => !!u);
 			b.photoUrl = b.photos[0];
 		}),
 	);
-	return preferPhotos(pool).map(({ photoNames: _, ...b }) => b);
+	return list.map(({ photoNames: _, ...b }) => b);
+}
+
+async function searchGoogle(key: string, latitude: number, longitude: number): Promise<Business[]> {
+	const places = await placesApi(key, "searchNearby", {
+		includedTypes: GOOGLE_TYPES,
+		maxResultCount: 20,
+		rankPreference: "DISTANCE",
+		locationRestriction: { circle: { center: { latitude, longitude }, radius: RADIUS_M } },
+	});
+	// Photos only for the top POOL; then the PICK shown are the ones whose photo came back,
+	// so every card can be an image.
+	const pool = rank(places.map((p) => fromGoogle(p, { latitude, longitude }))).slice(0, POOL);
+	return preferPhotos(await withPhotos(key, pool));
+}
+
+/**
+ * A business the person named ("Gajos d'Ouro em Ipanema") → up to PICK matches, Google's
+ * relevance order, near the person's location when we have it. Businesses only: a street
+ * or a neighbourhood isn't a match. Needs GOOGLE_PLACES_API_KEY ([] without it).
+ */
+export async function searchByName(
+	env: { GOOGLE_PLACES_API_KEY?: string },
+	query: string,
+	near?: { latitude: number; longitude: number },
+): Promise<Business[]> {
+	if (!env.GOOGLE_PLACES_API_KEY) return [];
+	const places = await placesApi(env.GOOGLE_PLACES_API_KEY, "searchText", {
+		textQuery: query,
+		pageSize: PICK + 2,
+		...(near ? { locationBias: { circle: { center: near, radius: 20_000 } } } : {}),
+	});
+	const found = places.filter((p) => !(p.types ?? []).every((t: string) => GEO_TYPES.has(t) || t === "political" || t === "geocode"));
+	return withPhotos(env.GOOGLE_PLACES_API_KEY, found.slice(0, PICK).map((p) => fromGoogle(p, near)));
 }
 
 async function photoUri(key: string, name: string): Promise<string | undefined> {
@@ -222,7 +254,9 @@ export const CAPTION_MAX = 1024;
  * end first; the opportunity is never cut.
  */
 export function card(b: Business, i: number, raio: string, max = CAPTION_MAX): string {
-	const head = [`*${i + 1}. ${b.name}* · ${formatDistance(b.distanceM)}`, b.category].filter(Boolean).join("\n");
+	// Found by name: no distance, so the address tells which one it is.
+	const title = b.distanceM === undefined ? `*${i + 1}. ${b.name}*` : `*${i + 1}. ${b.name}* · ${formatDistance(b.distanceM)}`;
+	const head = [title, b.category, b.distanceM === undefined && b.address && `📍 ${b.address}`].filter(Boolean).join("\n");
 	const blocks = [[head], ...raio.split("\n\n").slice(1).map((s) => s.split("\n"))];
 	const text = () => blocks.map((x) => x.join("\n")).join("\n\n");
 	while (text().length > max) {

@@ -1,7 +1,7 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import type { Message } from "../src/db.ts";
 import { card } from "../src/places.ts";
-import { asText, coordinates, type Outbound, PICK_ONE, pickList, reply, SEARCHING_DONE, type Who } from "../src/reply.ts";
+import { asText, coordinates, FOUND_BY_NAME, IS_IT, type Outbound, PICK_ONE, pickList, reply, SEARCHING_DONE, type Who } from "../src/reply.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -159,4 +159,80 @@ test("reply: a typed CEP runs the same flow as a shared location", async () => {
 	}) as any;
 	await run(e, "a padaria", [msg(1, "in", "18111160"), msg(2, "out", SEARCHING_DONE), msg(3, "in", "a padaria")]);
 	expect(searched).toBe(false);
+});
+
+test("reply: a business named in the chat is searched by name (Gui: \"procura você aí\")", async () => {
+	let textQuery = "";
+	let bias: any;
+	globalThis.fetch = mock(async (url: any, init: any) => {
+		const u = String(url);
+		if (u.endsWith("places:searchText")) {
+			const body = JSON.parse(init.body);
+			if (body.pageSize === 1) return Response.json({ places: [] }); // the typed-location geocode: not a place
+			textQuery = body.textQuery;
+			bias = body.locationBias;
+			return Response.json({
+				places: [
+					{ displayName: { text: "Ipanema" }, types: ["neighborhood", "political"], location: { latitude: -22.98, longitude: -43.2 } },
+					{
+						displayName: { text: "Gajos d'Ouro" },
+						types: ["restaurant", "food", "point_of_interest", "establishment"],
+						primaryTypeDisplayName: { text: "Restaurante" },
+						shortFormattedAddress: "R. Visconde de Pirajá, 100 - Ipanema",
+						location: { latitude: -22.984, longitude: -43.2 },
+						photos: [{ name: "places/g/photos/1" }],
+					},
+				],
+			});
+		}
+		if (u.includes("/media?")) return Response.json({ photoUri: "https://lh3.googleusercontent.com/g" });
+		if (u.startsWith("https://openrouter.ai")) {
+			const body = JSON.parse(init.body);
+			const main = !body.plugins && body.messages[0].content.startsWith("Você é o assistente");
+			return Response.json({ choices: [{ message: { content: main ? "Deixa comigo! Vou procurar 🔎\n[buscar negócio: Gajos d'Ouro, Ipanema, Rio de Janeiro]" : "não é json" } }] });
+		}
+		return Response.json({});
+	}) as any;
+	const e = { ...env, OPENROUTER_API_KEY: "k", GOOGLE_PLACES_API_KEY: "g" };
+	const history = [msg(1, "in", "quero ajudar o Gajos d'Ouro em Ipanema"), msg(2, "out", "Qual é o endereço?"), msg(3, "in", "Procura voce ai")];
+	const out = await run(e, "Procura voce ai", history);
+
+	expect(textQuery).toBe("Gajos d'Ouro, Ipanema, Rio de Janeiro");
+	expect(bias).toBeUndefined(); // no location yet
+	expect(out[0]).toEqual({ text: "Deixa comigo! Vou procurar 🔎" }); // the marker never reaches WhatsApp
+	expect(out[1]).toEqual({ text: FOUND_BY_NAME });
+	expect(out[2]).toMatchObject({ image: "https://lh3.googleusercontent.com/g" });
+	expect(asText(out[2])).toStartWith("*1. Gajos d'Ouro*\nRestaurante\n📍 R. Visconde de Pirajá, 100 - Ipanema\n\n🎨");
+	expect(out[3]).toEqual({
+		list: { body: IS_IT, button: "Escolher negócio", rows: [{ id: "negocio:1", title: "1. Gajos d'Ouro", description: "Restaurante · R. Visconde de Pirajá, 100 - Ipanema" }] },
+	});
+	expect(out).toHaveLength(4);
+	expect(JSON.stringify(out)).not.toContain("buscar negócio");
+});
+
+test("reply: by name near the shared location; nothing found goes back to the agent", async () => {
+	let bias: any;
+	let note = "";
+	globalThis.fetch = mock(async (url: any, init: any) => {
+		const u = String(url);
+		if (u.endsWith("places:searchText")) {
+			bias = JSON.parse(init.body).locationBias;
+			return Response.json({ places: [] });
+		}
+		if (u.startsWith("https://openrouter.ai")) {
+			const last = JSON.parse(init.body).messages.at(-1).content as string;
+			if (last.includes("[busca pelo nome:")) {
+				note = last;
+				return Response.json({ choices: [{ message: { content: "Não achei com esse nome 😕 Como aparece no Google Maps?" } }] });
+			}
+			return Response.json({ choices: [{ message: { content: "Vou procurar!\n[buscar negócio: Padaria do Zé, Tijuca]" } }] });
+		}
+		return Response.json({});
+	}) as any;
+	const loc = "[localização enviada: Tijuca, Rio de Janeiro · Rua X · -22.92490, -43.23110]";
+	const e = { ...env, OPENROUTER_API_KEY: "k", GOOGLE_PLACES_API_KEY: "g" };
+	const out = await run(e, "a padaria do zé", [msg(1, "in", loc), msg(2, "out", SEARCHING_DONE), msg(3, "in", "a padaria do zé")]);
+	expect(bias).toEqual({ circle: { center: { latitude: -22.9249, longitude: -43.2311 }, radius: 20000 } });
+	expect(note).toEndWith('[busca pelo nome: nada encontrado para "Padaria do Zé, Tijuca"]');
+	expect(out).toEqual([{ text: "Vou procurar!" }, { text: "Não achei com esse nome 😕 Como aparece no Google Maps?" }]);
 });

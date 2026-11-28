@@ -49,6 +49,8 @@ export function pickedNumber(text: string, found: Business[], asked: boolean): n
 	const t = norm(text);
 	const typed = /^(?:(?:quero|escolho|vou de|pode ser)\s+)?(?:(?:o|a)\s+)?(?:(?:numero|n|opcao)\s+)?(\d)$/.exec(t)?.[1];
 	if (typed) return inRange(Number(typed));
+	// One result ("É esse?", the search by name): a yes picks it.
+	if (found.length === 1 && /^(sim|s|isso|esse|e esse|esse mesmo|isso mesmo|e sim|pode ser|bora|exato|quero|confirmo)( mesmo| sim| ai| esse)*$/.test(t)) return 1;
 	// The name: typed whole ("o cantinho da angelica"), or a unique part of it ("angelica", 4+ letters).
 	const names = found.map((b) => norm(b.name));
 	const whole = names.findIndex((n) => n.length >= 3 && ` ${t} `.includes(` ${n} `));

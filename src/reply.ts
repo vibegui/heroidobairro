@@ -2,7 +2,7 @@ import { balance, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
 import { loadNearby, pickedNumber, saveNearby, siteInput, tapped } from "./pick.ts";
-import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, searchNearby } from "./places.ts";
+import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, searchByName, searchNearby } from "./places.ts";
 import { raioX } from "./raiox.ts";
 import { generateAndPublish } from "./site/generate.ts";
 import type { ListRow } from "./tyxter.ts";
@@ -21,7 +21,7 @@ Você ajuda a pessoa a escolher um negócio do bairro, entender o que falta pra 
 
 Primeira mensagem da conversa: dê boas-vindas e convide a pessoa a virar o herói, no espírito de "Seja bem-vindo! Quer se tornar o herói do seu bairro?". Explique em uma frase o que isso significa e já peça a localização (abaixo). Curto: no máximo 3 parágrafos curtos mais os passos.
 
-Primeiro passo, sempre: antes de falar de qualquer negócio, peça a localização da pessoa.
+Primeiro passo: antes de falar de qualquer negócio, peça a localização da pessoa. Exceção: se ela já sabe qual negócio quer ajudar, busque pelo nome (abaixo).
 - Na primeira resposta da conversa (ou enquanto ainda não tiver a localização), peça pra ele mandar a localização pelo WhatsApp: tocar no 📎 (clipe), escolher "Localização" e enviar a localização atual.
 - Se ele preferir não mandar, aceite o CEP, o endereço ou o bairro e a cidade digitados: o sistema tenta achar o lugar e, quando acha, você recebe "[localização digitada: …]".
 - Só diga que vai procurar negócios quando receber "[localização enviada: …]" ou "[localização digitada: …]". Se a pessoa digitou algo e não veio esse marcador, o sistema não achou o lugar: diga isso e peça o CEP ou a localização pelo 📎. Nunca diga "vou procurar" sem o marcador, porque nenhuma busca acontece.
@@ -31,6 +31,11 @@ Primeiro passo, sempre: antes de falar de qualquer negócio, peça a localizaç�
 - A escolha chega como "[escolheu o negócio 3: 3. KiSucos]" (toque na lista do WhatsApp), ou digitada pelo número ou nome. Quando a pessoa escolher, confirme o negócio e a oportunidade do raio-x dele em uma ou duas frases, e diga que você já está montando uma prévia do site dele, que chega aqui em instantes. Não mande link nem diga que o site está pronto: o sistema manda o link logo depois. Se ela escrever antes do raio-x chegar, diga que você está estudando esses negócios e já volta.
 - O link chega no histórico como mensagem sua ("Pronto! 🦸 … já tem site no ar: …"). Daí em diante, ajude a pessoa a levar a prévia pro dono (o que falar, como mostrar). Ajustes no site ainda não dá pra fazer por aqui: se pedirem, diga que essa parte vem em breve. Pra montar o site de outro negócio da lista, é só tocar nele na lista de novo.
 - Nunca invente oportunidades, nem nomes, notas ou dados de negócios que não estejam no histórico.
+
+Busca pelo nome: você CONSEGUE procurar um negócio pelo nome no Google Maps. Nunca diga que não consegue, e nunca peça pra pessoa copiar endereço, telefone ou horário do Google Maps: a busca traz isso.
+- Quando a pessoa disser qual negócio quer ajudar (o nome, com ou sem o bairro), ou pedir pra você procurar um que ela já citou, responda com uma frase curta e, na última linha, o marcador "[buscar negócio: nome, bairro, cidade]" (só o que você sabe; o bairro e a cidade podem vir da localização ou da conversa). Ex.: "Deixa comigo! Vou procurar o Gajos d'Ouro 🔎\n[buscar negócio: Gajos d'Ouro, Ipanema, Rio de Janeiro]".
+- O marcador não aparece pra pessoa: o sistema procura e manda o card de cada resultado (foto, nome, endereço e o raio-x) e pergunta qual é. Não peça localização antes, não liste nada, não prometa dado nenhum.
+- Se vier "[busca pelo nome: nada encontrado para …]", diga que não achou com esse nome e peça o nome como aparece no Google Maps, ou a rua e o bairro.
 
 Como responder:
 - Português do Brasil, tom de conversa de WhatsApp: curto, direto, caloroso. Uma ideia por mensagem, no máximo uns 5 parágrafos curtos.
@@ -57,19 +62,23 @@ export const SEARCHING_DONE = "Achei uns negócios aqui perto! Vou ver as oportu
 /** What conversations from before the merged cards have in their history instead. */
 const SEARCHED_BEFORE = "Agora vou explorar oportunidades para essas empresas. 🔍";
 export const PICK_ONE = "Qual desses você quer ajudar? 👇";
+export const FOUND_BY_NAME = "Achei! Vou ver as oportunidades 🔍";
+export const IS_IT = "É esse? Toca pra confirmar 👇";
+/** The agent asks for a search by name with this line (see SYSTEM); it never reaches WhatsApp. */
+const BY_NAME = /\n?\[buscar negócio:\s*([^\]]+)\]\s*$/;
 export const PICK_BUTTON = "Escolher negócio";
 
 /** The closing question as a WhatsApp list: tap to pick (row id `negocio:<n>`, see tyxter.replyText). */
-export function pickList(found: Business[]): Outbound {
+export function pickList(found: Business[], body = PICK_ONE): Outbound {
 	const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 	return {
 		list: {
-			body: PICK_ONE,
+			body,
 			button: PICK_BUTTON,
 			rows: found.map((b, i) => ({
 				id: `negocio:${i + 1}`,
 				title: cut(`${i + 1}. ${b.name}`, 24),
-				description: cut([b.category, formatDistance(b.distanceM)].filter(Boolean).join(" · "), 72),
+				description: cut([b.category, b.distanceM === undefined ? b.address : formatDistance(b.distanceM)].filter(Boolean).join(" · "), 72),
 			})),
 		},
 	};
@@ -100,7 +109,8 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 	let at = coordinates(text);
 	// Typed instead of shared: a CEP at any time; an address or neighbourhood only while
 	// we're still waiting for the first location (later, "3" or "a padaria" aren't places).
-	const waiting = !history.some((m) => (m.direction === "in" && coordinates(m.text)) || (m.direction === "out" && (m.text === SEARCHING_DONE || m.text === SEARCHED_BEFORE)));
+	const searched = (t: string) => t === SEARCHING_DONE || t === SEARCHED_BEFORE || t === FOUND_BY_NAME;
+	const waiting = !history.some((m) => (m.direction === "in" && coordinates(m.text)) || (m.direction === "out" && searched(m.text)));
 	if (!at && (cepIn(text) || waiting)) {
 		const typed = await geocodeText(env, text);
 		if (typed) {
@@ -115,8 +125,14 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 	}
 	if (!at) {
 		const answer = await chat(env, text, history);
-		if (answer) await send({ text: answer });
-		return;
+		const name = answer && BY_NAME.exec(answer)?.[1]?.trim();
+		if (!name) {
+			if (answer) await send({ text: answer });
+			return;
+		}
+		const ack = answer.replace(BY_NAME, "").trim();
+		if (ack) await send({ text: ack });
+		return byName(env, name, history, send, who);
 	}
 
 	// The greeting and the search run together; the list goes right after the greeting.
@@ -143,6 +159,33 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 	await send(pickList(found));
 }
 
+/**
+ * The business the person named: search it, then the same cards as the nearby flow, then
+ * "which one?" (or "is it this one?"). Near the person's last location, when there is one.
+ */
+async function byName(env: Env, name: string, history: Message[], send: Send, who?: Who): Promise<void> {
+	const near = [...history].reverse().find((m) => m.direction === "in" && coordinates(m.text));
+	const found = await searchByName(env, name, near && coordinates(near.text)).catch((err) => {
+		console.error("search by name failed", { err: String(err) });
+		return null;
+	});
+	if (!found) return send({ text: "Opa, a busca falhou agora. Me manda o nome de novo daqui a pouco?" });
+	if (!found.length) {
+		// Back to the agent, so it asks in its own words (and the marker can't loop: no new search here).
+		const note = `[busca pelo nome: nada encontrado para "${name}"]`;
+		const answer = await chat(env, note, [...history, { id: 0, contact: "", direction: "in", text: note, at: Date.now() }]);
+		return send({ text: answer?.replace(BY_NAME, "").trim() || `Não achei *${name}* no Google Maps. Me manda o nome como aparece lá, ou a rua e o bairro?` });
+	}
+	const raios = found.map((b, i) => raioX(env, b, i));
+	await send({ text: FOUND_BY_NAME });
+	for (const [i, b] of found.entries()) {
+		const raio = await raios[i];
+		await send(b.photoUrl ? { image: b.photoUrl, caption: card(b, i, raio, CAPTION_MAX) } : { text: card(b, i, raio, Infinity) });
+	}
+	if (who) await saveNearby(env.DB, who.contact, found).catch((err) => console.error("save nearby failed", { err: String(err) }));
+	await send(pickList(found, found.length === 1 ? IS_IT : PICK_ONE));
+}
+
 export const siteReady = (name: string, url: string) =>
 	`Pronto! 🦸 *${name}* já tem site no ar:\n${url}\n\nÉ uma prévia: não aparece no Google e tem a faixa "não oficial". Mostra pro dono, e ele só vira oficial com o sim dele.`;
 
@@ -152,7 +195,7 @@ export const siteReady = (name: string, url: string) =>
  */
 async function pickSite(env: Env, text: string, history: Message[], send: Send, who: Who): Promise<boolean> {
 	const lastOut = [...history].reverse().find((m) => m.direction === "out");
-	const asked = !!lastOut?.text.startsWith(PICK_ONE);
+	const asked = !!lastOut && (lastOut.text.startsWith(PICK_ONE) || lastOut.text.startsWith(IS_IT));
 	if (!asked && !tapped(text)) return false;
 	const found = await loadNearby(env.DB, who.contact);
 	const n = pickedNumber(text, found, asked);
