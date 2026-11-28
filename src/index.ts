@@ -5,10 +5,11 @@ import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage, se
 import { dev } from "./dev.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { handleMcp } from "./mcp.ts";
+import { proposalCommand, proposalKey } from "./proposal.ts";
 import { salesCommand } from "./sales.ts";
-import { asText, type Outbound, reply } from "./reply.ts";
+import { asText, type Outbound, reply, type Send } from "./reply.ts";
 import { RESERVED, SITE_DOMAIN, siteKey } from "./site/generate.ts";
-import { inboundText, markRead, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
+import { inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -17,9 +18,27 @@ const SITE_HOST = new RegExp(`^([a-z0-9-]+)\\.${SITE_DOMAIN.replaceAll(".", "\\.
 app.use("*", async (c, next) => {
 	const slug = SITE_HOST.exec(new URL(c.req.url).hostname)?.[1];
 	if (!slug || RESERVED.has(slug)) return next();
-	return c.req.path === "/" ? serveSite(c.env, slug) : notFound();
+	if (c.req.path === "/") return serveSite(c.env, slug);
+	const proposal = /^\/p\/([^/]+)$/.exec(c.req.path)?.[1];
+	return proposal ? serveProposal(c.env, slug, proposal) : notFound();
 });
 app.get("/s/:slug", (c) => serveSite(c.env, c.req.param("slug")));
+app.get("/s/:slug/p/:file", (c) => serveProposal(c.env, c.req.param("slug"), c.req.param("file")));
+
+/** The proposal (src/proposal.ts): <slug>/p/<token> (page) or <token>.pdf. Never indexed. */
+async function serveProposal(env: Env, slug: string, file: string) {
+	const m = /^([a-f0-9]{12})(\.pdf)?$/.exec(file);
+	const obj = m && /^[a-z0-9-]{1,60}$/.test(slug) ? await env.SITES?.get(proposalKey(slug, m[1], m[2] ? "pdf" : "html")) : null;
+	if (!obj) return notFound();
+	return new Response(obj.body, {
+		headers: {
+			"content-type": m![2] ? "application/pdf" : "text/html; charset=utf-8",
+			"cache-control": "private, max-age=300",
+			"x-robots-tag": "noindex, nofollow",
+			etag: obj.httpEtag,
+		},
+	});
+}
 
 async function serveSite(env: Env, slug: string) {
 	const obj = /^[a-z0-9-]{1,60}$/.test(slug) ? await env.SITES?.get(siteKey(slug, "index.html")) : null;
@@ -95,12 +114,17 @@ app.post("/tyxter/webhook", async (c) => {
 	await saveMessage(c.env.DB, contact, "in", text, name);
 	await grantPromo(c.env, contact); // once per contact (insert-or-ignore)
 
-	// "saldo", "comprar 10", "kit", "ele disse: …", "fechei 300"…: answered here (src/credits.ts, src/sales.ts), the agent never sees them.
+	// "saldo", "comprar 10", "kit", "ele disse: …", "fechei 300", "proposta"…: answered here (src/credits.ts,
+	// src/sales.ts, src/proposal.ts), the agent never sees them.
 	c.executionCtx.waitUntil(
 		creditsCommand(c.env, contact, text)
 			.then((answer) => answer ?? salesCommand(c.env, contact, text))
-			.then((answer) => (answer ? notify(c.env, contact, answer) : respond(c.env, contact, text, data.message_id)))
-			.catch((err) => console.error("credits command failed", { contact, err: String(err) })),
+			.then(async (answer) => {
+				if (answer) return notify(c.env, contact, answer);
+				if (await proposalCommand(c.env, contact, text, outbox(c.env, contact).send)) return;
+				return respond(c.env, contact, text, data.message_id);
+			})
+			.catch((err) => console.error("command failed", { contact, err: String(err) })),
 	);
 	return c.text("ok");
 });
@@ -140,24 +164,37 @@ async function respond(env: Env, contact: string, text: string, messageId: strin
 		// the ~13-message location flow still fits waitUntil's ~30s.
 		// History keeps the caption for images, the question + options for lists.
 		const started = Date.now();
-		let prev = "";
-		let sends = 0;
-		let waited = 0;
-		await reply(env, text, await getConversation(env.DB, contact, 30), async (m) => {
-			if (prev) {
-				const w = Date.now();
-				await waitDispatched(env, prev);
-				waited += Date.now() - w;
-			}
-			const sent = "image" in m ? await sendImage(env, contact, m.image, m.caption) : "list" in m ? await sendPick(env, contact, m) : await sendText(env, contact, m.text);
-			prev = sent?.id ?? "";
-			sends++;
-			await saveMessage(env.DB, contact, "out", asText(m));
-		}, { contact, charge: true });
-		console.log("reply done", { sends, ms: Date.now() - started, waitedMs: waited });
+		const out = outbox(env, contact);
+		await reply(env, text, await getConversation(env.DB, contact, 30), out.send, { contact, charge: true });
+		console.log("reply done", { sends: out.sends, ms: Date.now() - started, waitedMs: out.waited });
 	} catch (err) {
 		console.error("reply failed", { contact, err: String(err) });
 	}
+}
+
+/** WhatsApp sends to one contact, in order: each waits for the previous to leave Tyxter's queue. Saved to history. */
+function outbox(env: Env, contact: string) {
+	let prev = "";
+	const out = {
+		sends: 0,
+		waited: 0,
+		send: (async (m) => {
+			if (prev) {
+				const w = Date.now();
+				await waitDispatched(env, prev);
+				out.waited += Date.now() - w;
+			}
+			const sent =
+				"image" in m ? await sendImage(env, contact, m.image, m.caption)
+				: "document" in m ? await sendDocument(env, contact, m.document, m.filename, m.caption)
+				: "list" in m ? await sendPick(env, contact, m)
+				: await sendText(env, contact, m.text);
+			prev = sent?.id ?? "";
+			out.sends++;
+			await saveMessage(env.DB, contact, "out", asText(m));
+		}) as Send,
+	};
+	return out;
 }
 
 /** A list, or the same question as plain text if Tyxter/Meta refuse it (the reply then comes typed). */

@@ -28,6 +28,9 @@ export const transition = (from: Status, to: Status): Status => (from === "fecha
 
 const SOCIAL = /instagram|facebook|linktr|wa\.me|whatsapp|ifood|tiktok/i;
 
+/** What the business has online today: its own site, only a social/app link, or nothing. */
+export const siteKind = (website?: string): "own" | "social" | "none" => (!website ? "none" : SOCIAL.test(website) ? "social" : "own");
+
 /** What we actually know, one line each. The model gets only this. */
 export function facts(b: SalesBusiness, siteUrl?: string): string[] {
 	const out = [`Nome: ${b.name}`];
@@ -55,7 +58,7 @@ export function suggestedPrice(b: SalesBusiness): number {
 
 // ---- prompts
 
-const RULES = `Você é o coach de vendas do Herói do Bairro. O herói é um jovem que fez um site pra um comércio do bairro e agora vai vender pro dono, pessoalmente, mostrando no celular.
+export const RULES = `Você é o coach de vendas do Herói do Bairro. O herói é um jovem que fez um site pra um comércio do bairro e agora vai vender pro dono, pessoalmente, mostrando no celular.
 Regras:
 - Português do Brasil, formatação de WhatsApp (*negrito*, listas com "-"), sem # nem markdown de link. Curto.
 - Use SÓ os fatos dados. Nunca invente número, nota, avaliação, concorrente, faturamento ou dado que não esteja nos fatos. Se um fato não está lá, não fale dele.
@@ -192,7 +195,7 @@ export function parseCommand(text: string): Command | undefined {
 	if (/^perdi( (o negocio|a venda|ele|essa))?!*$/.test(t)) return { kind: "lost" };
 }
 
-const NO_DEAL = "Você ainda não tem nenhum site pronto pra vender 🙂 Me manda sua localização (📎 → Localização) que eu acho os negócios aqui perto.";
+export const NO_DEAL = "Você ainda não tem nenhum site pronto pra vender 🙂 Me manda sua localização (📎 → Localização) que eu acho os negócios aqui perto.";
 const siteUrl = (d: Deal) => `https://${d.slug}.heroidobairro.com.br`;
 
 export const DELIVERY = (price?: number | null) => `*Checklist de entrega* ✅
@@ -235,7 +238,7 @@ export async function salesCommand(env: Env, contact: string, text: string): Pro
 }
 
 export const sellHint = (price: number) =>
-	`\n\n💰 Agora é vender! Preço sugerido: *R$ ${price}*. Manda *kit* que eu te passo o que falar, o preço e as respostas pras objeções.`;
+	`\n\n💰 Agora é vender! Preço sugerido: *R$ ${price}*. Manda *kit* que eu te passo o que falar, o preço e as respostas pras objeções, ou *proposta* que eu monto um PDF pra mostrar pro dono.`;
 
 /** Called once a site is published in the chat (reply.ts): opens the deal, returns the text to append. */
 export async function afterSite(env: Env, contact: string, b: SalesBusiness, site: { slug: string }): Promise<string> {
