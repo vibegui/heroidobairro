@@ -11,3 +11,4 @@ OPENROUTER_API_KEY=
 DEV_CHAT=1
 # Nearby businesses with photos/ratings (Places API (New)). Without it: OpenStreetMap, no photos.
 GOOGLE_PLACES_API_KEY=
+ABACATEPAY_API_KEY=
