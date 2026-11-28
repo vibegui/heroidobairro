@@ -10,7 +10,7 @@ afterEach(() => {
 const env = { DB: {} as any, TYXTER_PHONE_NUMBER_ID: "cm_phone" };
 const msg = (id: number, direction: "in" | "out", text: string): Message => ({ id, contact: "+55", direction, text, at: id });
 
-test("reply: echoes without ANTHROPIC_API_KEY", async () => {
+test("reply: echoes without OPENROUTER_API_KEY", async () => {
 	expect(await reply(env, "oi", [msg(1, "in", "oi")])).toBe("Recebi: oi");
 });
 
@@ -19,6 +19,7 @@ test("reply: calls OpenRouter with the conversation as turns", async () => {
 	let headers: Headers | undefined;
 	globalThis.fetch = mock(async (url: any, init: any) => {
 		expect(String(url)).toBe("https://openrouter.ai/api/v1/chat/completions");
+<<<<<<< Updated upstream
 		headers = new Headers(init.headers);
 		sent = JSON.parse(init.body);
 		return Response.json({ choices: [{ message: { role: "assistant", content: "  Bora! Qual negócio?  " } }] });
@@ -29,6 +30,15 @@ test("reply: calls OpenRouter with the conversation as turns", async () => {
 	expect(headers?.get("authorization")).toBe("Bearer sk-or-test");
 	expect(sent.model).toBe("anthropic/claude-opus-5.5");
 	expect(sent.messages[0].role).toBe("system");
+=======
+		sent = JSON.parse(init.body);
+		return Response.json({ choices: [{ message: { content: "  Bora! Qual negócio?  " }, finish_reason: "stop" }] });
+	}) as any;
+
+	const history = [msg(1, "out", "template de boas-vindas"), msg(2, "in", "oi"), msg(3, "out", "Oi!"), msg(4, "in", "quero ajudar a padaria")];
+	expect(await reply({ ...env, OPENROUTER_API_KEY: "sk-or-test" }, "quero ajudar a padaria", history)).toBe("Bora! Qual negócio?");
+	expect(sent.model).toBe("anthropic/claude-opus-5.5");
+>>>>>>> Stashed changes
 	expect(sent.messages.slice(1)).toEqual([
 		{ role: "user", content: "oi" },
 		{ role: "assistant", content: "Oi!" },

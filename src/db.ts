@@ -6,7 +6,11 @@ export interface Env {
 	TYXTER_API_BASE_URL?: string;
 	MCP_AUTH_TOKEN?: string;
 	OPENROUTER_API_KEY?: string;
+<<<<<<< Updated upstream
 	OPENROUTER_MODEL?: string;
+=======
+	LLM_MODEL?: string;
+>>>>>>> Stashed changes
 }
 
 export interface Message {

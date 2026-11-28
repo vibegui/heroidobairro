@@ -9,7 +9,9 @@
 	"assets": { "directory": "./public" },
 	"vars": {
 		"TYXTER_PHONE_NUMBER_ID": "cmtqa5qpm004d01pqk8ghtds6",
-		"TYXTER_API_BASE_URL": "https://api.tyxter.com"
+		"TYXTER_API_BASE_URL": "https://api.tyxter.com",
+		// Any OpenRouter model id. The agent lives in src/reply.ts.
+		"LLM_MODEL": "anthropic/claude-opus-5.5"
 	},
 	"d1_databases": [
 		{
@@ -18,5 +20,5 @@
 			"database_id": "011a0016-5b0d-4365-bd9d-4119f61c1e90"
 		}
 	]
-	// Secrets (wrangler secret put): TYXTER_API_KEY, TYXTER_WEBHOOK_SIGNING_SECRET, MCP_AUTH_TOKEN
+	// Secrets (wrangler secret put): TYXTER_API_KEY, TYXTER_WEBHOOK_SIGNING_SECRET, MCP_AUTH_TOKEN, OPENROUTER_API_KEY
 }

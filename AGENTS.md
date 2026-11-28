@@ -5,7 +5,11 @@ One Cloudflare Worker (Hono + D1). Inbound WhatsApp via Tyxter, admin as an MCP 
 
 ## Map
 - `src/index.ts` — routes: `GET /`, `GET /health`, `POST /tyxter/webhook`, `/mcp` (token-gated)
+<<<<<<< Updated upstream
 - `src/reply.ts` — **the agent**: `reply(env, text, history)`. OpenRouter chat completions (default `anthropic/claude-opus-5.5`, override with `OPENROUTER_MODEL`), plain `fetch`; echoes when `OPENROUTER_API_KEY` is unset.
+=======
+- `src/reply.ts` — **the agent**: `reply(env, text, history)`. OpenRouter chat completions (model = `LLM_MODEL` var, default `anthropic/claude-opus-5.5`, reasoning effort low); echoes when `OPENROUTER_API_KEY` is unset.
+>>>>>>> Stashed changes
 - `src/tyxter.ts` — Tyxter client (`sendText`, `markRead`), signature verify, E.164 fix
 - `src/db.ts` — D1 schema (`ensureSchema`, `CREATE TABLE IF NOT EXISTS`) + queries
 - `src/mcp.ts` — MCP server (stateless Streamable HTTP): `list_conversations`, `get_conversation`, `send_message`, and the `ui://heroidobairro/admin` HTML (hand-rolled MCP Apps postMessage bridge)
