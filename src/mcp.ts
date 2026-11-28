@@ -2,7 +2,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
-import { type Env, ensureSchema, getConversation, listConversations, saveMessage } from "./db.ts";
+import { balance, buyCredits, grant, PACKAGES } from "./credits.ts";
+import { type Env, ensureSchema, getConversation, listConversations, saveMessage, WINDOWS, windowed } from "./db.ts";
 import { abacatepay, paymentsOverview } from "./abacatepay.ts";
 import { ADMIN_HTML } from "./admin-ui.ts";
 import { nearbyLeads } from "./leads.ts";
@@ -24,7 +25,10 @@ function server(env: Env, origin: string) {
 	s.registerTool(
 		"list_conversations",
 		{ description: "WhatsApp conversations, most recent first, with the last message.", _meta: ui },
-		async () => ok({ conversations: await listConversations(env.DB) }),
+		async () => {
+			const [conversations, activity] = await Promise.all([listConversations(env.DB), windowed(env.DB, "messages WHERE 1 = 1")]);
+			return ok({ conversations, activity });
+		},
 	);
 
 	s.registerTool(
@@ -104,7 +108,9 @@ function server(env: Env, origin: string) {
 		{ description: "AbacatePay products + recent payments (hosted checkouts and PIX), with paid/pending totals. Amounts in cents.", _meta: ui },
 		async () => {
 			try {
-				return ok(await paymentsOverview(env));
+				const paid = "payments WHERE status = 'paid'";
+				const [overview, count, revenue] = await Promise.all([paymentsOverview(env), windowed(env.DB, paid, "1", "paid_at"), windowed(env.DB, paid, "amount", "paid_at")]);
+				return ok({ ...overview, activity: { count, revenue } });
 			} catch (err) {
 				return { ...ok({ ok: false, error: String((err as Error).message ?? err) }), isError: true };
 			}
@@ -143,11 +149,12 @@ function server(env: Env, origin: string) {
 					info: z.string().optional().describe("Free text: what they sell, prices, story (from the hero or the owner)."),
 				}),
 				slug: z.string().optional(),
+				contact: z.string().optional().describe("WhatsApp contact (E.164) paying 1 credit; fails when their balance is 0."),
 			},
 		},
-		async ({ business, slug }) => {
+		async ({ business, slug, contact }) => {
 			try {
-				return ok({ ok: true, ...(await generateAndPublish(env, business, { slug, origin })) });
+				return ok({ ok: true, ...(await generateAndPublish(env, business, { slug, origin, contact: contact && toE164(contact) })) });
 			} catch (err) {
 				return { ...ok({ ok: false, error: String(err) }), isError: true };
 			}
@@ -161,6 +168,45 @@ function server(env: Env, origin: string) {
 			const obj = await env.SITES?.get(siteKey(slug, "pages-home.json"));
 			if (!obj) return { ...ok({ ok: false, error: `no site ${slug}` }), isError: true };
 			return ok({ ok: true, slug, page: await obj.json() });
+		},
+	);
+
+	const pkg = z.enum(Object.keys(PACKAGES) as [keyof typeof PACKAGES, ...(keyof typeof PACKAGES)[]]);
+	s.registerTool(
+		"buy_credits",
+		{
+			description: `Create an AbacatePay Pix checkout for a credits package (R$ → credits: ${Object.entries(PACKAGES).map(([k, p]) => `${k}→${p.credits}`).join(", ")}). Returns {url, pix_code}; credits are granted when AbacatePay confirms the payment.`,
+			inputSchema: { contact: z.string(), package: pkg },
+		},
+		async ({ contact, package: p }) => {
+			try {
+				return ok({ ok: true, ...(await buyCredits(env, toE164(contact), p)) });
+			} catch (err) {
+				return { ...ok({ ok: false, error: String((err as Error).message ?? err) }), isError: true };
+			}
+		},
+	);
+
+	s.registerTool(
+		"credits",
+		{ description: "Credit balance of a contact (1 credit = 1 site) and their ledger, newest first.", inputSchema: { contact: z.string() } },
+		async ({ contact }) => {
+			const c = toE164(contact);
+			const { results } = await env.DB.prepare(`SELECT delta, reason, ref, at FROM credits WHERE contact = ? ORDER BY id DESC LIMIT 100`).bind(c).all();
+			return ok({ contact: c, balance: await balance(env.DB, c), ledger: results });
+		},
+	);
+
+	s.registerTool(
+		"grant_credits",
+		{
+			description: "Admin: add (or remove, negative delta) credits for a contact.",
+			inputSchema: { contact: z.string(), delta: z.number().int().refine((n) => n !== 0), reason: z.enum(["admin", "refund"]).default("admin") },
+		},
+		async ({ contact, delta, reason }) => {
+			const c = toE164(contact);
+			await grant(env.DB, c, delta, reason);
+			return ok({ ok: true, contact: c, balance: await balance(env.DB, c) });
 		},
 	);
 
@@ -201,7 +247,7 @@ export async function handleMcp(req: Request, env: Env): Promise<Response> {
 const failed = (err: unknown) => ({ error: String((err as Error)?.message ?? err) });
 
 async function status(env: Env) {
-	const [number, webhooks, sites] = await Promise.all([
+	const [number, webhooks, sites, openrouter, outstanding, spent, generated] = await Promise.all([
 		(async () => {
 			const id = await senderId(env);
 			const { data } = await tyxter<{ data: { id: string; phone: string; status: string }[] }>(env, "GET", "/v1/phone-numbers");
@@ -213,6 +259,32 @@ async function status(env: Env) {
 			.catch(failed),
 		// ponytail: counts up to 1000 sites (one list page), paginate if we ever get there.
 		env.SITES ? env.SITES.list({ prefix: "sites/", delimiter: "/", limit: 1000 }).then((r) => r.delimitedPrefixes.length).catch(() => null) : null,
+		env.OPENROUTER_API_KEY ? openrouterUsage(env.OPENROUTER_API_KEY).catch(failed) : null,
+		env.DB.prepare(`SELECT COALESCE(SUM(delta), 0) AS n FROM credits`).all<{ n: number }>().then((r) => Number(r.results[0]?.n ?? 0)),
+		windowed(env.DB, "credits WHERE reason = 'site_generated'", "-delta"),
+		sitesGenerated(env),
 	]);
-	return { number, webhooks, openrouter: !!env.OPENROUTER_API_KEY, abacatepay: !!env.ABACATEPAY_API_KEY, sites };
+	return { number, webhooks, openrouter: !!env.OPENROUTER_API_KEY, openrouterUsage: openrouter, abacatepay: !!env.ABACATEPAY_API_KEY, sites, credits: { outstanding }, activity: { sites: generated, creditsSpent: spent } };
+}
+
+/** OpenRouter key usage in USD: {usage, limit (null = unlimited), limit_remaining}. */
+async function openrouterUsage(key: string) {
+	const res = await fetch("https://openrouter.ai/api/v1/key", { headers: { authorization: `Bearer ${key}` } });
+	if (!res.ok) throw new Error(`openrouter ${res.status}`);
+	const { data } = (await res.json()) as { data: { usage: number; limit: number | null; limit_remaining: number | null } };
+	return { usage: data.usage, limit: data.limit, limit_remaining: data.limit_remaining };
+}
+
+/** Sites (re)generated per window, from the R2 upload time of index.html. */
+async function sitesGenerated(env: Env) {
+	const out = { "30m": 0, "1d": 0, "7d": 0, "30d": 0 };
+	if (!env.SITES) return out;
+	// ponytail: one list page (1000 objects ≈ 500 sites); paginate with the cursor past that.
+	const { objects } = await env.SITES.list({ prefix: "sites/", limit: 1000 }).catch(() => ({ objects: [] as R2Object[] }));
+	const now = Date.now();
+	for (const o of objects) {
+		if (!o.key.endsWith("/index.html")) continue;
+		for (const [k, ms] of Object.entries(WINDOWS)) if (now - o.uploaded.getTime() < ms) out[k as keyof typeof out]++;
+	}
+	return out;
 }

@@ -1,6 +1,7 @@
 // Business → deco page JSON → static HTML in R2. ONE model call picks sections + variants, writes the
 // copy and picks theme tokens; every fact (phone, address, hours, photos, rating, quotes) comes from the
 // data, never from the model.
+import { grant, spend } from "../credits.ts";
 import type { Env } from "../db.ts";
 import type { Business } from "../places.ts";
 import { DEFAULT_MODEL } from "../reply.ts";
@@ -378,18 +379,27 @@ export const siteKey = (slug: string, file: "pages-home.json" | "index.html") =>
  * Generate, render and store a preview site. Pass `slug` to overwrite an existing one;
  * otherwise a new slug (suffixed when taken). `origin` builds the /s/<slug> preview link.
  */
-export async function generateAndPublish(env: Env, input: SiteInput, opts: { slug?: string; origin?: string } = {}) {
+export async function generateAndPublish(env: Env, input: SiteInput, opts: { slug?: string; origin?: string; contact?: string } = {}) {
 	if (!env.SITES) throw new Error("R2 binding SITES missing");
 	let slug = opts.slug ? slugify(opts.slug) : slugify(input.name);
 	if (!opts.slug && (RESERVED.has(slug) || (await env.SITES.head(siteKey(slug, "index.html"))))) {
 		slug = `${slug}-${crypto.randomUUID().slice(0, 4)}`;
 	}
-	const { page, source } = await generatePage(env, input);
-	const meta = { customMetadata: { preview: page.seo.noIndexing ? "1" : "0", source } };
-	await Promise.all([
-		env.SITES.put(siteKey(slug, "pages-home.json"), JSON.stringify(page, null, 2), { httpMetadata: { contentType: "application/json" }, ...meta }),
-		env.SITES.put(siteKey(slug, "index.html"), await renderPage(page), { httpMetadata: { contentType: "text/html; charset=utf-8" }, ...meta }),
-	]);
+	// With a contact: 1 credit per generation (throws NoCredits at 0), given back if publishing fails.
+	if (opts.contact) await spend(env.DB, opts.contact, slug);
+	let page: Page;
+	let source: "ai" | "template";
+	try {
+		({ page, source } = await generatePage(env, input));
+		const meta = { customMetadata: { preview: page.seo.noIndexing ? "1" : "0", source } };
+		await Promise.all([
+			env.SITES.put(siteKey(slug, "pages-home.json"), JSON.stringify(page, null, 2), { httpMetadata: { contentType: "application/json" }, ...meta }),
+			env.SITES.put(siteKey(slug, "index.html"), await renderPage(page), { httpMetadata: { contentType: "text/html; charset=utf-8" }, ...meta }),
+		]);
+	} catch (err) {
+		if (opts.contact) await grant(env.DB, opts.contact, 1, "refund", slug);
+		throw err;
+	}
 	return {
 		slug,
 		url: `https://${slug}.${SITE_DOMAIN}`,

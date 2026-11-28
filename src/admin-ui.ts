@@ -63,6 +63,15 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
 .pill.PAID,.pill.ACTIVE,.pill.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
 .pill.PENDING,.pill.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
 .pill.bad,.pill.EXPIRED,.pill.CANCELLED,.pill.REFUNDED{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+/* activity bars: 30m / 1d / 7d / 30d */
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:14px}
+.chart{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.chart>span{font-size:12px;color:var(--muted)}
+.bars{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-items:end;height:84px;margin-top:6px}
+.bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px;font-size:11px;color:var(--muted)}
+.bar b{font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar i{display:block;width:100%;max-width:34px;min-height:2px;border-radius:5px 5px 2px 2px;background:var(--accent)}
+.phone{font-size:12px;color:var(--muted);font-weight:400}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
 .dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
 </style></head><body>
@@ -78,6 +87,7 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
 <main>
   <div class="err" id="err" role="alert"></div>
   <section id="conversas">
+    <div class="charts" id="convCharts"></div>
     <div id="conv">
       <div id="list"><div class="empty">Carregando…</div></div>
       <div id="thread">
@@ -116,12 +126,21 @@ const when = (t) => { if (!t) return ""; const d = new Date(t), s = (Date.now() 
   return s < 60 ? "agora" : s < 3600 ? Math.floor(s / 60) + " min" : s < 86400 ? Math.floor(s / 3600) + " h" : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }); };
 const fail = (err) => ($("err").textContent = err.message || String(err));
 const empty = (text) => el("div", "empty", text);
+const PERIODS = ["30m", "1d", "7d", "30d"];
+/** One small bar chart: label + 4 bars (last 30m / 1d / 7d / 30d), heights relative to the biggest. */
+function chart(label, w, fmt = String) {
+  const max = Math.max(1, ...PERIODS.map((k) => w?.[k] || 0));
+  const bars = PERIODS.map((k) => { const i = el("i"); i.style.height = ((w?.[k] || 0) / max) * 100 + "%"; return h("div", "bar", el("b", "", fmt(w?.[k] || 0)), i, el("span", "", k)); });
+  return h("div", "chart", el("span", "", label), h("div", "bars", ...bars));
+}
+const charts = (...cs) => h("div", "charts", ...cs);
 
 // Conversas
 async function loadList() {
-  const { conversations } = await tool("list_conversations");
+  const { conversations, activity } = await tool("list_conversations");
+  $("convCharts").replaceChildren(chart("Mensagens", activity));
   $("list").replaceChildren(...(conversations.length ? conversations.map((c) => {
-    const b = h("button", c.contact === current ? "on" : "", h("div", "row1", c.name || c.contact, el("span", "", when(c.last_at))), el("div", "preview", c.last_text ?? ""));
+    const b = h("button", c.contact === current ? "on" : "", h("div", "row1", c.name || c.contact, el("span", "", when(c.last_at))), c.name ? el("div", "phone", c.contact) : null, el("div", "preview", c.last_text ?? ""));
     b.onclick = () => open(c.contact, c.name).catch(fail);
     return b;
   }) : [empty("Nenhuma conversa ainda")]));
@@ -146,9 +165,10 @@ $("f").onsubmit = async (e) => {
 
 // Pagamentos
 async function loadPayments() {
-  const { products, payments, totals } = await tool("payments_overview");
+  const { products, payments, totals, activity } = await tool("payments_overview");
   const kpi = (v, label) => h("div", "kpi", el("b", "", v), el("span", "", label));
   $("pagamentos").replaceChildren(
+    charts(chart("Pagamentos de créditos (pagos)", activity?.count), chart("Receita", activity?.revenue, brl)),
     h("div", "kpis", kpi(brl(totals.paidAmount), "recebido"), kpi(totals.paid, "pagos"), kpi(totals.pending, "pendentes"), kpi(products.length, "produtos")),
     el("h2", "", "Produtos"),
     h("div", "card", ...(products.length ? products.map((p) => h("div", "item", h("div", "grow", el("div", "", p.name)), p.devMode ? el("span", "pill warn", "dev") : null, el("span", "pill " + p.status, p.status), el("span", "num", brl(p.price)))) : [empty("Nenhum produto")])),
@@ -164,14 +184,22 @@ async function loadStatus() {
   const s = await tool("status");
   const row = (state, label, detail) => h("div", "item", el("span", "dot " + state), h("div", "grow", el("div", "", label), detail ? el("div", "muted", detail) : null));
   const hooks = s.webhooks.error ? [row("bad", "Webhook", s.webhooks.error)] : s.webhooks.length ? s.webhooks.map((w) => row(w.status === "active" ? "ok" : "warn", "Webhook · " + w.status, w.url)) : [row("bad", "Webhook", "nenhum endpoint cadastrado")];
+  const usd = (n) => n == null ? "sem limite" : "US$ " + Number(n).toFixed(2);
+  const or = s.openrouterUsage;
   $("status").replaceChildren(
+    charts(chart("Sites gerados", s.activity?.sites), chart("Créditos gastos", s.activity?.creditsSpent)),
+    h("div", "kpis",
+      h("div", "kpi", el("b", "", or && !or.error ? usd(or.usage) : "—"), el("span", "", "OpenRouter usado")),
+      h("div", "kpi", el("b", "", or && !or.error ? usd(or.limit) : "—"), el("span", "", "limite")),
+      h("div", "kpi", el("b", "", or && !or.error ? usd(or.limit_remaining) : "—"), el("span", "", "restante")),
+      h("div", "kpi", el("b", "", String(s.credits?.outstanding ?? 0)), el("span", "", "créditos em aberto"))),
     el("h2", "", "WhatsApp (Tyxter)"),
     h("div", "card",
       s.number.error ? row("bad", "Número", s.number.error) : s.number.phone ? row("ok", "Número ativo · " + s.number.phone, s.number.id) : row("bad", "Número", "nenhum número ativo"),
       ...hooks),
     el("h2", "", "Chaves e serviços"),
     h("div", "card",
-      row(s.openrouter ? "ok" : "warn", "OpenRouter", s.openrouter ? "chave configurada" : "sem chave: o agente só ecoa"),
+      row(s.openrouter ? (or?.error ? "bad" : "ok") : "warn", "OpenRouter", s.openrouter ? (or?.error ? or.error : "chave configurada") : "sem chave: o agente só ecoa"),
       row(s.abacatepay ? "ok" : "warn", "AbacatePay", s.abacatepay ? "chave configurada" : "sem chave"),
       s.sites == null ? row("", "Sites", "sem binding SITES (R2)") : row("ok", "Sites gerados · " + s.sites, null)),
   );

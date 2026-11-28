@@ -11,6 +11,10 @@ export interface Env {
 	GOOGLE_PLACES_API_KEY?: string;
 	ADMIN_EMAILS?: string;
 	ABACATEPAY_API_KEY?: string;
+	/** Our secret in the AbacatePay webhook (arrives as ?webhookSecret= and X-Webhook-Secret). */
+	ABACATEPAY_WEBHOOK_SECRET?: string;
+	/** Free credits on a contact's first message ("0" = off). */
+	PROMO_CREDITS?: string;
 	/** Generated sites (src/site): sites/<slug>/pages-home.json + index.html. */
 	SITES?: R2Bucket;
 	/** public/ (the landing), for `/` once the Worker runs first there. */
@@ -39,6 +43,15 @@ export function ensureSchema(db: D1Database) {
 				`CREATE INDEX IF NOT EXISTS messages_contact_at ON messages (contact, at)`,
 				// Webhook envelope ids already handled: Tyxter delivers at-least-once.
 				`CREATE TABLE IF NOT EXISTS webhook_events (id TEXT PRIMARY KEY, at INTEGER NOT NULL)`,
+				`CREATE INDEX IF NOT EXISTS messages_at ON messages (at)`,
+				// Credits ledger (src/credits.ts): balance = SUM(delta). One promo per contact, one grant per payment.
+				`CREATE TABLE IF NOT EXISTS credits (id INTEGER PRIMARY KEY AUTOINCREMENT, contact TEXT NOT NULL, delta INTEGER NOT NULL, reason TEXT NOT NULL CHECK (reason IN ('promo_builders_day','purchase','site_generated','refund','admin')), ref TEXT, at INTEGER NOT NULL)`,
+				`CREATE INDEX IF NOT EXISTS credits_contact ON credits (contact)`,
+				`CREATE INDEX IF NOT EXISTS credits_reason_at ON credits (reason, at)`,
+				`CREATE UNIQUE INDEX IF NOT EXISTS credits_once ON credits (reason, ref) WHERE reason IN ('promo_builders_day','purchase')`,
+				// AbacatePay hosted checkouts we created; id = the checkout id (bill_...).
+				`CREATE TABLE IF NOT EXISTS payments (id TEXT PRIMARY KEY, contact TEXT NOT NULL, package TEXT NOT NULL, credits INTEGER NOT NULL, amount INTEGER NOT NULL, status TEXT NOT NULL, url TEXT, pix_code TEXT, at INTEGER NOT NULL, paid_at INTEGER)`,
+				`CREATE INDEX IF NOT EXISTS payments_contact ON payments (contact, at)`,
 			].map((sql) => db.prepare(sql)),
 		)
 		.catch((err) => {
@@ -96,4 +109,25 @@ export async function getConversation(db: D1Database, contact: string, limit = 1
 		.bind(contact, limit)
 		.all<Message>();
 	return results.reverse();
+}
+
+/** Names a contact once we learn it (WhatsApp profile name). */
+export async function setName(db: D1Database, contact: string, name: string) {
+	await db
+		.prepare(`INSERT INTO contacts (phone, name, last_at) VALUES (?, ?, ?) ON CONFLICT(phone) DO UPDATE SET name = COALESCE(contacts.name, excluded.name)`)
+		.bind(contact, name, Date.now())
+		.run();
+}
+
+export const WINDOWS = { "30m": 30 * 60_000, "1d": 86_400_000, "7d": 7 * 86_400_000, "30d": 30 * 86_400_000 };
+export type Windowed = Record<keyof typeof WINDOWS, number>;
+
+/** SUM(value) over the last 30m/1d/7d/30d. `from` is a table + WHERE, internal constants only (no input). */
+export async function windowed(db: D1Database, from: string, value = "1", time = "at"): Promise<Windowed> {
+	const now = Date.now();
+	const cuts = Object.values(WINDOWS).map((ms) => now - ms);
+	const cols = cuts.map((_, i) => `COALESCE(SUM(CASE WHEN ${time} > ?${i + 1} THEN ${value} END), 0) AS w${i}`).join(", ");
+	const { results } = await db.prepare(`SELECT ${cols} FROM ${from} AND ${time} > ?4`).bind(...cuts).all<Record<string, number>>();
+	const row = results[0] ?? {};
+	return Object.fromEntries(Object.keys(WINDOWS).map((k, i) => [k, Number(row[`w${i}`] ?? 0)])) as Windowed;
 }

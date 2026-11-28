@@ -1,12 +1,13 @@
 import { Hono } from "hono";
 import { mcpAuthorized } from "./auth.ts";
-import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage } from "./db.ts";
+import { creditsCommand, grantPromo, notify, onAbacatepayEvent, verifyAbacatepay } from "./credits.ts";
+import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage, setName } from "./db.ts";
 import { dev } from "./dev.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { handleMcp } from "./mcp.ts";
 import { asText, type Outbound, reply } from "./reply.ts";
 import { RESERVED, SITE_DOMAIN, siteKey } from "./site/generate.ts";
-import { inboundText, markRead, sendImage, sendList, sendText, toE164, verifySignature, waitDispatched } from "./tyxter.ts";
+import { inboundText, markRead, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -70,7 +71,8 @@ app.post("/tyxter/webhook", async (c) => {
 	}
 
 	const contact = toE164(data.sender.id);
-	const name = typeof data.metadata?.name === "string" ? data.metadata.name : undefined;
+	const name = [data.sender.profile_name, data.metadata?.name].find((n) => typeof n === "string" && n.trim()) as string | undefined;
+	if (!name) c.executionCtx.waitUntil(learnName(c.env, contact, data.message_id));
 	if (isLocation(data.content)) {
 		// Coordinates need a message read + reverse geocode: do it after the ack.
 		c.executionCtx.waitUntil(
@@ -83,8 +85,47 @@ app.post("/tyxter/webhook", async (c) => {
 	}
 	const text = inboundText(data.content);
 	await saveMessage(c.env.DB, contact, "in", text, name);
+	await grantPromo(c.env, contact); // once per contact (insert-or-ignore)
 
-	c.executionCtx.waitUntil(respond(c.env, contact, text, data.message_id));
+	// "saldo", "comprar 10"…: answered here (src/credits.ts), the agent never sees them.
+	c.executionCtx.waitUntil(
+		creditsCommand(c.env, contact, text)
+			.then((answer) => (answer ? notify(c.env, contact, answer) : respond(c.env, contact, text, data.message_id)))
+			.catch((err) => console.error("credits command failed", { contact, err: String(err) })),
+	);
+	return c.text("ok");
+});
+
+/**
+ * The webhook doesn't carry the WhatsApp profile name; GET /v1/messages/{id} does (sender.profile_name).
+ * One read per inbound message, only while the contact has no name.
+ */
+async function learnName(env: Env, contact: string, messageId: string) {
+	try {
+		const { results } = await env.DB.prepare(`SELECT name FROM contacts WHERE phone = ?`).bind(contact).all<{ name: string | null }>();
+		if (results[0]?.name) return;
+		const msg = await tyxter<{ sender?: { profile_name?: string | null } }>(env, "GET", `/v1/messages/${encodeURIComponent(messageId)}`);
+		const name = msg.sender?.profile_name?.trim();
+		if (name) await setName(env.DB, contact, name);
+	} catch (err) {
+		console.error("profile name read failed", { err: String(err) });
+	}
+}
+
+// AbacatePay (webhook v2, event checkout.completed): verify, grant credits once, tell the contact.
+// Configure in their dashboard: https://<host>/abacatepay/webhook, secret = ABACATEPAY_WEBHOOK_SECRET.
+app.post("/abacatepay/webhook", async (c) => {
+	const raw = await c.req.text(); // the signature covers the exact bytes
+	if (!(await verifyAbacatepay(raw, c.req.raw, c.env.ABACATEPAY_WEBHOOK_SECRET))) return c.text("unauthorized", 401);
+	let event: any;
+	try {
+		event = JSON.parse(raw);
+	} catch {
+		return c.text("bad json", 400);
+	}
+	await ensureSchema(c.env.DB);
+	const done = await onAbacatepayEvent(c.env, event); // credits granted before the 2xx: a failure here gets retried
+	if (done) c.executionCtx.waitUntil(notify(c.env, done.contact, done.text));
 	return c.text("ok");
 });
 
