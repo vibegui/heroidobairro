@@ -39,6 +39,16 @@ export async function searchNearby(
 const rank = <T extends Business>(list: T[]) =>
 	[...list].sort((a, b) => Number(!!a.website) - Number(!!b.website) || a.distanceM - b.distanceM).slice(0, PICK);
 
+type PlacePhoto = { name?: string; authorAttributions?: { displayName?: string }[] };
+const norm = (s = "") => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/** The business's own photo (author = the place's name: usually the storefront or
+ *  logo) over customer snapshots; else Google's first. */
+export function pickPhoto(photos: PlacePhoto[] | undefined, placeName: string | undefined): string | undefined {
+	const own = placeName && photos?.find((ph) => ph.authorAttributions?.some((a) => norm(a.displayName) === norm(placeName)));
+	return (own || photos?.[0])?.name;
+}
+
 async function searchGoogle(key: string, latitude: number, longitude: number): Promise<Business[]> {
 	const res = await fetch("https://places.googleapis.com/v1/places:searchNearby", {
 		method: "POST",
@@ -47,7 +57,7 @@ async function searchGoogle(key: string, latitude: number, longitude: number): P
 			"content-type": "application/json",
 			"x-goog-api-key": key,
 			"x-goog-fieldmask":
-				"places.displayName,places.primaryTypeDisplayName,places.location,places.rating,places.userRatingCount,places.websiteUri,places.googleMapsUri,places.photos.name,places.businessStatus",
+				"places.displayName,places.primaryTypeDisplayName,places.location,places.rating,places.userRatingCount,places.websiteUri,places.googleMapsUri,places.photos.name,places.photos.authorAttributions,places.businessStatus",
 		},
 		body: JSON.stringify({
 			includedTypes: GOOGLE_TYPES,
@@ -71,7 +81,7 @@ async function searchGoogle(key: string, latitude: number, longitude: number): P
 			reviews: p.userRatingCount,
 			website: p.websiteUri,
 			mapsUrl: p.googleMapsUri,
-			photoName: p.photos?.[0]?.name,
+			photoName: pickPhoto(p.photos, p.displayName?.text),
 		}));
 	// Photos only for the ones we'll show: the media endpoint with skipHttpRedirect
 	// returns a googleusercontent URL that is safe to hand to WhatsApp (no key in it).
