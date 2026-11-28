@@ -5,6 +5,7 @@ import { z } from "zod";
 import { type Env, ensureSchema, getConversation, listConversations, saveMessage } from "./db.ts";
 import { abacatepay, paymentsOverview } from "./abacatepay.ts";
 import { ADMIN_HTML } from "./admin-ui.ts";
+import { nearbyLeads } from "./leads.ts";
 import { generateAndPublish, siteKey } from "./site/generate.ts";
 import { senderId, sendText, toE164, tyxter } from "./tyxter.ts";
 
@@ -160,6 +161,22 @@ function server(env: Env, origin: string) {
 			const obj = await env.SITES?.get(siteKey(slug, "pages-home.json"));
 			if (!obj) return { ...ok({ ok: false, error: `no site ${slug}` }), isError: true };
 			return ok({ ok: true, slug, page: await obj.json() });
+		},
+	);
+
+	s.registerTool(
+		"nearby_leads",
+		{
+			description:
+				"Prospecting list: up to 20 local businesses around a point (Google Places), businesses WITHOUT a website first, then open now, then nearest. Use it to pick shops a hero can go sell a site to.",
+			inputSchema: { latitude: z.number(), longitude: z.number(), radius: z.number().optional().describe("meters, 100–2000, default 500") },
+		},
+		async ({ latitude, longitude, radius }) => {
+			try {
+				return ok({ ok: true, leads: await nearbyLeads(env, latitude, longitude, radius) });
+			} catch (err) {
+				return { ...ok({ ok: false, error: String((err as Error).message ?? err) }), isError: true };
+			}
 		},
 	);
 
