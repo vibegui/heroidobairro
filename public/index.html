@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Herói do Bairro · ganhe dinheiro com IA ajudando o comércio do seu bairro</title>
+<meta name="description" content="Mande sua localização no WhatsApp. O Herói do Bairro acha os negócios em volta sem presença digital, monta a solução pronta e te dá a mensagem pra vender. Você ganha de R$ 100 a R$ 1.000 por loja.">
+<meta name="theme-color" content="#0f1f17">
+<meta property="og:title" content="Herói do Bairro">
+<meta property="og:description" content="Ganhe dinheiro com IA ajudando o comércio do seu bairro. Tudo pelo WhatsApp.">
+<meta property="og:url" content="https://heroidobairro.com.br">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ffd23f'/%3E%3Cpath d='M32 12 14 26v4h4v20h10V38h8v12h10V30h4v-4z' fill='%230f1f17'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ======================================================================
+   Herói do Bairro · landing
+   Tudo neste arquivo. Cores e fontes nos tokens abaixo; textos direto no HTML.
+   O link do WhatsApp está em WA (no fim do arquivo).
+   ====================================================================== */
+:root{
+  --ink:#0f1f17;        /* verde quase preto: fundo do hero e textos */
+  --paper:#fbf7ee;      /* creme: fundo das seções claras */
+  --sun:#ffd23f;        /* amarelo: destaque e botões */
+  --leaf:#1f8a4c;       /* verde WhatsApp-ish: confirmação */
+  --brick:#e4572e;      /* laranja tijolo: acentos */
+  --mut:#5d6b62;
+  --line:#e7dfcc;
+  --r:20px;
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --body:"Inter",ui-sans-serif,system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ink);color:var(--ink);color-scheme:light}
+body{font:17px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+section{background:var(--paper)}
+h1,h2,h3{font-family:var(--display);letter-spacing:-.02em;margin:0}
+.btn{display:inline-flex;align-items:center;gap:10px;background:var(--sun);color:var(--ink);font:700 18px/1 var(--body);padding:18px 26px;border-radius:999px;text-decoration:none;box-shadow:0 6px 0 #c9a21d;transition:transform .12s,box-shadow .12s}
+.btn:hover{transform:translateY(2px);box-shadow:0 4px 0 #c9a21d}
+.btn:active{transform:translateY(6px);box-shadow:0 0 0 #c9a21d}
+.btn svg{width:22px;height:22px}
+.ghost{color:#fff;opacity:.8;font-weight:500;text-decoration:underline;text-underline-offset:4px}
+
+/* ---------- hero ---------- */
+.hero{background:var(--ink);color:#fff;padding:22px 0 0;overflow:hidden}
+.nav{display:flex;justify-content:space-between;align-items:center}
+.logo{display:flex;align-items:center;gap:10px;font:800 20px var(--display)}
+.logo i{width:34px;height:34px;border-radius:10px;background:var(--sun);display:grid;place-items:center}
+.logo i svg{width:20px}
+.nav a.small{font-size:15px;opacity:.85}
+.hgrid{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:end;padding:56px 0 0}
+.kicker{display:inline-block;background:rgba(255,210,63,.14);color:var(--sun);font:600 14px var(--body);padding:6px 12px;border-radius:999px;margin-bottom:18px}
+.hero h1{font-size:clamp(44px,7vw,84px);line-height:.98;font-weight:800}
+.hero h1 em{font-style:normal;color:var(--sun)}
+.hero p.lead{font-size:20px;line-height:1.5;max-width:34ch;opacity:.88;margin:22px 0 30px}
+.cta{display:flex;flex-wrap:wrap;align-items:center;gap:22px;padding-bottom:56px}
+.proof{display:flex;gap:26px;margin-top:6px;font-size:14px;opacity:.75;flex-wrap:wrap}
+.proof b{display:block;font:800 26px var(--display);color:var(--sun);opacity:1}
+
+/* phone mock */
+.phone{justify-self:center;width:min(340px,100%);background:#0b1510;border-radius:42px 42px 0 0;padding:14px 14px 0;box-shadow:0 -10px 60px rgba(255,210,63,.18)}
+.screen{background:#ece5dd;border-radius:30px 30px 0 0;min-height:470px;padding:0 0 16px;overflow:hidden}
+.bar{background:#075e54;color:#fff;padding:14px 16px;display:flex;gap:10px;align-items:center;font-size:15px}
+.bar i{width:34px;height:34px;border-radius:50%;background:var(--sun);display:grid;place-items:center}
+.bar i svg{width:18px}
+.bar small{display:block;opacity:.75;font-size:12px}
+.msgs{padding:14px 12px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:84%;padding:8px 11px;border-radius:10px;font-size:14px;line-height:1.4;color:#111;box-shadow:0 1px 0 rgba(0,0,0,.08);opacity:0;transform:translateY(8px);animation:pop .4s forwards}
+.m.me{align-self:flex-end;background:#dcf8c6;border-top-right-radius:2px}
+.m.bot{align-self:flex-start;background:#fff;border-top-left-radius:2px}
+.m b{font-weight:600}
+.m .shop{display:block;margin-top:4px}
+.m .link{color:#0a7cff;text-decoration:underline}
+.m:nth-child(1){animation-delay:.3s}.m:nth-child(2){animation-delay:1.2s}.m:nth-child(3){animation-delay:2.4s}.m:nth-child(4){animation-delay:3.6s}.m:nth-child(5){animation-delay:4.8s}
+@keyframes pop{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.m{animation:none;opacity:1;transform:none}}
+
+/* ---------- sections ---------- */
+.sec{padding:96px 0}
+.sec h2{font-size:clamp(34px,4.6vw,54px);line-height:1.05;font-weight:800;max-width:18ch}
+.sec .sub{color:var(--mut);font-size:19px;max-width:56ch;margin:16px 0 0}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:48px}
+.step{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:26px}
+.step .n{font:800 15px var(--display);background:var(--ink);color:var(--sun);width:36px;height:36px;border-radius:50%;display:grid;place-items:center;margin-bottom:18px}
+.step h3{font-size:23px;margin-bottom:8px}
+.step p{margin:0;color:var(--mut)}
+
+.money{background:var(--sun)}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+.ticket{background:var(--ink);color:#fff;border-radius:var(--r);padding:28px;font-size:16px}
+.ticket .row{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px dashed rgba(255,255,255,.18)}
+.ticket .row:last-child{border:0;font:800 24px var(--display);color:var(--sun)}
+
+.fixes{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:44px}
+.fix{border-radius:var(--r);padding:22px;background:#fff;border:1px solid var(--line)}
+.fix .e{font-size:28px}
+.fix h3{font-size:19px;margin:10px 0 6px}
+.fix p{margin:0;color:var(--mut);font-size:15px}
+
+.quote{background:var(--ink);color:#fff}
+.quote blockquote{margin:0;font:700 clamp(28px,3.8vw,44px)/1.2 var(--display);max-width:24ch}
+.quote cite{display:block;margin-top:18px;font:500 16px var(--body);opacity:.7;font-style:normal}
+
+.faq details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 22px;margin-top:12px}
+.faq summary{font-weight:600;cursor:pointer;list-style:none}
+.faq summary::after{content:"+";float:right;font-weight:700}
+.faq details[open] summary::after{content:"–"}
+.faq p{color:var(--mut);margin:10px 0 0}
+
+.final{background:var(--ink);color:#fff;text-align:center}
+.final h2{margin:0 auto 26px}
+footer{background:var(--ink);color:#fff;opacity:.6;font-size:14px;padding:28px 0 calc(28px + env(safe-area-inset-bottom));text-align:center}
+
+@media (max-width:860px){
+  .hgrid,.mgrid{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr}
+  .fixes{grid-template-columns:1fr 1fr}
+  .sec{padding:72px 0}
+  .phone{margin-top:12px}
+}
+@media (max-width:480px){.fixes{grid-template-columns:1fr}.btn{width:100%;justify-content:center}}
+</style>
+</head>
+<body>
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <div class="wrap">
+    <nav class="nav">
+      <div class="logo"><i><svg viewBox="0 0 64 64"><path d="M32 12 14 26v4h4v20h10V38h8v12h10V30h4v-4z" fill="#0f1f17"/></svg></i>Herói do Bairro</div>
+      <a class="small" href="#como">Como funciona</a>
+    </nav>
+    <div class="hgrid">
+      <div>
+        <span class="kicker">Feito no Rio · Builders Day 2026</span>
+        <h1>Ganhe dinheiro com IA <em>salvando o comércio</em> do seu bairro.</h1>
+        <p class="lead">Mande sua localização no WhatsApp. A gente acha as lojas em volta que ainda não aparecem na internet, monta a solução pronta e te dá a mensagem pra vender.</p>
+        <div class="cta">
+          <a class="btn" data-wa href="#"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4Z"/></svg>Começar no WhatsApp</a>
+          <a class="ghost" href="#como">Ver como funciona</a>
+        </div>
+      </div>
+      <div class="phone" aria-hidden="true">
+        <div class="screen">
+          <div class="bar"><i><svg viewBox="0 0 64 64"><path d="M32 12 14 26v4h4v20h10V38h8v12h10V30h4v-4z" fill="#0f1f17"/></svg></i><div>Herói do Bairro<small>online</small></div></div>
+          <div class="msgs">
+            <div class="m me">📍 Visconde de Pirajá, Ipanema</div>
+            <div class="m bot">Achei <b>7 lojas</b> aqui perto sem site nem atendimento no WhatsApp. As 3 melhores:<span class="shop">🥐 Padaria Flor de Ipanema · 4,7★</span><span class="shop">✂️ Salão da Rô · 4,9★</span><span class="shop">🔑 Chaveiro Pirajá · 4,5★</span></div>
+            <div class="m me">Bora na padaria</div>
+            <div class="m bot">Pronto! Site no ar: <span class="link">florde.heroidobairro.com.br</span><br>Mensagem pro dono + preço sugerido: <b>R$ 350</b> 👇</div>
+            <div class="m bot">“Oi! Fiz o site da Flor de Ipanema, já com cardápio e pedido no WhatsApp. Dá uma olhada…”</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ============ COMO FUNCIONA ============ -->
+<section id="como" class="sec">
+  <div class="wrap">
+    <h2>Três mensagens e você tem o que vender.</h2>
+    <p class="sub">Você não precisa saber programar nem ter equipamento. Precisa de um celular e de vontade de falar com o dono da loja da esquina.</p>
+    <div class="steps">
+      <div class="step"><div class="n">1</div><h3>Mande onde você está</h3><p>A localização ou o nome da rua. O agente varre os negócios em volta e vê quem está invisível na internet.</p></div>
+      <div class="step"><div class="n">2</div><h3>Escolha uma loja</h3><p>Ele mostra o que falta pra cada uma e monta a solução: site, cardápio, atendimento no WhatsApp, perfil no Google.</p></div>
+      <div class="step"><div class="n">3</div><h3>Leve e cobre</h3><p>Você recebe o link no ar e a mensagem pronta, com preço. Mostra pro dono, fecha e o dinheiro é seu.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ O QUE FALTA ============ -->
+<section class="sec" style="padding-top:0">
+  <div class="wrap">
+    <h2>O que o comércio do bairro mais precisa.</h2>
+    <div class="fixes">
+      <div class="fix"><div class="e">🌐</div><h3>Um site de verdade</h3><p>Com endereço, horário, fotos e cardápio. No ar em segundos.</p></div>
+      <div class="fix"><div class="e">💬</div><h3>Atendimento no WhatsApp</h3><p>Um agente que responde cliente às 23h, enquanto o dono dorme.</p></div>
+      <div class="fix"><div class="e">📍</div><h3>Google em dia</h3><p>Perfil completo, fotos e horário certos pra quem procura no mapa.</p></div>
+      <div class="fix"><div class="e">⭐</div><h3>Avaliações respondidas</h3><p>Resposta educada pra cada avaliação, boa ou ruim.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DINHEIRO ============ -->
+<section class="sec money">
+  <div class="wrap mgrid">
+    <div>
+      <h2>Quanto dá pra ganhar?</h2>
+      <p class="sub" style="color:#3b3311">Um site simples vale de R$ 100 a R$ 1.000 pro dono, e ele nem sabe por onde começar. Você chega com ele pronto. Cinco lojas por semana já pagam bem mais que um estágio.</p>
+    </div>
+    <div class="ticket">
+      <div class="row"><span>Site da padaria</span><span>R$ 350</span></div>
+      <div class="row"><span>Atendimento no WhatsApp do salão</span><span>R$ 500</span></div>
+      <div class="row"><span>Google do chaveiro</span><span>R$ 150</span></div>
+      <div class="row"><span>Sua semana</span><span>R$ 1.000</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ POR QUE ============ -->
+<section class="sec quote">
+  <div class="wrap">
+    <blockquote>“O dono de 50 anos não vai abrir o Claude Code. Mas ele contrata o moleque de 17 que abre.”</blockquote>
+    <cite>A ideia que virou o Herói do Bairro</cite>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="sec faq">
+  <div class="wrap">
+    <h2>Perguntas</h2>
+    <details><summary>Preciso saber programar?</summary><p>Não. O agente faz o trabalho técnico. Você escolhe a loja, confere o resultado e conversa com o dono.</p></details>
+    <details><summary>Quanto custa pra usar?</summary><p>Nada pra começar. Você só paga se quiser publicar a solução no domínio do cliente.</p></details>
+    <details><summary>E se o dono não quiser?</summary><p>Tudo bem: passa pra próxima loja. O agente já deixa a lista do bairro pronta.</p></details>
+    <details><summary>Funciona fora do Rio?</summary><p>Funciona em qualquer bairro do Brasil. Começamos pelo Rio porque foi aqui que nasceu.</p></details>
+  </div>
+</section>
+
+<!-- ============ CTA FINAL ============ -->
+<section class="sec final">
+  <div class="wrap">
+    <h2>Seu bairro está esperando um herói.</h2>
+    <a class="btn" data-wa href="#">Começar no WhatsApp</a>
+  </div>
+</section>
+
+<footer>Herói do Bairro · heroidobairro.com.br · feito no Builders Day Rio, 1565 × Taicor</footer>
+
+<script>
+// Número e mensagem inicial do WhatsApp (todos os botões usam isto).
+const WA = { phone: "5517956941170", text: "Oi! Quero ser herói do meu bairro 🦸" };
+document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA.phone}?text=${encodeURIComponent(WA.text)}`);
+</script>
+</body>
+</html>
