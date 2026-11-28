@@ -1,6 +1,7 @@
 import { balance, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
+import { ROUTER_MODEL } from "./router.ts";
 import { addNearby, loadNearby, pickedNumber, saveNearby, siteInput, tapped } from "./pick.ts";
 import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, namesMatch, searchByName, searchNearby } from "./places.ts";
 import { saveBrand, withBrand } from "./brand.ts";
@@ -317,7 +318,8 @@ export function coordinates(text: string): { latitude: number; longitude: number
 /** One model turn over the conversation. Without OPENROUTER_API_KEY it echoes, so dev and tests run offline. */
 async function chat(env: Env, text: string, history: Message[]): Promise<string | null> {
 	if (!env.OPENROUTER_API_KEY) return `Recebi: ${text}`;
-	return complete(env, [{ role: "system", content: SYSTEM }, ...toTurns(history, text)]);
+	// The conversation is on the fast model; Opus stays for the heavy work (site, raio-x, kit, proposal).
+	return complete(env, [{ role: "system", content: SYSTEM }, ...toTurns(history, text)], { model: env.OPENROUTER_CHAT_MODEL || ROUTER_MODEL });
 }
 
 type Turn = { role: "user" | "assistant"; content: string };
