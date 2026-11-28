@@ -247,6 +247,13 @@ export function inboundText(content: any): string {
 	}
 }
 
+/**
+ * Tyxter id of the message this one quotes (WhatsApp "responder"): `context.reply_to.message_id`. null when
+ * it quotes nothing, undefined when the payload has no `context` at all (the message detail has it).
+ */
+export const quotedId = (data: any): string | null | undefined =>
+	data?.context === undefined ? undefined : (data.context?.reply_to?.message_id ?? null);
+
 const TOLERANCE_S = 5 * 60;
 
 /**

@@ -1,10 +1,11 @@
 import { Hono } from "hono";
 import { mcpAuthorized } from "./auth.ts";
 import { creditsCommand, grantPromo, notify, onPaymentPaid, reconcilePending } from "./credits.ts";
-import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage, setName } from "./db.ts";
+import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage, saveSent, sentHead, setName } from "./db.ts";
 import { dev } from "./dev.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { handleMcp } from "./mcp.ts";
+import { loadNearby, pointing, quotedPick } from "./pick.ts";
 import { proposalCommand, proposalKey } from "./proposal.ts";
 import { salesCommand } from "./sales.ts";
 import { routed } from "./router.ts";
@@ -12,7 +13,7 @@ import { asText, type Outbound, reply, type Send } from "./reply.ts";
 import { RESERVED, SITE_DOMAIN, siteKey } from "./site/generate.ts";
 import { lab } from "./site/lab.ts";
 import { ogKey, publishOg } from "./site/og.ts";
-import { inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
+import { inboundText, markRead, quotedId, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -228,7 +229,7 @@ app.post("/tyxter/webhook", async (c) => {
 	await saveMessage(c.env.DB, contact, "in", text, name);
 	await grantPromo(c.env, contact); // once per contact (insert-or-ignore)
 
-	await enqueue(c.env, c.executionCtx, { kind: "text", contact, messageId: data.message_id, text });
+	await enqueue(c.env, c.executionCtx, { kind: "text", contact, messageId: data.message_id, text, quoted: quotedId(data) });
 	return c.text("ok");
 });
 
@@ -238,7 +239,7 @@ app.post("/tyxter/webhook", async (c) => {
  * a consumer has 15 min. Without the binding (tests, a queue that failed to take it), waitUntil.
  */
 export type Job =
-	| { kind: "text"; contact: string; messageId: string; text: string }
+	| { kind: "text"; contact: string; messageId: string; text: string; quoted?: string | null }
 	| { kind: "location"; contact: string; messageId: string; name?: string; data: unknown };
 
 async function enqueue(env: Env, ctx: { waitUntil(p: Promise<unknown>): void }, job: Job) {
@@ -261,7 +262,8 @@ async function work(env: Env, job: Job) {
 			await saveMessage(env.DB, job.contact, "in", text, job.name);
 			return await respond(env, job.contact, text, job.messageId);
 		}
-		const { contact, text } = job;
+		const { contact } = job;
+		const text = await withQuote(env, job);
 		// Natural language first ("compra 10 créditos pra mim", "faz o 2 também"): src/router.ts. False = the keyword flow below.
 		const routedOut = outbox(env, contact);
 		if (await routed(env, text, await getConversation(env.DB, contact, 30), routedOut.send, { contact, charge: true })) {
@@ -276,6 +278,24 @@ async function work(env: Env, job: Job) {
 		await respond(env, contact, text, job.messageId);
 	} catch (err) {
 		console.error("job failed", { kind: job.kind, contact: job.contact, err: String(err) });
+	}
+}
+
+/**
+ * "Esse" sent as a WhatsApp "responder" on one of the cards → that business, as a list tap
+ * (pick.quotedPick). Only for a bare pointing text: anything else goes as typed, with no extra call.
+ * The quoted id comes in the webhook's `context` (else the message detail); the card's first line from
+ * D1 `sent`. Any failure → the text as typed.
+ */
+async function withQuote(env: Env, job: Extract<Job, { kind: "text" }>): Promise<string> {
+	if (job.quoted === null || !pointing(job.text)) return job.text;
+	try {
+		const id = job.quoted ?? quotedId(await tyxter(env, "GET", `/v1/messages/${encodeURIComponent(job.messageId)}`));
+		const head = id && (await sentHead(env.DB, id, job.contact));
+		return (head && quotedPick(job.text, head, await loadNearby(env.DB, job.contact))) || job.text;
+	} catch (err) {
+		console.error("quoted reply read failed", { err: String(err) });
+		return job.text;
 	}
 }
 
@@ -341,6 +361,7 @@ function outbox(env: Env, contact: string) {
 				: await sendText(env, contact, m.text);
 			prev = sent?.id ?? "";
 			out.sends++;
+			if (prev) await saveSent(env.DB, prev, contact, asText(m));
 			await saveMessage(env.DB, contact, "out", asText(m));
 		}) as Send,
 	};
