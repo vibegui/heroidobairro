@@ -183,7 +183,7 @@ export async function reconcilePending(env: Env): Promise<{ contact: string; tex
 			const t = await tyxter<{ status: string; provider_payment_id: string | null }>(env, "GET", `/v1/payments/${encodeURIComponent(p.id)}`);
 			let paid = t.status === "paid";
 			if (!paid && t.provider_payment_id && env.ABACATEPAY_API_KEY)
-				paid = (await abacatepay(env, "GET", `/v2/transparents/check?id=${encodeURIComponent(t.provider_payment_id)}`))?.data?.status === "PAID";
+				paid = (await abacatepay(env, "GET", `/v2/transparents/check?id=${encodeURIComponent(t.provider_payment_id)}`))?.status === "PAID"; // abacatepay() returns json.data
 			if (!paid) continue;
 			const ok = await checkoutPaid(env, p.id, p.amount);
 			if (ok) done.push({ contact: ok.contact, text: `Pix confirmado! +${ok.credits} créditos. Saldo: ${ok.balance}` });
