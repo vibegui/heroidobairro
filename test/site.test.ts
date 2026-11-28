@@ -271,6 +271,6 @@ test("lab: every fixture renders whole and per section in every variant; gated",
 		for (const [section, variants] of Object.entries(LAB_VARIANTS))
 			for (const v of variants) expect(await renderPage(labPage(name, "boteco", section, v))).toMatch(/<body[ >]/);
 	}
-	const res = await app.request("https://heroidobairro.com.br/lab/componentes", {}, { DB: {} } as any);
+	const res = await app.fetch(new Request("https://heroidobairro.com.br/lab/componentes"), { DB: {} } as any, { waitUntil() {}, passThroughOnException() {} } as any);
 	expect(res.status).toBe(401);
 });

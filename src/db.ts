@@ -17,6 +17,8 @@ export interface Env {
 	APIFY_API_TOKEN?: string;
 	/** Generated sites (src/site): sites/<slug>/pages-home.json + index.html. */
 	SITES?: R2Bucket;
+	/** Cloudflare Browser Rendering: the proposal PDF (src/proposal.ts). Without it, just the page. */
+	BROWSER?: Fetcher;
 	/** public/ (the landing), for `/` once the Worker runs first there. */
 	ASSETS?: Fetcher;
 }

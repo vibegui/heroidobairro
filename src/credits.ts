@@ -1,7 +1,8 @@
 // Credits: 1 credit = 1 generated site. Ledger in D1 (`credits`, balance = SUM(delta)),
 // bought as Pix through Tyxter's Payments API (AbacatePay connected there), confirmed by Tyxter's payment.paid webhook.
+import { abacatepay } from "./abacatepay.ts";
 import { type Env, saveMessage } from "./db.ts";
-import { sendText, TyxterError, tyxter, waitDispatched } from "./tyxter.ts";
+import { sendPixOrder, sendText, TyxterError, tyxter, waitDispatched } from "./tyxter.ts";
 
 export type Reason = "promo_builders_day" | "purchase" | "site_generated" | "refund" | "admin";
 
@@ -168,6 +169,31 @@ export async function onPaymentPaid(env: Env, data: any): Promise<{ contact: str
 	return done && { contact: done.contact, text: `Pix confirmado! +${done.credits} créditos. Saldo: ${done.balance}` };
 }
 
+/**
+ * Safety net for a missing payment.paid (Tyxter only learns of settlement if AbacatePay tells it):
+ * pending payments from the last 3h are checked at Tyxter, then straight at AbacatePay. Max 10 per run.
+ */
+export async function reconcilePending(env: Env): Promise<{ contact: string; text: string }[]> {
+	const { results } = await env.DB.prepare(`SELECT id, amount FROM payments WHERE status = 'pending' AND at > ? ORDER BY at DESC LIMIT 10`)
+		.bind(Date.now() - 3 * 3_600_000)
+		.all<{ id: string; amount: number }>();
+	const done: { contact: string; text: string }[] = [];
+	for (const p of results) {
+		try {
+			const t = await tyxter<{ status: string; provider_payment_id: string | null }>(env, "GET", `/v1/payments/${encodeURIComponent(p.id)}`);
+			let paid = t.status === "paid";
+			if (!paid && t.provider_payment_id && env.ABACATEPAY_API_KEY)
+				paid = (await abacatepay(env, "GET", `/v2/transparents/check?id=${encodeURIComponent(t.provider_payment_id)}`))?.status === "PAID"; // abacatepay() returns json.data
+			if (!paid) continue;
+			const ok = await checkoutPaid(env, p.id, p.amount);
+			if (ok) done.push({ contact: ok.contact, text: `Pix confirmado! +${ok.credits} créditos. Saldo: ${ok.balance}` });
+		} catch (err) {
+			console.error("reconcile payment failed", { id: p.id, err: String(err) });
+		}
+	}
+	return done;
+}
+
 /** Sends one or more texts in order (each waits for the previous to leave Tyxter's queue). */
 export async function notify(env: Env, contact: string, texts: string | string[]) {
 	try {
@@ -197,6 +223,7 @@ const norm = (s: string) =>
 export async function creditsCommand(env: Env, contact: string, text: string): Promise<string | string[] | null> {
 	const t = norm(text);
 	if (t === "saldo" || t === "creditos") {
+		for (const d of await reconcilePending(env).catch(() => [])) if (d.contact !== contact) await notify(env, d.contact, d.text);
 		const b = await balance(env.DB, contact);
 		return `Seu saldo: *${b} crédito${b === 1 ? "" : "s"}* (1 crédito = 1 site).${b ? "" : `\n\nPra comprar:\n${PACKAGE_LIST}`}`;
 	}
@@ -206,7 +233,17 @@ export async function creditsCommand(env: Env, contact: string, text: string): P
 	try {
 		const c = await buyCredits(env, contact, m[1]);
 		const after = "Assim que o Pix cair, eu te aviso e os créditos entram na hora.";
-		if (c.pix_code) return [`*${c.credits} créditos por R$ ${m[1]}*. Copia o código Pix aqui embaixo e paga no app do seu banco (Pix copia e cola). ${after}`, c.pix_code];
+		if (c.pix_code) {
+			const body = `*${c.credits} créditos por R$ ${m[1]}*. Toca em *Copiar código Pix* e paga no app do seu banco. ${after}`;
+			try {
+				await sendPixOrder(env, contact, { ref: c.id, item: `${c.credits} créditos Herói do Bairro`, amount: c.amount, code: c.pix_code, body });
+				await saveMessage(env.DB, contact, "out", `${body}\n[Pix copia e cola]`);
+				return [];
+			} catch (err) {
+				console.error("pix order message failed, sending the code as text", { contact, err: String(err) });
+				return [`*${c.credits} créditos por R$ ${m[1]}*. Copia o código Pix aqui embaixo e paga no app do seu banco (Pix copia e cola). ${after}`, c.pix_code];
+			}
+		}
 		return `*${c.credits} créditos por R$ ${m[1]}*. Paga no Pix por aqui:\n${c.url}\n\n${after}`;
 	} catch (err) {
 		console.error("buy credits failed", { contact, err: String(err) });

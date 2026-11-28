@@ -13,6 +13,7 @@
 	// The webhook stays on *.workers.dev (registered at Tyxter).
 	// Keep *.workers.dev on: the Tyxter webhook and the deco.chat admin connection point there.
 	"workers_dev": true,
+	"triggers": { "crons": ["* * * * *"] },
 	"routes": [
 		{ "pattern": "heroidobairro.com.br", "custom_domain": true },
 		{ "pattern": "www.heroidobairro.com.br", "custom_domain": true },
@@ -36,7 +37,9 @@
 		}
 	],
 	// Generated sites (src/site): sites/<slug>/pages-home.json + index.html.
-	"r2_buckets": [{ "binding": "SITES", "bucket_name": "heroidobairro-sites" }]
+	"r2_buckets": [{ "binding": "SITES", "bucket_name": "heroidobairro-sites" }],
+	// Cloudflare Browser Rendering: the proposal PDF (src/proposal.ts). The page works without it.
+	"browser": { "binding": "BROWSER" }
 	// <slug>.heroidobairro.com.br: proxied wildcard DNS record + the *.heroidobairro.com.br/* route (PR #2).
 	// Secrets (wrangler secret put): TYXTER_API_KEY, TYXTER_WEBHOOK_SIGNING_SECRET, MCP_AUTH_TOKEN, ABACATEPAY_API_KEY, OPENROUTER_API_KEY, GOOGLE_PLACES_API_KEY
 }

@@ -326,7 +326,7 @@ const contrast = (a: string, b: string) => {
 	return (x! + 0.05) / (y! + 0.05);
 };
 /** Black or white, whichever reads better on `hex`. */
-const onColor = (hex: string) => (contrast("#111111", hex) >= contrast("#ffffff", hex) ? "#111111" : "#ffffff");
+export const onColor = (hex: string) => (contrast("#111111", hex) >= contrast("#ffffff", hex) ? "#111111" : "#ffffff");
 
 const favicon = (name: string, bg: string, fg: string) =>
 	`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${bg}"/><text x="32" y="44" font-family="Georgia,serif" font-size="36" font-weight="700" text-anchor="middle" fill="${fg}">${esc(name.trim().charAt(0).toUpperCase())}</text></svg>`;

@@ -4,7 +4,8 @@ import { complete } from "./llm.ts";
 import { loadNearby, pickedNumber, saveNearby, siteInput, tapped } from "./pick.ts";
 import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, searchByName, searchNearby } from "./places.ts";
 import { raioX } from "./raiox.ts";
-import { afterSite } from "./sales.ts";
+import { proposalPrep, sendProposal } from "./proposal.ts";
+import { afterSite, KIT_TIP } from "./sales.ts";
 import { generateAndPublish } from "./site/generate.ts";
 import type { ListRow } from "./tyxter.ts";
 
@@ -51,15 +52,17 @@ Como responder:
 - Nada no ar vai pro público sem o "sim" do dono do negócio. Lembre a pessoa disso quando for publicar.
 - Se não souber algo do negócio, pergunte. Não invente endereço, horário, avaliação ou telefone.`;
 
-/** One WhatsApp message to send: text, or an image with a caption. */
+/** One WhatsApp message to send: text, an image with a caption, a list, or a document (the proposal PDF). */
 export type Outbound =
 	| { text: string }
 	| { image: string; caption: string }
+	| { document: string; filename: string; caption?: string }
 	| { list: { body: string; button: string; rows: ListRow[] } };
 
 /** What goes into the history for a message: images keep the caption, lists the question and the options. */
 export function asText(m: Outbound): string {
 	if ("image" in m) return m.caption;
+	if ("document" in m) return `${m.caption ?? m.filename}\n${m.document}`;
 	if ("list" in m) return [m.list.body, ...m.list.rows.map((r) => r.title)].join("\n"); // titles carry the number
 	return m.text;
 }
@@ -192,6 +195,8 @@ async function byName(env: Env, name: string, kind: "name" | "type", history: Me
 	await send(pickList(found, found.length === 1 ? IS_IT : PICK_ONE));
 }
 
+export const PROPOSAL_NEXT = "\n\n📄 Agora tô montando a proposta pra você mostrar pro dono, chega aqui em seguida.";
+
 export const siteReady = (name: string, url: string) =>
 	`Pronto! 🦸 *${name}* já tem site no ar:\n${url}\n\nÉ uma prévia: não aparece no Google e tem a faixa "não oficial". Mostra pro dono, e ele só vira oficial com o sim dele.`;
 
@@ -219,12 +224,20 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 		(r) => ({ ok: true as const, ...r }),
 		(err) => ({ ok: false as const, err }),
 	);
+	const prep = proposalPrep(env, b); // rivals + copy for the proposal, while the site is made
 	const confirm = await chat(env, text, history);
 	if (confirm) await send({ text: confirm });
 	const r = await site;
 	if (r.ok) {
 		const left = who.charge ? await balance(env.DB, who.contact).catch(() => null) : null;
-		await send({ text: siteReady(b.name, who.origin ? r.preview_url : r.url) + (left === null ? "" : `\n\nUsou 1 crédito (saldo: ${left}).`) + (await afterSite(env, who.contact, b, r)) });
+		const deal = await afterSite(env, who.contact, b, r);
+		await send({ text: siteReady(b.name, who.origin ? r.preview_url : r.url) + (left === null ? "" : `\n\nUsou 1 crédito (saldo: ${left}).`) + (deal ? PROPOSAL_NEXT : "") });
+		// Then the proposal on its own (the PDF, or its link), so the hero has something to show the owner.
+		if (deal)
+			await sendProposal(env, deal, send, { origin: who.origin, prep, tip: KIT_TIP }).catch(async (err) => {
+				console.error("proposal after site failed", { slug: r.slug, err: String(err) });
+				await send({ text: "Não deu pra montar a proposta agora 😕 Manda *proposta* daqui a pouco que eu tento de novo." });
+			});
 	} else if (r.err instanceof NoCredits) {
 		await send({ text: r.err.message }); // spent in between (another pick at the same time)
 	} else {

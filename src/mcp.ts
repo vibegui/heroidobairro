@@ -7,7 +7,8 @@ import { type Env, ensureSchema, getConversation, listConversations, saveMessage
 import { abacatepay, paymentsOverview } from "./abacatepay.ts";
 import { ADMIN_HTML } from "./admin-ui.ts";
 import { nearbyLeads } from "./leads.ts";
-import { listDeals, salesKit, suggestedPrice } from "./sales.ts";
+import { buildProposal } from "./proposal.ts";
+import { latestDeal, listDeals, salesKit, suggestedPrice } from "./sales.ts";
 import { generateAndPublish, SITE_DOMAIN, siteKey } from "./site/generate.ts";
 import { senderId, sendText, toE164, tyxter } from "./tyxter.ts";
 
@@ -257,6 +258,21 @@ function server(env: Env, origin: string) {
 			},
 		},
 		async ({ business, slug }) => ok({ price: suggestedPrice(business), kit: await salesKit(env, business, slug && `https://${slug}.${SITE_DOMAIN}`) }),
+	);
+
+	s.registerTool(
+		"proposal",
+		{
+			description:
+				"Proposal for a hero's latest deal: an A4 page (site preview, same-category places nearby from Google, why it matters, price, hero's contact) at <slug>.heroidobairro.com.br/p/<token>, plus a PDF when the BROWSER binding is there. Doesn't message anyone.",
+			inputSchema: { contact: z.string().min(1).describe("hero's WhatsApp, E.164") },
+		},
+		async ({ contact }) => {
+			const deal = await latestDeal(env.DB, toE164(contact));
+			if (!deal) return { ...ok({ ok: false, error: "no deal for this contact" }), isError: true };
+			const { url, pdfUrl, data } = await buildProposal(env, deal);
+			return ok({ ok: true, url, pdfUrl, price: data.price, rivals: data.rivals, copy: data.copy });
+		},
 	);
 
 	s.registerResource("admin", UI, { mimeType: MCP_APP_MIME, description: "Admin: conversations, payments, status" }, async () => ({

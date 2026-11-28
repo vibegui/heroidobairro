@@ -3,12 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Herói do Bairro · seu bairro precisa de você</title>
-<meta name="description" content="Tem loja na sua rua que ninguém acha na internet. Você resolve isso hoje e sai com dinheiro no bolso.">
+<!-- SEO e compartilhamento. Domínio oficial: https://heroidobairro.com.br
+     (custom domain do Worker). Se mudar, troque as URLs absolutas abaixo,
+     no JSON-LD, em /robots.txt e em /sitemap.xml. -->
+<title>Herói do Bairro · Seu bairro precisa de você</title>
+<meta name="description" content="Tem loja na sua rua que ninguém acha na internet. Você faz o site pelo WhatsApp, mostra pro dono e recebe no Pix.">
+<link rel="canonical" href="https://heroidobairro.com.br/">
 <meta name="theme-color" content="#ffc116">
-<meta property="og:title" content="Seu bairro precisa de você.">
-<meta property="og:description" content="Tem loja na sua rua que ninguém acha na internet. Você resolve isso hoje e sai com dinheiro no bolso.">
-<meta property="og:url" content="https://heroidobairro.com.br">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Herói do Bairro">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Herói do Bairro · Seu bairro precisa de você">
+<meta property="og:description" content="Tem loja na sua rua que ninguém acha na internet. Você faz o site pelo WhatsApp, mostra pro dono e recebe no Pix.">
+<meta property="og:url" content="https://heroidobairro.com.br/">
+<meta property="og:image" content="https://heroidobairro.com.br/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Seu bairro precisa de você: a conversa no WhatsApp com o Herói do Bairro e o card de uma loja sem site com a proposta de R$ 350.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Herói do Bairro · Seu bairro precisa de você">
+<meta name="twitter:description" content="Tem loja na sua rua que ninguém acha na internet. Você faz o site pelo WhatsApp, mostra pro dono e recebe no Pix.">
+<meta name="twitter:image" content="https://heroidobairro.com.br/og.jpg">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+ {"@type":"Organization","@id":"https://heroidobairro.com.br/#org","name":"Herói do Bairro","url":"https://heroidobairro.com.br/","logo":"https://heroidobairro.com.br/icon-512.png"},
+ {"@type":"WebSite","@id":"https://heroidobairro.com.br/#site","name":"Herói do Bairro","url":"https://heroidobairro.com.br/","inLanguage":"pt-BR","publisher":{"@id":"https://heroidobairro.com.br/#org"}}
+]}
+</script>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
@@ -84,7 +106,7 @@ a{color:inherit}
 .logo img{width:calc(var(--k) * 53.5);height:auto;display:block}
 .logo span{display:flex;flex-direction:column;line-height:1;font-family:"Bricolage Grotesque",var(--ui);font-variation-settings:"opsz" 14,"wdth" 100}
 .logo b{font-weight:800;font-size:calc(var(--k) * 35);letter-spacing:-.03em;margin-bottom:calc(var(--k) * -2.2)}
-.logo small{font-weight:600;font-size:calc(var(--k) * 14.6);letter-spacing:-.01em}
+.logo small{font-weight:700;font-size:calc(var(--k) * 15.5);letter-spacing:0;color:var(--pomar-ink)}
 .top-links{display:flex;gap:calc(var(--k) * 64);font:500 max(15px,calc(var(--k) * 23))/1.4 var(--ui);letter-spacing:-.01em}
 .top-links a{text-decoration:none}
 .top-links a:hover{text-decoration:underline;text-underline-offset:4px}
@@ -120,7 +142,7 @@ a{color:inherit}
   .top-links{display:none}
   .logo{padding:4px 0;gap:6px}
   .logo img{width:44px}
-  .logo b{font-size:29px}.logo small{font-size:12px}
+  .logo b{font-size:29px}.logo small{font-size:12.5px}
   .top-hero{padding:36px 16px 0;gap:24px}
   .top-hero h1{font-size:clamp(44px,13.6vw,72px);line-height:.98}
   .top-hero h1 span{white-space:normal}
@@ -372,6 +394,7 @@ html:not(.js) .cf-step h3{color:#f3efe2}
 .mp-map .maplibregl-ctrl-attrib a{color:var(--ios-3)}
 .mp-map .maplibregl-cooperative-gesture-screen{font:500 15px var(--ios)}
 /* você: ponto azul do iOS */
+.mp:not([data-mode="voce"]) .mp-me{display:none}
 .mp-me{width:18px;height:18px;border-radius:50%;background:var(--ios-blue);border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.25)}
 .mp-me::before{content:"";position:absolute;inset:-16px;border-radius:50%;background:rgba(10,132,255,.2);animation:mpHalo 2.6s ease-out infinite;z-index:-1}
 @keyframes mpHalo{0%{transform:scale(.55);opacity:1}100%{transform:scale(1.5);opacity:0}}
@@ -401,24 +424,34 @@ html:not(.js) .cf-step h3{color:#f3efe2}
 
 /* painel: sheet do iOS */
 .mp-wrap{position:relative;z-index:2;max-width:1280px;width:100%;margin:0 auto;padding:var(--sec-pad) clamp(16px,4vw,56px);display:flex;align-items:center;justify-content:flex-end;pointer-events:none}
-.mp-card{pointer-events:auto;width:min(380px,100%);background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border-radius:22px;padding:24px;box-shadow:0 10px 40px rgba(0,0,0,.12);font-family:var(--ios);color:#1d1d1f}
 .mp-grab{display:none}
-.mp-card h2{margin:0;font:600 clamp(26px,2.1vw,30px)/1.12 var(--ios);text-transform:none;letter-spacing:-.025em;color:#1d1d1f;text-wrap:balance}
-.mp-card h2 .mp-n{color:var(--forest);font-weight:700;font-variant-numeric:tabular-nums}
-.mp-card p{margin:8px 0 18px;font:400 15px/1.45 var(--ios);color:var(--ios-2)}
-.mp-cep{display:flex;align-items:center;gap:8px;background:rgba(118,118,128,.12);border-radius:10px;padding:0 10px}
-.mp-cep svg{width:16px;height:16px;flex:none;fill:none;stroke:var(--ios-3);stroke-width:2.2;stroke-linecap:round}
-.mp-cep input{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:10px 0;font:400 16px var(--ios);color:#1d1d1f}
-.mp-cep input::placeholder{color:var(--ios-3)}
-.mp-cep button{border:0;background:transparent;color:var(--ios-blue);font:600 15px var(--ios);cursor:pointer;padding:6px 2px}
-.mp-loc{display:inline-flex;align-items:center;gap:7px;margin:12px 0 0;padding:4px 0;border:0;background:none;color:var(--ios-blue);font:500 15px/1 var(--ios);cursor:pointer}
-.mp-loc svg{width:17px;height:17px;flex:none;fill:var(--ios-blue)}
-.mp-loc:hover{opacity:.75}
+/* painel: branding da landing (creme, MEDIO VINTAGE + Inter, Forest) */
+.mp-card{pointer-events:auto;width:min(390px,100%);background:#fff;border-radius:12px;padding:28px 28px 22px;box-shadow:0 1px 0 rgba(0,0,0,.05),0 18px 40px -22px rgba(30,24,0,.45);font-family:var(--ui);color:#1d1b16}
+.mp-card h2{margin:0;font:800 clamp(25px,2vw,29px)/1.1 var(--ui);text-transform:none;letter-spacing:-.03em;color:#1d1b16;text-wrap:balance}
+.mp-card h2 .mp-n{display:block;font:400 clamp(64px,5.6vw,84px)/.86 var(--display);letter-spacing:-.04em;color:var(--forest);margin-bottom:6px;font-variant-numeric:tabular-nums;transition:opacity .3s}
+.mp-card.is-busy h2 .mp-n{opacity:.4}
+.mp-sub{display:flex;align-items:center;gap:8px;margin:10px 0 20px;font:400 15.5px/1.5 var(--ui);color:rgba(29,27,22,.65)}
+.mp-card.is-busy .mp-sub::before{content:"";width:14px;height:14px;flex:none;border-radius:50%;border:2px solid rgba(7,64,26,.18);border-top-color:var(--forest);animation:mpSpin .8s linear infinite}
+@keyframes mpSpin{to{transform:rotate(360deg)}}
+.mp-go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:0 0 10px;padding:15px 20px;border:0;border-radius:999px;background:var(--forest);color:#fff;font:600 16.5px/1 var(--ui);cursor:pointer;transition:transform .15s,box-shadow .15s}
+.mp-go:hover{transform:translateY(-1px);box-shadow:0 6px 0 rgba(7,64,26,.16)}
+.mp-go svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.mp-go svg .f{fill:currentColor;stroke:none}
+.mp-go[hidden],.mp-other[hidden]{display:none}
+.mp-cep{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid rgba(29,27,22,.16);border-radius:8px;padding:0 6px 0 12px;transition:border-color .2s}
+.mp-cep:focus-within{border-color:var(--forest)}
+.mp-cep svg{width:16px;height:16px;flex:none;fill:none;stroke:rgba(29,27,22,.45);stroke-width:2.2;stroke-linecap:round}
+.mp-cep input{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:11px 0;font:400 16px var(--ui);color:#1d1b16}
+.mp-cep input::placeholder{color:rgba(29,27,22,.45)}
+.mp-cep button{border:0;background:transparent;color:var(--forest);font:700 14.5px var(--ui);cursor:pointer;padding:8px 8px}
+.mp-other{display:inline-block;margin:12px 0 0;padding:2px 0;border:0;background:none;color:var(--forest);font:600 14px/1.2 var(--ui);cursor:pointer;text-decoration:underline;text-decoration-color:rgba(7,64,26,.3);text-underline-offset:4px}
 .mp-st:empty{display:none}
-.mp-st{margin:12px 0 0;font:400 13px/1.45 var(--ios);color:var(--ios-2)}
-.mp-st.is-err{color:#d70015}
-.mp-card .btn-wa{width:100%;justify-content:center;margin-top:18px;font-family:var(--ios);font-weight:600}
-.mp-card small{display:block;margin-top:12px;font:400 11.5px/1.4 var(--ios);color:var(--ios-3);text-align:center}
+.mp-st{margin:12px 0 0;font:400 13.5px/1.45 var(--ui);color:rgba(29,27,22,.65)}
+.mp-st.is-err{color:rgba(29,27,22,.65)}
+.mp-card .mp-wa{width:100%;justify-content:center;margin-top:16px;background:transparent;color:var(--forest);border:1.5px solid rgba(7,64,26,.28);font:600 15.5px/1 var(--ui);padding:13px 20px;gap:9px}
+.mp-card .mp-wa img{width:20px;filter:brightness(0) saturate(100%) invert(17%) sepia(36%) saturate(1500%) hue-rotate(105deg)}
+.mp-card .mp-wa:hover{border-color:var(--forest);box-shadow:none}
+.mp-card small{display:block;margin-top:12px;font:400 11.5px/1.4 var(--ui);color:rgba(29,27,22,.45);text-align:center}
 
 @media (max-width:900px){
   .mp{display:block;min-height:0;position:relative}
@@ -426,11 +459,12 @@ html:not(.js) .cf-step h3{color:#f3efe2}
   .mp-place{width:236px}
   .mp-place .ph{height:96px}
   .mp-wrap{padding:0 8px 40px;margin-top:-118px}
-  .mp-card{width:100%;border-radius:22px;padding:10px 20px 20px;background:rgba(255,255,255,.86)}
-  .mp-grab{display:block;width:36px;height:5px;border-radius:3px;background:rgba(60,60,67,.3);margin:0 auto 14px}
-  .mp-card h2{font-size:25px}
+  .mp-card{width:100%;border-radius:16px 16px 12px 12px;padding:10px 20px 20px}
+  .mp-grab{display:block;width:36px;height:5px;border-radius:3px;background:rgba(29,27,22,.22);margin:0 auto 16px}
+  .mp-card h2{font-size:24px}
+  .mp-card h2 .mp-n{font-size:60px}
 }
-@media (prefers-reduced-motion:reduce){.mp-me::before{animation:none}.mp-place,.mp-hot.is-in{animation:none}}
+@media (prefers-reduced-motion:reduce){.mp-me::before{animation:none}.mp-place,.mp-hot.is-in{animation:none}.mp-card.is-busy .mp-sub::before{animation-duration:2.4s}}
 
 /* ===================== SERVIÇOS (.sv-) =====================
    Só os nomes, grandes. A prévia fica num lugar fixo à direita (palco
@@ -438,22 +472,20 @@ html:not(.js) .cf-step h3{color:#f3efe2}
    com crossfade. Abaixo de 900px, a prévia abre embaixo da linha ativa. */
 .sv{background:var(--pomar-yellow);color:var(--pomar-ink);padding:var(--sec-pad) 0}
 .sv h2{font:800 clamp(32px,3.2vw,46px)/1.1 var(--ui);text-transform:none;letter-spacing:-.035em;max-width:20ch}
-.sv-body{margin-top:clamp(48px,7vh,72px)}
+.sv-body{position:relative;margin-top:clamp(48px,7vh,72px)}
 .sv-list{list-style:none;margin:0;padding:0;border-top:1.5px solid var(--pomar-ink)}
 .sv-row{border-bottom:1.5px solid var(--pomar-ink);cursor:default}
-.sv-row{display:grid;grid-template-columns:clamp(40px,4vw,64px) 1fr auto;align-items:start;gap:12px;padding:clamp(16px,2.4vh,26px) 0;transition:opacity .3s}
+.sv-row{display:grid;grid-template-columns:clamp(40px,4vw,64px) 1fr;align-items:start;gap:12px;padding:clamp(16px,2.4vh,26px) 0;transition:opacity .3s}
 .sv-row > i{font:500 14px/1 var(--ui);font-style:normal;opacity:.6;padding-top:.7em}
-.sv-row h3{font-size:clamp(56px,7.6vw,120px);line-height:.9;transition:translate .4s cubic-bezier(.2,.8,.2,1),color .3s}
-.sv-row > b{align-self:center;font:400 clamp(28px,2.6vw,40px)/1 var(--ui);opacity:0;translate:-12px 0;transition:opacity .3s,translate .3s;color:var(--forest)}
-.sv-row.is-on > b{opacity:1;translate:0 0}
+.sv-row h3{font-size:clamp(44px,5.4vw,84px);line-height:.9;max-width:65%;white-space:nowrap;transition:translate .4s cubic-bezier(.2,.8,.2,1),color .3s}
 .sv-list:hover .sv-row:not(.is-on){opacity:.45}
 .sv-row.is-on h3{color:var(--forest)}
-@media (hover:hover) and (pointer:fine) and (min-width:901px){.sv-row.is-on h3{translate:14px 0}}
+@media (hover:hover) and (pointer:fine) and (min-width:901px){.sv-row.is-on h3{translate:10px 0}}
 .sv-mock{display:none;grid-column:2/-1}
 .sv-row:focus{outline:none}
 .sv-row:focus-visible h3{outline:2px solid var(--forest);outline-offset:4px}
-/* prévia flutuante: segue o mouse sobre a linha (posição via JS em --x/--y) */
-.sv-stage{position:fixed;left:0;top:0;z-index:40;width:300px;display:grid;pointer-events:none;opacity:0;transform:translate3d(var(--x,0),var(--y,0),0) rotate(var(--rot,-3deg));transition:opacity .25s}
+/* prévia fixa à direita, alinhada à linha ativa (top via JS em --ty) */
+.sv-stage{position:absolute;right:0;top:0;z-index:5;width:min(300px,28%);display:grid;pointer-events:none;opacity:0;transform:translateY(var(--ty,0)) rotate(-3deg);transition:opacity .25s,transform .3s cubic-bezier(.2,.8,.2,1)}
 .sv-stage.show{opacity:1}
 .sv-stage .pv{grid-area:1/1;align-self:start;opacity:0;transition:opacity .3s}
 .sv-stage .pv.is-on{opacity:1}
@@ -474,6 +506,29 @@ html:not(.js) .cf-step h3{color:#f3efe2}
 .pv-ag div{display:grid;grid-template-columns:38px 1fr;align-items:center;font:600 10.5px/1 var(--ui)}
 .pv-ag span{padding:7px 8px;border-radius:3px;background:#eeeee9;color:#8a8a85;font-weight:500}
 .pv-ag span.bk{background:var(--forest);color:#fff}
+
+/* ===================== QUANTO CUSTA (.pr-) =====================
+   Cartões de recarga. 1 crédito = 1 site; valores de src/credits.ts. */
+.pr{background:var(--pomar-yellow);color:var(--pomar-ink);padding:var(--sec-pad) 0;border-top:1.5px solid rgba(67,55,0,.18)}
+.pr h2{font-size:clamp(56px,6vw,100px)}
+.pr-lead{margin:clamp(14px,2vh,20px) 0 0;font:500 clamp(18px,1.5vw,21px)/1.45 var(--ui);max-width:44ch}
+.pr-grid{list-style:none;margin:clamp(44px,7vh,72px) 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(16px,2vw,28px)}
+.pr-card{position:relative;background:#fff;color:#1d1d1b;border-radius:12px;padding:clamp(18px,1.8vw,26px);display:flex;flex-direction:column;box-shadow:0 1px 0 rgba(0,0,0,.06),0 22px 40px -26px rgba(67,55,0,.65);rotate:-1.5deg;transition:rotate .35s cubic-bezier(.2,.8,.2,1),translate .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+.pr-card:nth-child(even){rotate:1.5deg}
+@media (hover:hover){.pr-card:hover{rotate:0deg;translate:0 -6px;box-shadow:0 1px 0 rgba(0,0,0,.06),0 30px 50px -26px rgba(67,55,0,.7)}}
+.pr-card h3{font:700 clamp(20px,1.7vw,25px)/1.15 var(--ui);text-transform:none;letter-spacing:-.025em}
+.pr-val{display:flex;align-items:flex-start;gap:4px;margin-top:clamp(28px,4vh,44px);font:400 clamp(72px,7.4vw,118px)/.8 var(--display);letter-spacing:-.05em}
+.pr-val small{font-size:.3em;line-height:1;letter-spacing:-.01em;margin-top:.12em}
+.pr-cut{display:block;height:0;border-top:1.5px dashed currentColor;opacity:.45;margin:clamp(16px,2vh,22px) -4px}
+.pr-sites{display:block;font:700 clamp(19px,1.6vw,22px)/1.2 var(--ui);letter-spacing:-.02em}
+.pr-each{display:block;margin-top:4px;font:400 14px/1.3 var(--ui);color:#6e6c60}
+.pr-code{display:flex;align-items:center;margin-top:clamp(14px,1.8vh,20px);height:26px;padding:0 10px;border-radius:3px;font:600 11px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.14em;color:#55534a;background:linear-gradient(105deg,#cfd1d4 0%,#eef0f1 22%,#bfc2c6 45%,#e9ebed 70%,#c8cacd 100%)}
+.pr-card.hot{background:var(--forest);color:#f3efe2}
+.pr-card.hot .pr-each{color:rgba(243,239,226,.65)}
+.pr-card.hot .pr-code{color:#3d4a3f}
+.pr-badge{position:absolute;top:-15px;right:14px;font:700 15px/1 var(--ui);padding:9px 13px;border-radius:4px;background:var(--lime);color:var(--forest);rotate:3deg}
+.pr-foot{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;margin-top:clamp(44px,6vh,64px)}
+.pr-free{margin:0;font:600 clamp(19px,1.6vw,22px)/1.3 var(--ui);letter-spacing:-.02em}
 
 /* ===================== MANIFESTO · banner (.mf-) =====================
    Um banner entre seções, sobre o fundo Forest das Perguntas. */
@@ -538,8 +593,14 @@ html:not(.js) .cf-step h3{color:#f3efe2}
 @media (max-width:900px){
   .fq-grid{grid-template-columns:1fr}
   .sv-stage{display:none}
-  .sv-row h3{font-size:clamp(40px,11vw,64px)}
-  .sv-row > b{display:none}
+  .pr-grid{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin-left:-16px;margin-right:-16px;padding:16px 16px 28px;scrollbar-width:none;overscroll-behavior-x:contain}
+  .pr-grid::-webkit-scrollbar{display:none}
+  .pr-card{flex:0 0 78%;scroll-snap-align:center}
+  .pr-val{font-size:clamp(84px,24vw,112px)}
+  .pr-card h3{font-size:18px}
+  .pr-foot{display:block}
+  .pr-foot .btn-wa{margin-top:18px}
+  .sv-row h3{font-size:clamp(40px,11vw,64px);max-width:none;white-space:normal}
   .sv-mock{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s cubic-bezier(.2,.8,.2,1)}
   .sv-mock > .pv{overflow:hidden;min-height:0;width:min(320px,100%);margin:0;box-shadow:none;border:1px solid rgba(67,55,0,.18)}
   .sv-row.is-on .sv-mock{grid-template-rows:1fr}
@@ -693,13 +754,13 @@ html:not(.js) .cf-step h3{color:#f3efe2}
   <div class="mp-wrap">
     <div class="mp-card rv">
       <div class="mp-grab" aria-hidden="true"></div>
-      <h2><span class="mp-n" id="mp-n">145</span> lojas sem site perto de&nbsp;você</h2>
-      <p id="mp-where">Num raio de 600&nbsp;m, em&nbsp;Copacabana.</p>
+      <h2><span class="mp-n" id="mp-n">145</span> <span id="mp-t">lojas sem site em&nbsp;Copacabana</span></h2>
+      <p class="mp-sub" id="mp-where">Um exemplo: num raio de 600&nbsp;m da Av.&nbsp;Atlântica.</p>
+      <button class="mp-go" id="mp-loc" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6" class="f"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Ver as lojas do meu bairro</button>
       <form class="mp-cep" id="mp-cep"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="mp-q" type="text" autocomplete="postal-code" placeholder="CEP ou bairro" aria-label="CEP ou bairro"><button type="submit">Buscar</button></form>
-      <button class="mp-loc" id="mp-loc" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.7 2.3a1 1 0 0 0-1.1-.2L3 9.4a1 1 0 0 0 .1 1.9l7.3 2.3 2.3 7.3a1 1 0 0 0 1.9.1l7.3-17.6a1 1 0 0 0-.2-1.1Z"/></svg>Usar minha localização</button>
+      <button class="mp-other" id="mp-other" type="button" hidden>Ver outro bairro</button>
       <p class="mp-st" id="mp-st" role="status"></p>
-      <a class="btn-wa dark" data-wa href="#"><img src="/assets/icon-whatsapp.svg" width="24" height="24" alt="">Ver as lojas perto de mim</a>
-      <small>Dados do OpenStreetMap, sem contar redes e&nbsp;franquias.</small>
+      <a class="btn-wa mp-wa" data-wa href="#"><img src="/assets/icon-whatsapp.svg" width="24" height="24" alt="">Começar no WhatsApp</a>
     </div>
   </div>
 </section>
@@ -711,23 +772,41 @@ html:not(.js) .cf-step h3{color:#f3efe2}
     <div class="sv-body">
     <ul class="sv-list">
       <li class="sv-row rv is-on" tabindex="0">
-        <i>01</i><h3>Site</h3><b aria-hidden="true">→</b>
+        <i>01</i><h3>Site</h3>
         <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-img"><img src="/assets/img/padaria.webp" alt="" loading="lazy"></div><div class="pv-bd"><div><b>Padaria Lamego</b><span>Méier · aberta até 20h</span></div><em>Pedir pelo WhatsApp</em></div></div></div>
       </li>
       <li class="sv-row rv" tabindex="0">
-        <i>02</i><h3>Logo e cores</h3><b aria-hidden="true">→</b>
+        <i>02</i><h3>Logo e cores</h3>
         <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-img"><img src="/assets/img/sacola.webp" alt="" loading="lazy"><span class="pv-stamp"><span>LAMEGO<small>PADARIA</small></span></span></div><div class="pv-bd"><div><b>Identidade Lamego</b><span>Logo, cores, sacola e toldo</span></div><div class="pv-sw"><i style="background:#6b2a17"></i><i style="background:#e8c48a"></i><i style="background:#f3ece0;outline:1px solid #e3e3df"></i><i style="background:#1d1d1b"></i></div></div></div></div>
       </li>
       <li class="sv-row rv" tabindex="0">
-        <i>03</i><h3>Posts da semana</h3><b aria-hidden="true">→</b>
+        <i>03</i><h3>Posts da semana</h3>
         <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-img"><img src="/assets/img/paochapa.webp" alt="" loading="lazy"></div><div class="pv-bd"><div><b>padarialamego</b><span>Pão na chapa e cafezinho saindo agora.</span></div><span>128 curtidas · próximo post qui, 7h</span></div></div></div>
       </li>
       <li class="sv-row rv" tabindex="0">
-        <i>04</i><h3>Sistema simples</h3><b aria-hidden="true">→</b>
+        <i>04</i><h3>Sistema simples</h3>
         <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-ag"><div>09:00<span>Livre</span></div><div>10:00<span class="bk">Marina · corte</span></div><div>11:00<span>Livre</span></div><div>14:00<span class="bk">Rose · coloração</span></div><div>15:00<span>Livre</span></div></div><div class="pv-bd"><div><b>Agenda · Salão da Cida</b><span>Cliente marca sozinha pelo link</span></div><span>Sábado · 2 horários livres</span></div></div></div>
       </li>
     </ul>
     <div class="sv-stage" aria-hidden="true"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ QUANTO CUSTA (.pr-) ============ -->
+<section class="sx pr" id="precos">
+  <div class="sx-in">
+    <h2 class="rv">Quanto custa</h2>
+    <p class="pr-lead rv">Você paga por site que gera. O que o dono te paga é todo&nbsp;seu.</p>
+    <ul class="pr-grid rv">
+      <li class="pr-card"><h3>Primeiro passo</h3><span class="pr-val"><small>R$</small>5</span><span class="pr-cut" aria-hidden="true"></span><span class="pr-sites">2&nbsp;sites</span><span class="pr-each">R$&nbsp;2,50 por site</span><span class="pr-code" aria-hidden="true">PASSO •••• 2026</span></li>
+      <li class="pr-card hot"><span class="pr-badge">Mais escolhido</span><h3>Herói</h3><span class="pr-val"><small>R$</small>10</span><span class="pr-cut" aria-hidden="true"></span><span class="pr-sites">5&nbsp;sites</span><span class="pr-each">R$&nbsp;2,00 por site</span><span class="pr-code" aria-hidden="true">HERÓI •••• 2026</span></li>
+      <li class="pr-card"><h3>Herói do bairro</h3><span class="pr-val"><small>R$</small>50</span><span class="pr-cut" aria-hidden="true"></span><span class="pr-sites">30&nbsp;sites</span><span class="pr-each">R$&nbsp;1,67 por site</span><span class="pr-code" aria-hidden="true">BAIRRO •••• 2026</span></li>
+      <li class="pr-card"><h3>Lenda</h3><span class="pr-val"><small>R$</small>100</span><span class="pr-cut" aria-hidden="true"></span><span class="pr-sites">70&nbsp;sites</span><span class="pr-each">R$&nbsp;1,43 por site</span><span class="pr-code" aria-hidden="true">LENDA •••• 2026</span></li>
+    </ul>
+    <div class="pr-foot rv">
+      <p class="pr-free">Você começa com 10 sites por nossa&nbsp;conta.</p>
+      <a class="btn-wa dark" data-wa href="#"><img src="/assets/icon-whatsapp.svg" width="24" height="24" alt="">Começar no WhatsApp</a>
     </div>
   </div>
 </section>
@@ -751,7 +830,7 @@ html:not(.js) .cf-step h3{color:#f3efe2}
     <h2 class="rv">Perguntas</h2>
     <div class="fq-list">
       <details class="fq-item" name="faq" open><summary>Preciso saber programar?<i aria-hidden="true"></i></summary><p>Não. A gente faz o site. Você escolhe a loja, confere o resultado e conversa com o&nbsp;dono.</p></details>
-      <details class="fq-item" name="faq"><summary>Quanto custa pra usar?<i aria-hidden="true"></i></summary><p>Nada pra&nbsp;começar.</p></details>
+      <details class="fq-item" name="faq"><summary>Quanto custa pra usar?<i aria-hidden="true"></i></summary><p>Você começa com 10 sites grátis. Depois, recargas a partir de R$&nbsp;5 pelo&nbsp;Pix.</p></details>
       <details class="fq-item" name="faq"><summary>Quanto eu ganho?<i aria-hidden="true"></i></summary><p>O que você combinar com o dono. Cada trabalho vem com um preço&nbsp;sugerido.</p></details>
       <details class="fq-item" name="faq"><summary>E se o dono não quiser?<i aria-hidden="true"></i></summary><p>O site fica só como prévia, fora do Google. Você pode tentar outra&nbsp;loja.</p></details>
       <details class="fq-item" name="faq"><summary>O site fica no ar de verdade?<i aria-hidden="true"></i></summary><p>Fica, num endereço próprio. Quando o dono compra, a faixa de prévia&nbsp;sai.</p></details>
@@ -801,6 +880,26 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
   const OVERPASS = ["https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
   const $ = id => document.getElementById(id);
   const st = (t, err) => { const el = $("mp-st"); el.textContent = t || ""; el.classList.toggle("is-err", !!err); };
+  // Estados do painel, sempre honestos sobre de onde é o número:
+  // exemplo (Copacabana, sem localização) · busy · voce · lugar (CEP/bairro).
+  let mode = "exemplo", prev = null;
+  function view(m, o = {}){
+    const card = sec.querySelector(".mp-card");
+    if (m === "busy") {
+      prev = prev || { t: $("mp-t").innerHTML, w: $("mp-where").innerHTML };
+      card.classList.add("is-busy"); $("mp-where").textContent = o.msg || "Procurando lojas perto de você…"; st(""); return;
+    }
+    card.classList.remove("is-busy"); prev = null; mode = m; sec.dataset.mode = m;
+    const T = {
+      exemplo: ["lojas sem site em&nbsp;Copacabana", "Um exemplo: num raio de 600&nbsp;m da Av.&nbsp;Atlântica."],
+      voce: ["lojas sem site perto de&nbsp;você", "Num raio de 600&nbsp;m de onde você&nbsp;está."],
+      lugar: [`lojas sem site perto de ${esc(o.label || "")}`, "Num raio de 600&nbsp;m."]
+    }[m];
+    $("mp-t").innerHTML = T[0]; $("mp-where").innerHTML = T[1];
+    $("mp-loc").hidden = m !== "exemplo"; $("mp-other").hidden = m === "exemplo";
+    st(o.note || "", !!o.err);
+  }
+  function unbusy(){ if (!prev) return; sec.querySelector(".mp-card").classList.remove("is-busy"); $("mp-t").innerHTML = prev.t; $("mp-where").innerHTML = prev.w; prev = null; }
 
   const WEB = ["website","contact:website","url","contact:instagram","instagram","contact:facebook","facebook"];
   const CHAINS = ["mcdonald","burger king","bob's","subway","habib","starbucks","spoleto","giraffas","kfc","domino","pizza hut","china in box","casas bahia","magazine luiza","magalu","americanas","drogasil","raia","pacheco","venancio","drogaria são paulo","boticário","natura","cacau show","kopenhagen","havaianas","renner","c&a","riachuelo","zara","hering","centauro","itaú","bradesco","santander","caixa","banco do brasil","carrefour","pão de açúcar","zona sul","prezunic","guanabara","hortifruti","mundial","assaí","chiquinho","amor aos pedaços","rei do mate","casa do pão de queijo","polis sucos","bibi sucos","cvc","localiza","óticas carol","chilli beans","ri happy","kalunga","ipiranga","shell","petrobras","br mania","oxxo"];
@@ -832,14 +931,30 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
     return out.sort((a, b) => a.d - b.d);
   }
 
+  // Nosso Worker (/api/lojas, com cache) quando existir; senão o Overpass direto do navegador.
+  let api = true;
+  async function viaApi(path){
+    if (!api) return null;
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 20000);
+    try {
+      const r = await fetch(path, { signal: ac.signal, headers: { accept: "application/json" } });
+      if (r.status === 404 || !(r.headers.get("content-type") || "").includes("json")) { api = false; return null; }
+      if (!r.ok) throw new Error("api");
+      return await r.json();
+    } finally { clearTimeout(to); }
+  }
   async function overpass(c){
     const key = "mp:" + c[0].toFixed(3) + "," + c[1].toFixed(3);
     try { const hit = sessionStorage.getItem(key); if (hit) return JSON.parse(hit); } catch (e) {}
+    try {
+      const j = await viaApi(`/api/lojas?lat=${c[0].toFixed(5)}&lon=${c[1].toFixed(5)}&r=${R}`);
+      if (j && Array.isArray(j.shops)) { try { sessionStorage.setItem(key, JSON.stringify(j.shops)); } catch (e) {} return j.shops; }
+    } catch (e) { /* cai pro Overpass direto */ }
     const q = `[out:json][timeout:15];(nwr(around:${R},${c[0]},${c[1]})["name"]["shop"];nwr(around:${R},${c[0]},${c[1]})["name"]["amenity"~"^(cafe|restaurant|bar|fast_food|pharmacy|ice_cream)$"];nwr(around:${R},${c[0]},${c[1]})["name"]["craft"];);out center tags;`;
-    const end = Date.now() + 20000;
+    const end = Date.now() + 26000;
     for (const url of OVERPASS) {
       const left = end - Date.now(); if (left < 1500) break;
-      const ac = new AbortController(), to = setTimeout(() => ac.abort(), Math.min(9000, left));
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), Math.min(14000, left));
       try {
         const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ac.signal });
         if (!r.ok) continue;
@@ -852,18 +967,22 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
   }
 
   async function geocode(text){
+    try {
+      const j = await viaApi(`/api/geo?q=${encodeURIComponent(text.trim())}`);
+      if (j) { if (j.lat == null) throw new Error("geo"); return { c: [j.lat, j.lon], label: j.label || text.trim() }; }
+    } catch (e) { if (e.message === "geo") throw e; }
     let q = text.trim(), label = q;
     const cep = q.replace(/\D/g, "");
     if (/^\d{5}-?\d{3}$/.test(q) && cep.length === 8) {
       const v = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json();
       if (v.erro) throw new Error("cep");
       q = [v.logradouro, v.bairro, v.localidade, v.uf].filter(Boolean).join(", ");
-      label = [v.logradouro, v.bairro].filter(Boolean).join(", ") || v.localidade;
+      label = v.bairro || v.logradouro || v.localidade;
       const hit = await nominatim(q) || await nominatim([v.bairro, v.localidade, v.uf].filter(Boolean).join(", "));
       if (!hit) throw new Error("geo"); return { c: hit, label };
     }
     const hit = await nominatim(q); if (!hit) throw new Error("geo");
-    return { c: hit, label: q };
+    return { c: hit, label: q.split(",")[0].trim() };
   }
   async function nominatim(q){
     const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&accept-language=pt-BR&q=${encodeURIComponent(q)}`);
@@ -918,10 +1037,9 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
     const pri = c => /Restaurante|Café|Padaria|Lanchonete|Bar|Sorveteria|Confeitaria|Salão/.test(c) ? 0 : 1;
     return list.map((s, i) => [i, s]).sort((a, b) => pri(a[1].c) - pri(b[1].c) || a[1].d - b[1].d).slice(0, 5).map(x => x[0]);
   }
-  function render(list, c, where){
+  function render(list, c){
     shops = list; center = c;
     count(list.length);
-    $("mp-where").innerHTML = where;
     if (!map) return;
     map.getSource("mp-r").setData(circle(c, R));
     me.setLngLat([c[1], c[0]]);
@@ -945,27 +1063,51 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
   }
   function fly(c){ if (!map) return; const z = innerWidth < 900 ? 15 : 15.4; reduce ? map.jumpTo({ center: [c[1], c[0]], zoom: z }) : map.flyTo({ center: [c[1], c[0]], zoom: z, duration: 1800, curve: 1.3, essential: true }); }
 
-  async function search(c, where){
-    st("Procurando lojas…");
+  // busca as lojas em c; m/o dizem qual estado mostrar se der certo
+  async function search(c, m, o, auto){
+    view("busy", { msg: m === "lugar" ? "Procurando lojas…" : "Procurando lojas perto de você…" });
     try {
       const list = await overpass(c);
-      if (!list.length) { st("Não achei lojas sem site aqui. Tenta outro ponto do bairro."); render([], c, where); return; }
-      st(""); render(list, c, where);
-    } catch (e) { st("Não consegui buscar agora. Tenta de novo em alguns segundos.", true); }
+      fly(c); render(list, c);
+      view(m, Object.assign({}, o, list.length ? {} : { note: "Não achamos lojas sem site aqui. Tenta outro ponto do bairro." }));
+    } catch (e) {
+      unbusy();
+      fail();
+    }
   }
-
-  $("mp-loc").addEventListener("click", () => {
-    if (!navigator.geolocation) { st("Seu navegador não compartilha localização. Digite o CEP aqui em cima.", true); return; }
-    st("Pedindo sua localização…");
+  // falhou (timeout, Overpass, API): volta ao exemplo com uma linha neutra; o botão tenta de novo
+  function fail(){
+    unbusy();
+    if (mode !== "exemplo" && shops.length) return st("Não deu pra carregar esse lugar agora. Tenta de novo em alguns segundos.");
+    view("exemplo", { note: "Não deu pra carregar seu bairro agora. Mostrando Copacabana." });
+  }
+  function locate(auto){
+    const denied = () => { unbusy(); view(mode === "exemplo" ? "exemplo" : mode, mode === "exemplo" ? { note: "Sem acesso à sua localização. Digite seu CEP ou bairro." } : {}); };
+    if (!navigator.geolocation) return denied();
+    view("busy");
     navigator.geolocation.getCurrentPosition(p => {
-      const c = [p.coords.latitude, p.coords.longitude]; fly(c); search(c, "Num raio de 600&nbsp;m de&nbsp;você.");
-    }, () => st("Sem a localização, continuo em Copacabana. Pode digitar o seu CEP.", true), { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
-  });
+      search([p.coords.latitude, p.coords.longitude], "voce", {}, auto);
+    }, err => { if (err && err.code === 1) denied(); else fail(); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+  }
+  $("mp-loc").addEventListener("click", () => locate(false));
+  $("mp-other").addEventListener("click", () => { const q = $("mp-q"); q.focus(); q.select(); });
+
+  // Pede a localização sozinho quando a pessoa chega na seção (uma vez por sessão).
+  let seen = false, ready = false, autoDone = false;
+  async function tryAuto(){
+    if (!seen || !ready || autoDone) return; autoDone = true;
+    try { if (sessionStorage.getItem("mp:asked")) return; sessionStorage.setItem("mp:asked", "1"); } catch (e) {}
+    let state = "prompt";
+    try { if (navigator.permissions) state = (await navigator.permissions.query({ name: "geolocation" })).state; } catch (e) {}
+    if (state === "denied") { view("exemplo", { note: "Sem acesso à sua localização. Digite seu CEP ou bairro." }); return; }
+    locate(true);
+  }
+  if ("IntersectionObserver" in window) new IntersectionObserver((es, io) => { if (es.some(e => e.isIntersecting)) { io.disconnect(); seen = true; tryAuto(); } }, { threshold: .4 }).observe(sec);
   $("mp-cep").addEventListener("submit", async ev => {
     ev.preventDefault(); const v = $("mp-q").value; if (!v.trim()) return;
-    st("Procurando o endereço…");
-    try { const g = await geocode(v); fly(g.c); search(g.c, `Num raio de 600&nbsp;m de ${esc(g.label)}.`); }
-    catch (e) { st("Não achei esse endereço. Tenta o CEP com 8 números ou o nome do bairro.", true); }
+    view("busy", { msg: "Procurando o endereço…" });
+    try { const g = await geocode(v); search(g.c, "lugar", { label: g.label }); }
+    catch (e) { unbusy(); st(e && e.message === "api" ? "Não deu pra buscar agora. Tenta de novo em alguns segundos." : "Não achei esse endereço. Tenta o CEP com 8 números ou o nome do bairro."); }
   });
 
   // positron recolorido no estilo Apple Maps claro
@@ -1023,8 +1165,9 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
       map.on("click", "mp-pt", e => open(e.features[0].properties.i));
       map.on("click", "mp-cl", e => { const f = e.features[0]; map.getSource("mp-s").getClusterExpansionZoom(f.properties.cluster_id).then(z => map.easeTo({ center: f.geometry.coordinates, zoom: z + .3, duration: 600 })).catch(() => {}); });
       ["mp-pt", "mp-cl"].forEach(l => { map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", l, () => map.getCanvas().style.cursor = ""); });
-      render(data.shops, c, "Num raio de 600&nbsp;m, em&nbsp;Copacabana.");
-      overpass(c).then(list => { if (list.length && center === c && list.length !== shops.length) render(list, c, $("mp-where").innerHTML); }).catch(() => {});
+      render(data.shops, c);
+      ready = true; tryAuto();
+      overpass(c).then(list => { if (list.length && center === c && mode === "exemplo" && !prev && list.length !== shops.length) render(list, c); }).catch(() => {});
     });
   }
 
@@ -1061,33 +1204,34 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
     scrollTo({ top: y, behavior: "smooth" }); }));
 })();
 
-// Serviços: no desktop com mouse, a prévia flutua sobre a linha e segue o cursor
-// (lerp com requestAnimationFrame); em touch ou < 900px abre embaixo da linha ativa.
+// Serviços: no desktop com mouse, a prévia fica fixa à direita, alinhada à linha
+// ativa; em touch ou < 900px abre embaixo da linha ativa.
 (function(){
   const rows = [...document.querySelectorAll(".sv-row")], stage = document.querySelector(".sv-stage"), list = document.querySelector(".sv-list");
   if (!rows.length) return;
   const cards = rows.map(r => { const pv = r.querySelector(".sv-mock .pv"); if (!pv || !stage) return null; const c = pv.cloneNode(true); stage.appendChild(c); return c; });
-  const on = r => rows.forEach((x, i) => { const a = x === r; x.classList.toggle("is-on", a); if (cards[i]) cards[i].classList.toggle("is-on", a); });
   const fine = () => matchMedia("(hover:hover) and (pointer:fine) and (min-width:901px)").matches;
-  let tx = 0, ty = 0, x = 0, y = 0, raf = 0, shown = false;
-  const place = (mx, my) => { const w = stage.offsetWidth || 300, h = stage.offsetHeight || 300;
-    tx = mx + 24 + w > innerWidth - 12 ? mx - 24 - w : mx + 24;
-    ty = my - 24 - h < 12 ? my + 24 : my - 24 - h; };
-  const loop = () => { x += (tx - x) * .18; y += (ty - y) * .18;
-    stage.style.setProperty("--x", x.toFixed(1) + "px"); stage.style.setProperty("--y", y.toFixed(1) + "px");
-    stage.style.setProperty("--rot", Math.max(-8, Math.min(4, -3 + (tx - x) * .02)).toFixed(2) + "deg");
-    raf = (Math.abs(tx - x) + Math.abs(ty - y) > .3 || shown) ? requestAnimationFrame(loop) : 0; };
-  rows.forEach(r => {
-    r.addEventListener("mouseenter", e => { on(r); if (!fine() || !stage) return; place(e.clientX, e.clientY); if (!shown) { x = tx; y = ty; } shown = true; stage.classList.add("show"); if (!raf) raf = requestAnimationFrame(loop); });
-    r.addEventListener("mousemove", e => { if (fine() && stage) place(e.clientX, e.clientY); });
-    r.addEventListener("click", () => on(r));
-  });
-  if (list) list.addEventListener("mouseleave", () => { shown = false; if (stage) stage.classList.remove("show"); if (fine()) on(null); });
+  const align = r => { if (!stage || !r) return; const body = stage.parentElement, lb = list.getBoundingClientRect(), bb = body.getBoundingClientRect(), rb = r.getBoundingClientRect();
+    const sh = stage.offsetHeight, c = rb.top - bb.top + rb.height / 2 - sh / 2;
+    const min = lb.top - bb.top - 24, max = lb.bottom - bb.top - sh + 24;
+    stage.style.setProperty("--ty", Math.round(Math.max(min, Math.min(max, c))) + "px"); };
+  const on = r => { rows.forEach((x, i) => { const a = x === r; x.classList.toggle("is-on", a); if (cards[i]) cards[i].classList.toggle("is-on", a); });
+    if (stage) { if (r && fine()) { align(r); stage.classList.add("show"); } else stage.classList.remove("show"); } };
+  rows.forEach(r => { r.addEventListener("mouseenter", () => on(r)); r.addEventListener("click", () => on(r)); });
+  if (list) list.addEventListener("mouseleave", () => { if (fine()) on(null); });
+  addEventListener("resize", () => { const a = rows.find(r => r.classList.contains("is-on")); if (a && fine()) align(a); });
   on(fine() ? null : rows[0]);
   if (document.documentElement.classList.contains("js") && !fine()) {
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) on(e.target); }), { rootMargin: "-40% 0px -50% 0px" });
     rows.forEach(r => io.observe(r));
   }
+})();
+
+// Preços: no carrossel do celular, começa com o cartão de R$ 10 no centro.
+(function(){
+  const g = document.querySelector(".pr-grid"), hot = g && g.querySelector(".hot");
+  if (!g || !hot || g.scrollWidth <= g.clientWidth) return;
+  g.scrollLeft = hot.offsetLeft - (g.clientWidth - hot.offsetWidth) / 2;
 })();
 
 // Perguntas: uma aberta por vez (fallback do name="faq" nativo).
@@ -1199,6 +1343,10 @@ else {
 })();
 </script>
 </body>
+
+
+
+
 
 
 
