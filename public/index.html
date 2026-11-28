@@ -256,22 +256,31 @@ html:not(.js) .faixa .track{animation-play-state:running}
 .hs-instant *,.hs-instant *::before,.hs-instant *::after{transition:none!important;animation:none!important}
 
 @media (max-width:760px){
-  .hs-stage{height:auto;margin-top:14px;display:flex;flex-direction:column}
-  .hs-phone{order:-1}
-  .hs-phone{position:relative;left:auto;margin-left:calc(50vw - var(--sp) * 760px);height:calc(var(--sp) * 1010px)}
-  .hs-cards{position:relative;left:auto;top:auto;width:auto;height:auto;margin-top:-14vw;padding:0 16px 64px;display:grid;gap:12px;justify-items:center;z-index:3}
-  .hs-card,.hs-c1,.hs-c2{position:relative;left:auto;top:auto;width:min(398px,100%);min-width:0;display:flex;align-items:stretch;opacity:1;transform:rotate(var(--r))}
-  .hs-card{opacity:0}
-  .hs-c1{order:1;--r:-1.5deg}.hs-prop{order:2}.hs-c2{order:3;--r:1.5deg}
-  .hs-card .hs-ph-img,.hs-c2 .hs-ph-img{width:112px;height:auto;min-height:112px;flex:none;margin:8px 0 8px 8px;border-radius:10px}
-  .hs-card .hs-bd{padding:12px 14px;flex:1;min-width:0}
-  .hs-card h3{font-size:17px}
-  .hs-card .hs-meta{font-size:13px}
-  .hs-issues{margin-top:6px;gap:4px}
-  .hs-issues li{font-size:14px}
-  .hs-prop{position:relative;left:auto;top:auto;justify-self:center;margin:-2px 0}
-  .hs-ill{position:relative;left:auto;bottom:auto;order:4;text-align:center}
-}
+  /* mobile: iPhone em CSS (sem a foto inclinada), centralizado, -5°, ~80vw;
+     a tela HTML fica plana e legível. Um card (Brisa) sobre o canto do
+     celular, com o selo da proposta preso nele; Costela's atrás, menor. */
+  .hs-stage{height:auto;margin-top:22px;display:flex;flex-direction:column;align-items:center}
+  .hs-phone{order:-1;position:relative;left:auto;width:calc(417px * var(--ms));height:calc(560px * var(--ms));overflow:visible;margin:0 auto}
+  .hs-ph{position:absolute;left:50%;margin-left:-208.5px;top:0;width:417px;height:664px;padding:12px;background:#1c1c1e;border-radius:62px;box-shadow:0 0 0 2px #b9b9bf,0 0 0 4px #e3e3e8,0 30px 50px -18px rgba(67,55,0,.5);transform:scale(var(--ms)) rotate(-5deg) translateX(-30px);transform-origin:50% 0}
+  .hs-ph .hs-frame{display:none}
+  .hs-screen{position:relative;transform:none;width:393px;height:640px;border-radius:50px}
+  .hs-chat{height:416px}
+  .hs-msg{font-size:17.5px}.hs-msg.hs-biz{font-size:16.5px}
+  .hs-inputbar{top:528px}
+  .hs-cards{position:relative;left:auto;top:auto;width:min(82vw,330px);height:150px;margin:calc(-118px * var(--ms) - 40px) 22px 84px auto;padding:0;display:block;z-index:3}
+  .hs-card,.hs-c1,.hs-c2{position:absolute;min-width:0;display:flex;align-items:stretch}
+  .hs-c1{left:0;top:10px;width:100%;--r:3deg;z-index:2}
+  .hs-c2{left:-10px;top:-22px;width:80%;--r:-6deg;z-index:1;filter:saturate(.6)}
+  .hs-c2,.hs-c2.hs-on{display:none}
+  .hs-card .hs-ph-img,.hs-c2 .hs-ph-img{width:96px;height:auto;min-height:96px;flex:none;margin:8px 0 8px 8px;border-radius:10px}
+  .hs-card .hs-bd{padding:10px 12px;flex:1;min-width:0}
+  .hs-card h3{font-size:16px}
+  .hs-card .hs-meta{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hs-issues{margin-top:5px;gap:3px}
+  .hs-issues li{font-size:13px}
+  .hs-prop{left:auto;right:-2px;top:-58px;padding:8px 12px;border-radius:12px;z-index:4}
+  .hs-prop small{font-size:10px}.hs-prop strong{font-size:20px}.hs-prop span{font-size:12px;padding:4px 8px;margin-top:4px}
+  .hs-ill{position:absolute;left:-22px;right:-22px;top:150px;bottom:auto;text-align:center;font-size:11px}
 }
 
 /* ======================================================================
@@ -778,7 +787,7 @@ const HS = (() => { const q = location.search, m = q.match(/[?&]t=([\d.]+)/); co
 function fit(){
   const vw = innerWidth, vh = innerHeight;
   let sp;
-  if (vw <= 760) sp = Math.min(.62, (vw * .96) / 830);
+  if (vw <= 760) { sp = .5; document.documentElement.style.setProperty("--ms", Math.min(.86, (vw * .78) / 417).toFixed(4)); }
   else sp = Math.max(.5, Math.min(.86, vw * .000494, vh * .00079)) * .78 * 1.25;
   document.documentElement.style.setProperty("--sp", sp.toFixed(4));
 }
