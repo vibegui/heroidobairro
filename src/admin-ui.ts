@@ -68,7 +68,7 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
 .range button{font:inherit;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer}
 .range button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:14px}
-#status .charts{grid-template-columns:1fr}
+#status .charts{grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr))} /* two side by side when there is room, one per row when tight */
 .chart{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
 .chart .top{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--muted)}
 .chart .top b{font-size:18px;color:var(--ink);font-variant-numeric:tabular-nums}
