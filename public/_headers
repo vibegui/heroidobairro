@@ -1,0 +1,8 @@
+/og/*
+  X-Robots-Tag: noindex
+/hero-lab*
+  X-Robots-Tag: noindex
+/lab/*
+  X-Robots-Tag: noindex
+/og.jpg
+  Cache-Control: public, max-age=86400

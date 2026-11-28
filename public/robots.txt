@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /og/
+Disallow: /hero-lab
+Disallow: /lab/
+Disallow: /dev
+Disallow: /mcp
+
+Sitemap: https://heroidobairro.com.br/sitemap.xml
