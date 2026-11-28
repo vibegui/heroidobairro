@@ -56,12 +56,12 @@ test("webhook: location → message read + reverse geocode → agent text", asyn
 	expect(DB.raw.prepare("SELECT direction, text FROM messages ORDER BY id").all()).toEqual([
 		{ direction: "in", text: loc },
 		{ direction: "out", text: `Recebi: ${loc}` }, // echo: no OPENROUTER_API_KEY
-		{ direction: "out", text: "*1. Padaria da Esquina* · 10 m\nPadaria\n🌐 ainda sem site" }, // OSM: no GOOGLE_PLACES_API_KEY
 		{ direction: "out", text: SEARCHING_DONE },
 		{
+			// One card: title + raio-x (OSM: no GOOGLE_PLACES_API_KEY, so no photo and it goes as text).
 			direction: "out",
 			text: [
-				"*1. Padaria da Esquina*",
+				"*1. Padaria da Esquina* · 10 m\nPadaria",
 				"🎨 *Identidade visual*\n- sem fotos no Google",
 				"🌐 *Site*\n- sem site",
 				"📸 *Instagram*\n- não encontrado",
@@ -72,7 +72,7 @@ test("webhook: location → message read + reverse geocode → agent text", asyn
 		{ direction: "out", text: `${PICK_ONE}\n1. Padaria da Esquina` }, // the list, as history text
 	]);
 	expect(urls.some((u) => u.endsWith("/v1/messages/msg_loc"))).toBe(true);
-	expect(urls.filter((u) => u.endsWith("/v1/messages/msg_out")).length).toBe(4); // every send but the first waits for the previous one (5 messages)
+	expect(urls.filter((u) => u.endsWith("/v1/messages/msg_out")).length).toBe(3); // every send but the first waits for the previous one (4 messages)
 	const list = bodies.find((b) => b?.message?.type === "interactive");
 	expect(list.message.interactive).toEqual({
 		type: "list",

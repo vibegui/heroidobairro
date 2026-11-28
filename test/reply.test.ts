@@ -1,5 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import type { Message } from "../src/db.ts";
+import { card } from "../src/places.ts";
 import { asText, coordinates, type Outbound, PICK_ONE, pickList, reply, SEARCHING_DONE } from "../src/reply.ts";
 
 const realFetch = globalThis.fetch;
@@ -53,7 +54,7 @@ test("reply: OPENROUTER_MODEL overrides, HTTP errors throw", async () => {
 	expect(model).toBe("anthropic/claude-sonnet-5.5");
 });
 
-test("reply: a location greets, lists 5 nearby businesses (photo when there is one), then says what's next", async () => {
+test("reply: a location greets, then one card per business (photo + title + raio-x): 5 fetched, 3 shown, photos first", async () => {
 	const loc = "[localização enviada: Tijuca, Rio de Janeiro · Rua X · -22.92490, -43.23110]";
 	expect(coordinates(loc)).toEqual({ latitude: -22.9249, longitude: -43.2311 });
 	expect(coordinates("oi")).toBeUndefined();
@@ -67,48 +68,59 @@ test("reply: a location greets, lists 5 nearby businesses (photo when there is o
 		photos: [{ name: `places/p${i}/photos/f${i}` }],
 		...extra,
 	});
+	const media: string[] = [];
 	globalThis.fetch = mock(async (url: any, init: any) => {
 		const u = String(url);
 		if (u === "https://places.googleapis.com/v1/places:searchNearby") {
 			expect(new Headers(init.headers).get("x-goog-api-key")).toBe("g-key");
-			// 6 places; #1 has a website, so it drops behind the ones without.
+			// #1 has a website, so it ranks last and falls out of the 5; #3 has no photo, so it loses its spot.
 			return Response.json({ places: [place(1, { websiteUri: "https://x" }), place(2), place(3, { photos: undefined }), place(4), place(5), place(6)] });
 		}
-		if (u.includes("/media?")) return Response.json({ photoUri: `https://lh3.googleusercontent.com/${u.split("/")[5]}` });
+		if (u.includes("/media?")) {
+			media.push(u.split("/")[5]);
+			return Response.json({ photoUri: `https://lh3.googleusercontent.com/${u.split("/")[5]}` });
+		}
 		return Response.json({});
 	}) as any;
 
 	const out = await run({ ...env, GOOGLE_PLACES_API_KEY: "g-key" }, loc, [msg(1, "in", loc)]);
+	expect(media.sort()).toEqual(["p2", "p4", "p5", "p6"]); // photos for the top 5 (p3 has none)
 	expect(out[0]).toEqual({ text: `Recebi: ${loc}` }); // echo greeting: no OPENROUTER_API_KEY
+	expect(out[1]).toEqual({ text: SEARCHING_DONE });
+	const cards = out.slice(2, -1);
+	expect(cards.map((m) => ("image" in m ? m.image : ""))).toEqual([
+		"https://lh3.googleusercontent.com/p2",
+		"https://lh3.googleusercontent.com/p4",
+		"https://lh3.googleusercontent.com/p5",
+	]);
+	expect(cards.map((m) => asText(m).split("\n")[0])).toEqual(["*1. Negócio 2* · 220 m", "*2. Negócio 4* · 450 m", "*3. Negócio 5* · 560 m"]);
+	const first = asText(cards[0]);
+	expect(first).toStartWith("*1. Negócio 2* · 220 m\nPadaria\n\n🎨 *Identidade visual*");
+	expect(first).toContain("⭐ *Avaliações*\n- 4,5 (20 avaliações)");
+	expect(first).toContain("👉 *Oportunidade*");
 	expect(out.at(-1)).toEqual({
 		list: {
 			body: PICK_ONE,
 			button: "Escolher negócio",
 			rows: [
 				{ id: "negocio:1", title: "1. Negócio 2", description: "Padaria · 220 m" },
-				{ id: "negocio:2", title: "2. Negócio 3", description: "Padaria · 330 m" },
-				{ id: "negocio:3", title: "3. Negócio 4", description: "Padaria · 450 m" },
-				{ id: "negocio:4", title: "4. Negócio 5", description: "Padaria · 560 m" },
-				{ id: "negocio:5", title: "5. Negócio 6", description: "Padaria · 670 m" },
+				{ id: "negocio:2", title: "2. Negócio 4", description: "Padaria · 450 m" },
+				{ id: "negocio:3", title: "3. Negócio 5", description: "Padaria · 560 m" },
 			],
 		},
 	});
-	const done = out.findIndex((m) => "text" in m && m.text === SEARCHING_DONE);
-	const list = out.slice(1, done);
-	const raios = out.slice(done + 1, -1).map((m) => ("text" in m ? m.text : ""));
-	expect(raios.map((t) => t.split("\n")[0])).toEqual(["*1. Negócio 2*", "*2. Negócio 3*", "*3. Negócio 4*", "*4. Negócio 5*", "*5. Negócio 6*"]);
-	expect(raios[1]).toContain("🎨 *Identidade visual*\n- sem fotos no Google"); // Negócio 3 has no photos
-	expect(list.length).toBe(5);
-	expect(list.map((m) => asText(m).split("\n")[0])).toEqual([
-		"*1. Negócio 2* · 220 m",
-		"*2. Negócio 3* · 330 m",
-		"*3. Negócio 4* · 450 m",
-		"*4. Negócio 5* · 560 m",
-		"*5. Negócio 6* · 670 m",
-	]);
-	expect(list[0]).toMatchObject({ image: "https://lh3.googleusercontent.com/p2" });
-	expect("image" in list[1]).toBe(false); // no photo → plain text
 	expect(JSON.stringify(out)).not.toContain("g-key"); // the key never reaches WhatsApp
+});
+
+test("card: fits a WhatsApp caption by trimming the longest sections, never the opportunity", () => {
+	const b = { name: "Padaria", category: "Padaria", distanceM: 120 };
+	const long = (n: number) => Array.from({ length: n }, (_, k) => `- tópico ${k} ${"x".repeat(60)}`).join("\n");
+	const raio = ["*1. Padaria*", `🎨 *Identidade visual*\n${long(3)}`, `🌐 *Site*\n${long(3)}`, `📸 *Instagram*\n${long(2)}`, `⭐ *Avaliações*\n${long(3)}`, "👉 *Oportunidade*\n- *Site*: falta um"].join("\n\n");
+	expect(card(b, 0, raio, Infinity)).toBe(raio.replace("*1. Padaria*", "*1. Padaria* · 120 m\nPadaria"));
+	const cut = card(b, 0, raio, 600);
+	expect(cut.length).toBeLessThanOrEqual(600);
+	expect(cut).toEndWith("👉 *Oportunidade*\n- *Site*: falta um");
+	for (const h of ["🎨 *Identidade visual*\n- tópico 0", "🌐 *Site*\n- tópico 0", "📸 *Instagram*\n- tópico 0", "⭐ *Avaliações*\n- tópico 0"]) expect(cut).toContain(h);
 });
 
 test("pick list: 24-char titles cut with …, history text keeps the options", () => {
@@ -136,8 +148,8 @@ test("reply: a typed CEP runs the same flow as a shared location", async () => {
 	const e = { ...env, OPENROUTER_API_KEY: "k", GOOGLE_PLACES_API_KEY: "g" };
 	const out = await run(e, "18111160", [msg(1, "out", "Me manda sua localização"), msg(2, "in", "18111160")]);
 	expect(greetingAsked).toBe("[localização digitada: Vila Vasques, Votorantim, São Paulo · Rua Florêncio Vasques · -23.53660, -47.44170]");
-	expect(asText(out[1]).split("\n")[0]).toBe("*1. Padaria Vasques* · 40 m");
-	expect(out.some((m) => "text" in m && m.text === SEARCHING_DONE)).toBe(true);
+	expect(out[1]).toEqual({ text: SEARCHING_DONE });
+	expect(asText(out[2]).split("\n")[0]).toBe("*1. Padaria Vasques* · 40 m");
 
 	// After a search, typed text isn't taken as a new place (only a CEP would be).
 	let searched = false;
