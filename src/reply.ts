@@ -4,7 +4,7 @@ import { complete } from "./llm.ts";
 import { loadNearby, pickedNumber, saveNearby, siteInput, tapped } from "./pick.ts";
 import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, searchByName, searchNearby } from "./places.ts";
 import { saveBrand, withBrand } from "./brand.ts";
-import { type Instagram, raioXWithInstagram } from "./raiox.ts";
+import { type Instagram, quickRaioX, raioXWithInstagram } from "./raiox.ts";
 import { proposalPrep, sendProposal } from "./proposal.ts";
 import { afterSite, KIT_TIP } from "./sales.ts";
 import { generateAndPublish } from "./site/generate.ts";
@@ -94,6 +94,26 @@ export function pickList(found: Business[], body = PICK_ONE): Outbound {
 	};
 }
 
+/**
+ * How long after the message comes in the full raio-x may take. The webhook works in waitUntil,
+ * which Cloudflare cuts ~30s after the ack: past this, a card goes out with quickRaioX (Google's
+ * data only) so the cards and the "qual desses?" list still fit. The by-name flow needs it most:
+ * the model's turn runs before the search there, not alongside.
+ */
+export const RAIOX_BUDGET_MS = 25_000;
+
+/** The full raio-x, or the quick one if it isn't ready by `deadline` (ms epoch). */
+function inTime(full: Promise<{ text: string }>, b: Business, i: number, deadline: number): Promise<string> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const late = new Promise<string>((resolve) => {
+		timer = setTimeout(() => {
+			console.warn("raio-x late, sending the quick one", { name: b.name });
+			resolve(quickRaioX(b, i));
+		}, Math.max(0, deadline - Date.now()));
+	});
+	return Promise.race([full.then((r) => r.text), late]).finally(() => clearTimeout(timer));
+}
+
 /** Delivers one message (WhatsApp send, or the playground's list). Called one at a time, in order. */
 export type Send = (m: Outbound) => Promise<void>;
 
@@ -114,7 +134,8 @@ export interface Who {
  * A location (see location.ts) also runs the nearby search and the raio-x of each business,
  * one message per business: photo + title + raio-x.
  */
-export async function reply(env: Env, text: string, history: Message[], send: Send, who?: Who): Promise<void> {
+export async function reply(env: Env, text: string, history: Message[], send: Send, who?: Who, budgetMs = RAIOX_BUDGET_MS): Promise<void> {
+	const deadline = Date.now() + budgetMs;
 	if (who && (await pickSite(env, text, history, send, who))) return;
 	let at = coordinates(text);
 	// Typed instead of shared: a CEP at any time; an address or neighbourhood only while
@@ -142,7 +163,7 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 		}
 		const ack = answer.replace(BY_NAME, "").trim();
 		if (ack) await send({ text: ack });
-		return byName(env, ask[2].trim(), ask[1] === "tipo" ? "type" : "name", history, send, who);
+		return byName(env, ask[2].trim(), ask[1] === "tipo" ? "type" : "name", history, send, deadline, who);
 	}
 
 	// The greeting and the search run together; the list goes right after the greeting.
@@ -159,15 +180,17 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 
 	// Raio-x of all of them starts now, in parallel; each goes out as one card (photo +
 	// title + raio-x) as soon as it and the ones before it are ready, in order.
-	const raios = found.map((b, i) => raioXWithInstagram(env, b, i));
+	// Late ones go out quick; the brand still waits for the full one (after the list, best effort).
+	const full = found.map((b, i) => raioXWithInstagram(env, b, i));
+	const raios = full.map((r, i) => inTime(r, found[i]!, i, deadline));
 	await send({ text: SEARCHING_DONE });
 	for (const [i, b] of found.entries()) {
-		const raio = (await raios[i]!).text;
+		const raio = await raios[i]!;
 		await send(b.photoUrl ? { image: b.photoUrl, caption: card(b, i, raio, CAPTION_MAX) } : { text: card(b, i, raio, Infinity) });
 	}
 	if (who) await saveNearby(env.DB, who.contact, found).catch((err) => console.error("save nearby failed", { err: String(err) }));
 	await send(pickList(found));
-	await saveBrands(env, found, raios);
+	await saveBrands(env, found, full);
 }
 
 /** After the list went out: each shop's brand (logo, colors, posts) for the site the hero may pick. */
@@ -179,7 +202,7 @@ async function saveBrands(env: Env, found: Business[], raios: Promise<{ instagra
  * The business the person named (or the kind they asked for): search it, then the same cards as
  * the nearby flow, then "which one?" (or "is it this one?"). Near the person's last location, if any.
  */
-async function byName(env: Env, name: string, kind: "name" | "type", history: Message[], send: Send, who?: Who): Promise<void> {
+async function byName(env: Env, name: string, kind: "name" | "type", history: Message[], send: Send, deadline: number, who?: Who): Promise<void> {
 	const near = [...history].reverse().find((m) => m.direction === "in" && (coordinates(m.text) || mapsLink(m.text)));
 	const found = await searchByName(env, name, near && (coordinates(near.text) ?? mapsLink(near.text)), kind).catch((err) => {
 		console.error("search by name failed", { err: String(err) });
@@ -192,15 +215,17 @@ async function byName(env: Env, name: string, kind: "name" | "type", history: Me
 		const answer = await chat(env, note, [...history, { id: 0, contact: "", direction: "in", text: note, at: Date.now() }]);
 		return send({ text: answer?.replace(BY_NAME, "").trim() || `Não achei *${name}* no Google Maps. Me manda o nome como aparece lá, ou a rua e o bairro?` });
 	}
-	const raios = found.map((b, i) => raioXWithInstagram(env, b, i));
+	// Late ones go out quick; the brand still waits for the full one (after the list, best effort).
+	const full = found.map((b, i) => raioXWithInstagram(env, b, i));
+	const raios = full.map((r, i) => inTime(r, found[i]!, i, deadline));
 	await send({ text: FOUND_BY_NAME });
 	for (const [i, b] of found.entries()) {
-		const raio = (await raios[i]!).text;
+		const raio = await raios[i]!;
 		await send(b.photoUrl ? { image: b.photoUrl, caption: card(b, i, raio, CAPTION_MAX) } : { text: card(b, i, raio, Infinity) });
 	}
 	if (who) await saveNearby(env.DB, who.contact, found).catch((err) => console.error("save nearby failed", { err: String(err) }));
 	await send(pickList(found, found.length === 1 ? IS_IT : PICK_ONE));
-	await saveBrands(env, found, raios);
+	await saveBrands(env, found, full);
 }
 
 export const PROPOSAL_NEXT = "\n\n📄 Agora tô montando a proposta pra você mostrar pro dono, chega aqui em seguida.";

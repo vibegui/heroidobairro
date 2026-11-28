@@ -228,6 +228,7 @@ function siteLine(site: Site): string {
 		case "delivery":
 			return `só cardápio de delivery (${site.host})`;
 		case "own": {
+			if (site.ok === undefined) return `site próprio (${site.host})`; // not fetched (quickRaioX)
 			if (!site.ok) return `site próprio (${site.host}) fora do ar`;
 			const gaps = [!site.https && "sem HTTPS", !site.mobile && "não adaptado ao celular", !site.whatsapp && "sem botão de WhatsApp"].filter(Boolean);
 			return `site próprio (${site.host})${gaps.length ? `, ${gaps.join(", ")}` : ""}`;
@@ -235,8 +236,17 @@ function siteLine(site: Site): string {
 	}
 }
 
-/** The raio-x from facts alone: used without OPENROUTER_API_KEY and when the model fails. */
-export function plainRaioX(b: Business, i: number, site: Site, instagram?: Instagram): string {
+/**
+ * The raio-x from Google's data alone, nothing fetched: when the full one isn't ready in time
+ * (reply.ts, so the cards and the list still fit waitUntil). The Instagram wasn't looked for.
+ */
+export function quickRaioX(b: Business, i: number): string {
+	const handle = instagramHandle(b.website);
+	return plainRaioX(b, i, classify(b.website), handle ? { handle, via: "site" } : undefined, !handle);
+}
+
+/** The raio-x from facts alone: used without OPENROUTER_API_KEY and when the model fails. `igUnchecked`: no Instagram search ran. */
+export function plainRaioX(b: Business, i: number, site: Site, instagram?: Instagram, igUnchecked = false): string {
 	const photos = b.photoCount
 		? [`${b.photoCount} fotos no Google`, b.ownerPhotos ? `${b.ownerPhotos} ${b.ownerPhotos > 1 ? "postadas" : "postada"} pelo próprio negócio` : "todas de clientes"]
 		: ["sem fotos no Google"];
@@ -253,15 +263,15 @@ export function plainRaioX(b: Business, i: number, site: Site, instagram?: Insta
 			? ["Site", "endereço, horário, fotos e WhatsApp num lugar só"]
 			: bad.length
 				? ["Sistema interno", "resolver o que os clientes reclamam"]
-				: !instagram
+				: !instagram && !igUnchecked
 					? ["Posts", "o negócio não aparece no Instagram"]
-					: stale(instagram)
+					: instagram && stale(instagram)
 						? ["Posts", "o Instagram está parado há mais de um mês"]
 					: ["Identidade visual", "padronizar logo e cores"];
 	return raioXText(i, b.name, [
 		["🎨", "Identidade visual", photos],
 		["🌐", "Site", siteLine(site).split(", ")],
-		["📸", "Instagram", instagramBullets(instagram)],
+		["📸", "Instagram", igUnchecked ? ["não deu tempo de procurar"] : instagramBullets(instagram)],
 		["⭐", "Avaliações", reviews],
 		["👉", "Oportunidade", [`*${pick[0]}*: ${pick[1]}`]],
 	]);
