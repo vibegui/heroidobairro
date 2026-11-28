@@ -1,21 +1,15 @@
-<p align="center"><img src="docs/img/banner.webp" alt="Herói do Bairro: seu bairro precisa de você. Agente de WhatsApp que transforma quem conhece o bairro no herói do comércio local." width="100%"></p>
+<p align="center"><img src="docs/img/banner.webp" alt="Herói do Bairro: seu bairro precisa de você." width="100%"></p>
 
 <div align="center">
 
 # 🦸 Herói do Bairro
 
-### Se torne o herói do seu bairro.
-
-Tem loja na sua rua que ninguém encontra na internet.<br>
-Você sabe usar IA. **Você pode resolver isso, e ganhar dinheiro com isso.**<br>
-A gente te mostra quem precisa, monta a solução com você e te diz quanto cobrar.
-
-<br>
+**Um agente de WhatsApp que transforma quem conhece o bairro no herói do comércio local.**
 
 [![Quero ser o herói do meu bairro](https://img.shields.io/badge/Quero_ser_o_herói_do_meu_bairro-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://wa.me/5521923696556)
 [![heroidobairro.com.br](https://img.shields.io/badge/heroidobairro.com.br-111111?style=for-the-badge)](https://heroidobairro.com.br)
 
-📱 **WhatsApp: [+55 21 92369-6556](https://wa.me/5521923696556?text=Oi!%20Quero%20ser%20her%C3%B3i%20do%20meu%20bairro)**
+📱 **WhatsApp: [+55 21 92369-6556](https://wa.me/5521923696556?text=Quero%20ser%20her%C3%B3i%20do%20meu%20bairro!)**
 
 <sub>Feito em um dia no **Builders Day Rio 2026** (1565 × Taicor) · 28 de novembro</sub>
 
@@ -23,42 +17,49 @@ A gente te mostra quem precisa, monta a solução com você e te diz quanto cobr
 
 ---
 
-## 💡 Como você vira o herói
+Toda rua tem uma loja que ninguém acha na internet. A padaria com o melhor pão na chapa do bairro, o restaurante de frente pro mar sem cardápio online, o salão que ainda marca horário num caderno. E quase toda rua tem alguém que usa IA todo dia e ainda não ganhou um real com ela.
 
-Você não chega na loja com uma proposta. **Você chega com o site pronto.**
+O Herói do Bairro junta os dois. Você manda o seu CEP no WhatsApp, a IA acha quem precisa de ajuda e monta a solução, e você atravessa a rua com ela pronta no celular. Você não chega com uma proposta. **Você chega com o site no ar.**
 
-|   | Você | Seu parceiro de IA no WhatsApp |
-|:-:|---|---|
-| 📍 | **Manda sua localização** | Acha os negócios num raio de 3 km, em dado aberto. |
-| 🔎 | **Escolhe quem ajudar** | Mostra o que falta em cada um: site, resposta às avaliações do Google, presença na busca. |
-| 🤝 | **Decide: "faz"** | Só constrói quando você manda. Quem decide é você. |
-| 🛠️ | **Recebe o site pronto** | Gera o site, coloca no ar e confere que o link funciona. |
-| 💸 | **Vai lá e vende** | Te dá quanto cobrar (de R$ 100 a R$ 1.000) e a mensagem pronta pro dono. |
+## 💡 Como funciona
 
-O trabalho pesado fica com a IA. **A conversa com o dono, a venda e o mérito ficam com você.**
+<p align="center"><img src="docs/img/como-funciona.webp" alt="Quatro fotos: um celular na calçada (CEP), um restaurante na orla (raio-x), o site pronto (site) e um jovem sorrindo com o celular (Pix)." width="100%"></p>
 
-<p align="center"><img src="docs/img/como-funciona.webp" alt="Do CEP ao Pix em quatro passos: manda o CEP ou a localização, o agente acha quem precisa, gera a solução pronta e você mostra pro dono e recebe." width="100%"></p>
+1. **CEP.** Você manda o CEP ou a localização pelo WhatsApp. Sem app, sem cadastro, em qualquer bairro do Brasil.
+2. **Raio-x.** O agente acha os negócios perto de você, confere se têm site e Instagram e lê as avaliações do Google pra entender o que os clientes pedem.
+3. **Site.** Você escolhe quem quer ajudar e diz "faz". A solução sai pronta e no ar em minutos. Quem decide é sempre você.
+4. **Pix.** Você recebe o preço sugerido e uma mensagem pronta pro dono, vai lá, mostra no celular e combina o valor. O que o dono paga é seu.
 
-### O que o herói entrega
-
-<p align="center"><img src="docs/img/entregas.webp" alt="As quatro entregas: identidade visual a partir de R$ 100, site a partir de R$ 150, posts da semana a partir de R$ 150 e sistema simples a partir de R$ 300." width="100%"></p>
+O trabalho pesado fica com a IA. A conversa com o dono, a venda e o mérito ficam com você.
 
 ## 💬 Como é na prática
 
-<p align="center"><img src="docs/img/conversa.webp" alt="Três telas do WhatsApp: você manda o CEP, o agente acha a Brisa de Copa sem site e com preços pouco claros, e você fecha e recebe R$ 350 no Pix." width="100%"></p>
+<p align="center"><img src="docs/img/conversa.webp" alt="Três telas do WhatsApp com o Herói do Bairro: o pedido e o CEP, o card da Brisa de Copa sem site, e o site no ar com o Pix de R$ 350 recebido." width="100%"></p>
 
-> 🦸 **Você:** 📍 *localização*
->
-> 🤖 Achei 23 negócios a até 3 km de você. Quem mais precisa de um herói é a **Padaria Dois Irmãos**: 4,6 ★ com 200 avaliações, nenhum site e ninguém respondendo os comentários. Faço o site?
->
-> 🦸 **Você:** Faz.
->
-> 🤖 Pronto, já está no ar e conferi o link 👉 `padaria-dois-irmaos.heroidobairro.com.br`
-> Sugestão: cobre **R$ 400**. Mensagem pronta pro dono: *"Oi! Montei um site pra padaria de vocês, olha como ficou…"*
->
-> 🦸 **Você:** *vai até a padaria, mostra no celular, fecha.* 💸
+Uma conversa de verdade é curta assim:
 
-<sub>Exemplos ilustrativos (negócios, fotos e valores). Cada conversa é gerada na hora, a partir do lugar que você mandar.</sub>
+1. Você escreve **"Quero ser herói do meu bairro!"** e manda o CEP **22021-001**.
+2. O agente responde que achou a Av. Atlântica, em Copacabana, e manda um raio-x de cada negócio por perto: identidade visual, site, Instagram, avaliações e a oportunidade.
+3. Um deles é a **Brisa de Copa**, um restaurante italiano a 10 m: nota 4,4 com 400 avaliações, nenhum site e clientes reclamando que os preços não são claros. A oportunidade é um cardápio online com preços.
+4. Você responde **"Faz o da Brisa"**. O site vai pro ar em `brisa-de-copa.heroidobairro.com.br`, junto com o preço sugerido (**R$ 350**) e a mensagem pronta pro dono.
+5. Você passa lá, mostra no celular e fecha. O Pix cai na sua conta.
+
+<sub>Exemplo ilustrativo (negócio, fotos e valores). Cada conversa é gerada na hora, a partir do lugar que você mandar.</sub>
+
+## 🛠️ O que o herói entrega
+
+<p align="center"><img src="docs/img/entregas.webp" alt="Quatro exemplos: o logo carimbado numa sacola de padaria, o site no celular, um post de Instagram e uma agenda de encomendas." width="100%"></p>
+
+Cada negócio precisa de uma coisa diferente, e o raio-x mostra qual. São quatro tipos de entrega:
+
+| Entrega | O que é | Preço sugerido |
+|---|---|---|
+| 🎨 **Identidade visual** | Logo, cores e tipografia pra loja que só tem a placa da fachada. | a partir de R$ 100 |
+| 🌐 **Site** | Endereço, horário, fotos, cardápio e botão de WhatsApp, no ar em minutos. | a partir de R$ 150 |
+| 📣 **Posts da semana** | Arte e legenda prontas pro Instagram da loja. | a partir de R$ 150 |
+| ⚙️ **Sistema simples** | Agenda, pedidos ou encomendas, escolhido a partir do que os clientes reclamam no Google. | a partir de R$ 300 |
+
+O valor final você combina com o dono.
 
 ## 🌱 Por que existe
 
@@ -124,9 +125,15 @@ O agente busca, avalia, constrói, publica e confere o próprio trabalho, mas **
 
 ## 🧰 Para quem vai mexer no código
 
-<p align="center"><img src="docs/img/arquitetura.webp" alt="Arquitetura: WhatsApp via Tyxter e o admin MCP no deco.chat entram num único Cloudflare Worker (agente, busca e raio-x, gerador de sites, créditos e Pix, com D1, R2 e Assets), que usa Google Places, OpenStreetMap e OpenRouter e serve os sites em slug.heroidobairro.com.br." width="100%"></p>
+<p align="center"><img src="docs/img/arquitetura.webp" alt="Arquitetura: WhatsApp e deco.chat ligados a um único Worker (agente, sites, D1, R2), que fala com Places/OSM e OpenRouter e serve o site da loja." width="100%"></p>
 
-Um único Cloudflare Worker ([Hono](https://hono.dev) + D1). As mensagens chegam pela [Tyxter](https://tyxter.com), são salvas no D1 e respondidas por `reply()` em [`src/reply.ts`](src/reply.ts), que é onde o agente entra (hoje só devolve a mensagem). O admin é um MCP App servido em `/mcp`.
+Tudo roda num único Cloudflare Worker, feito com [Hono](https://hono.dev):
+
+- **WhatsApp.** As mensagens chegam pela [Tyxter](https://tyxter.com) num webhook assinado (`/tyxter/webhook`), ficam salvas no D1 e são respondidas pelo agente em [`src/reply.ts`](src/reply.ts).
+- **Agente e raio-x.** Os negócios vêm do Google Places e do OpenStreetMap. O raio-x de cada um e as respostas do agente usam um modelo via OpenRouter.
+- **Sites.** O gerador monta seções e conteúdo e grava HTML estático no R2. Cada site sai em `<slug>.heroidobairro.com.br`, servido pelo próprio Worker, como prévia `noindex` até o dono comprar.
+- **Créditos e Pix.** Checkout e webhook da AbacatePay.
+- **Admin.** Um MCP App em `/mcp`, aberto dentro do deco.chat com login por JWT: conversas, sites, créditos e pagamentos.
 
 ```sh
 bun install
