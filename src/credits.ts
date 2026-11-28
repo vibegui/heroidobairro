@@ -96,7 +96,7 @@ async function createPayment(env: Env, contact: string, pkg: Package): Promise<T
 	const p = PACKAGES[pkg];
 	const body = {
 		amount_brl_centavos: p.amount,
-		description: `Herói do Bairro: ${p.credits} créditos (R$ ${pkg})`,
+		description: `Herói do Bairro: ${p.credits} créditos (${pkg} reais)`, // AbacatePay rejects "$"
 		external_reference: `${contact}:${pkg}:${Date.now()}`,
 		metadata: { contact, package: pkg },
 	};
