@@ -12,7 +12,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='3' width='58' height='58' fill='%23ff1e1e' stroke='%23111' stroke-width='5'/%3E%3Ctext x='32' y='47' font-family='Impact,sans-serif' font-size='40' text-anchor='middle' fill='%23ffd400' stroke='%23111' stroke-width='2'%3EH%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@700&family=Archivo:wght@500;700;800&family=Archivo+Black&family=Inter:wght@500;600&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@700&family=Archivo:wght@500;700;800&family=Archivo+Black&family=Inter:wght@500;600;700;800&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
 <link rel="preload" href="/assets/fonts/medio-vintage.woff2" as="font" type="font/woff2" crossorigin>
 <script>
   // Animações só quando o navegador aguenta e ninguém pediu ?static.
@@ -27,7 +27,7 @@
 /* ======================================================================
    Herói do Bairro · landing
    Topo (header, hero e faixa inclinada) segue o Figma "Landing · Desktop · Pomar"
-   (nó 20:9210). O resto da página ainda é a versão gibi.
+   (nó 20:9210). O resto da página segue o mesmo branding (bloco "SEÇÕES ABAIXO DA FAIXA").
    Um arquivo só. Cores e fontes nos tokens abaixo; textos direto no HTML.
    Assets do topo em /assets (logo, raio, celular, ícone do WhatsApp).
    FONTE: MEDIO VINTAGE (177Studio) servida de /assets/fonts/medio-vintage.woff2.
@@ -57,113 +57,7 @@ body{font:500 18px/1.5 var(--body);-webkit-font-smoothing:antialiased;overflow-x
 a{color:inherit}
 .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
 @media (max-width:480px){.wrap{padding:0 16px}}
-h1,h2,h3{margin:0;font-family:var(--title);font-weight:400;letter-spacing:.02em;text-transform:uppercase;line-height:.95}
 
-/* painel de quadrinho */
-.panel{position:relative;background:#fff;border:var(--line) solid var(--ink);box-shadow:var(--shadow)}
-
-/* botão */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:12px;background:var(--yellow);color:var(--ink);border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);font:400 26px/1 var(--title);letter-spacing:.04em;text-transform:uppercase;padding:16px 26px 14px;text-decoration:none;transition:transform .12s,box-shadow .12s}
-.btn:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--ink)}
-.btn:active{transform:translate(5px,5px);box-shadow:0 0 0 var(--ink)}
-.btn svg{width:26px;height:26px;flex:none}
-
-/* caixa de narração */
-.caption{display:inline-block;background:var(--yellow);border:3px solid var(--ink);font:700 15px/1.2 var(--body);text-transform:uppercase;letter-spacing:.04em;padding:6px 10px}
-
-/* estouro (starburst) */
-.burst{display:grid;place-items:center;text-align:center;background:var(--yellow);color:var(--ink);clip-path:polygon(50% 0,61% 18%,80% 7%,78% 29%,100% 30%,85% 47%,100% 63%,78% 68%,82% 91%,61% 81%,50% 100%,39% 81%,18% 91%,22% 68%,0 63%,15% 47%,0 30%,22% 29%,20% 7%,39% 18%)}
-.burst-wrap{filter:drop-shadow(3px 0 0 var(--ink)) drop-shadow(-3px 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink)) drop-shadow(0 -3px 0 var(--ink)) drop-shadow(4px 4px 0 var(--ink))}
-
-/* ---------- nav ---------- */
-.nav{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 0}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:400 30px/1 var(--title);letter-spacing:.03em;white-space:nowrap}
-.brand b{background:var(--red);color:var(--yellow);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);width:42px;height:42px;display:grid;place-items:center;font-weight:400;-webkit-text-stroke:1px var(--ink);rotate:-5deg}
-.nav .go{font:400 20px/1 var(--title);letter-spacing:.04em;text-transform:uppercase;text-decoration:none;background:#fff;border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:9px 14px 7px;white-space:nowrap}
-
-/* ---------- hero ---------- */
-.hero{display:grid;grid-template-columns:1.35fr .65fr;gap:26px;padding:8px 0 70px}
-.hero .main{background:var(--dots-red),var(--red);color:var(--yellow);padding:56px 48px 52px;overflow:hidden;isolation:isolate}
-.hero .main::before{content:"";position:absolute;inset:-60%;z-index:-1;background:repeating-conic-gradient(from 0deg at 30% 55%,rgba(255,255,255,.10) 0 3deg,transparent 3deg 12deg)}
-.hero h1{font-size:clamp(60px,7.4vw,106px);line-height:1.14;padding-right:150px;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:6px 7px 0 var(--ink);rotate:-2deg;transform-origin:left}
-.balloon{position:relative;background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:28px;padding:20px 24px;font:700 clamp(20px,2.1vw,25px)/1.35 var(--balloon);max-width:30ch;margin:40px 0 34px 4px;box-shadow:4px 4px 0 var(--ink)}
-.balloon::before,.balloon::after{content:"";position:absolute;border-style:solid}
-.balloon::before{left:46px;top:-25px;border-width:0 0 25px 26px;border-color:transparent transparent var(--ink) transparent}
-.balloon::after{left:50px;top:-17px;border-width:0 0 18px 18px;border-color:transparent transparent #fff transparent}
-.hero .cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px}
-.hero .note{font:700 16px/1.3 var(--body);color:#fff;text-shadow:1px 1px 0 var(--ink)}
-.hero .free{position:absolute;right:28px;top:26px;rotate:12deg}
-.hero .free .burst{width:140px;height:140px;font:400 34px/1 var(--title);letter-spacing:.03em}
-
-/* cena do celular */
-.scene{background:var(--paper);background-image:var(--dots);padding:26px 22px;display:flex;align-items:center;justify-content:center;rotate:1.2deg}
-.phone{width:100%;max-width:300px;background:var(--ink);border-radius:34px;padding:10px}
-.screen{background:#ece5dc;border-radius:26px;overflow:hidden;min-height:420px}
-@media (max-width:980px){.screen{min-height:0}.msgs{padding-bottom:22px}}
-.bar{background:#0b5c4f;color:#fff;padding:13px 14px;display:flex;gap:10px;align-items:center;font:700 15px/1.2 var(--body)}
-.bar i{width:32px;height:32px;border-radius:50%;background:var(--red);border:2px solid var(--ink);color:var(--yellow);display:grid;place-items:center;font:400 18px var(--title);font-style:normal}
-.bar small{display:block;font-weight:500;opacity:.75;font-size:12px}
-.msgs{padding:14px 11px;display:flex;flex-direction:column;gap:9px}
-.m{max-width:88%;padding:8px 11px;border:2px solid var(--ink);border-radius:12px;font:700 15px/1.35 var(--balloon);box-shadow:2px 2px 0 var(--ink)}
-.m.me{align-self:flex-end;background:#d9fdd3}
-.m.bot{align-self:flex-start;background:#fff}
-.m b{color:var(--red)}
-
-/* ---------- títulos de seção ---------- */
-.sec{padding:40px 0 70px}
-.sec-title{margin-bottom:34px}
-.sec-title h2{font-size:clamp(44px,6vw,76px);color:var(--red);-webkit-text-stroke:2.5px var(--ink);paint-order:stroke fill;text-shadow:4px 5px 0 var(--ink)}
-
-/* ---------- como funciona ---------- */
-.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
-.step{padding:0 22px 26px;background:#fff}
-.step:nth-child(odd){rotate:-.8deg}.step:nth-child(even){rotate:.8deg}
-.step .caption{display:block;margin:0 -22px;border-width:0 0 3px;padding:10px 22px 9px;padding-right:46px}
-.step .num{position:absolute;top:-22px;right:-14px;width:54px;height:54px;border-radius:50%;background:var(--red);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);color:var(--yellow);font:400 32px/48px var(--title);text-align:center;-webkit-text-stroke:1px var(--ink)}
-.step svg{display:block;width:96px;height:96px;margin:22px auto 16px}
-.step p{margin:0;font-size:17px}
-
-/* ---------- serviços ---------- */
-.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
-.card{display:flex;flex-direction:column;background:#fff}
-.card header{background:var(--red);border-bottom:var(--line) solid var(--ink);padding:16px 18px 12px}
-.card h3{font-size:34px;color:var(--yellow);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;text-shadow:3px 3px 0 var(--ink)}
-.card p{margin:0;padding:18px 18px 0;font-size:17px;flex:1}
-.card .price{align-self:flex-end;margin:16px 10px -26px 0;rotate:-8deg;position:relative;z-index:2}
-.card .price .burst{width:132px;height:132px;font:400 15px/1.05 var(--title);letter-spacing:.03em}
-.card .price span{display:block;font-size:31px}
-.cards-note{margin:46px 0 0;font:700 16px var(--body);text-align:center}
-
-/* ---------- pra quem é / por que ---------- */
-.duo{display:grid;grid-template-columns:1fr 1fr;gap:26px}
-.duo .panel{padding:30px 30px 34px}
-.duo .who{background:var(--yellow)}
-.duo .why{background:var(--dots),#fff;rotate:.6deg}
-.duo h2{font-size:clamp(38px,4.4vw,56px);margin-bottom:14px}
-.duo .who h2{color:var(--ink)}
-.duo .why h2{color:var(--blue)}
-.duo p{margin:0;font-size:19px;max-width:44ch}
-
-/* ---------- perguntas: balões ---------- */
-.faq{display:grid;grid-template-columns:1fr 1fr;gap:26px 30px}
-.qa{display:flex;flex-direction:column;gap:18px}
-.q,.a{position:relative;margin:0;border:3px solid var(--ink);border-radius:24px;padding:14px 20px;box-shadow:3px 3px 0 var(--ink)}
-.q{align-self:flex-start;background:#fff;max-width:92%;font:700 19px/1.3 var(--balloon)}
-.a{align-self:flex-end;background:var(--yellow);max-width:92%;font:500 17px/1.45 var(--body)}
-.q::before,.a::before{content:"";position:absolute;bottom:-17px;border-style:solid}
-.q::after,.a::after{content:"";position:absolute;bottom:-11px;border-style:solid}
-.q::before{left:28px;border-width:17px 17px 0 0;border-color:var(--ink) transparent transparent transparent}
-.q::after{left:31px;border-width:11px 11px 0 0;border-color:#fff transparent transparent transparent}
-.a::before{right:28px;border-width:17px 0 0 17px;border-color:var(--ink) transparent transparent transparent}
-.a::after{right:31px;border-width:11px 0 0 11px;border-color:var(--yellow) transparent transparent transparent}
-
-/* ---------- final ---------- */
-.final{margin:30px 0 60px;background:var(--dots-red),var(--red);text-align:center;padding:70px 24px 74px;overflow:hidden;isolation:isolate}
-.final::before{content:"";position:absolute;inset:-60%;z-index:-1;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,.10) 0 3deg,transparent 3deg 12deg)}
-.final h2{font-size:clamp(56px,8.5vw,120px);color:var(--yellow);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:6px 7px 0 var(--ink);max-width:12ch;margin:0 auto 38px;rotate:-1.5deg}
-.final .pow{position:absolute;left:34px;bottom:30px;rotate:-14deg}
-.final .pow .burst{width:120px;height:120px;font:400 34px/1 var(--title)}
-footer{border-top:var(--line) solid var(--ink);background:var(--ink);color:var(--paper);padding:22px 0 calc(22px + env(safe-area-inset-bottom));font:700 15px var(--body)}
 
 
 /* ======================= TOPO (Figma 20:9210) ======================= */
@@ -233,34 +127,216 @@ footer{border-top:var(--line) solid var(--ink);background:var(--ink);color:var(-
 @media (prefers-reduced-motion:reduce){.faixa .track{animation:none}}
 html:not(.js) .faixa .track{animation-play-state:running}
 
-/* ---------- animação: pop escalonado ---------- */
-html.js .pop{opacity:0;scale:.92;transition:opacity .45s,scale .5s cubic-bezier(.3,1.6,.5,1)}
-html.js .pop.on{opacity:1;scale:1}
+/* ======================================================================
+   SEÇÕES ABAIXO DA FAIXA (branding do topo: Mango, Butter, Forest, Lime,
+   MEDIO VINTAGE nos títulos, Inter no corpo, pílula branca do WhatsApp).
+   Cada seção tem prefixo próprio de classe: .cf- (como funciona),
+   .mp- (mapa), .sv- (serviços), .mf- (manifesto), .fq- (perguntas),
+   .fim- (fechamento), .rod- (rodapé). Fotos em /assets/img.
+   ====================================================================== */
+:root{
+  --butter:#fef0ac;
+  --forest:#07401a;
+  --forest-dk:#052e13;
+  --lime:#d0ec1a;
+  --cream:#fffaf0;
+  --pin-red:#ea4335;
+  --shadow-ui:0 1px 2px rgba(0,0,0,.08),0 10px 30px -8px rgba(0,0,0,.25);
+}
+h1,h2,h3{margin:0;font-family:var(--display);font-weight:400;text-transform:uppercase;letter-spacing:-.05em;line-height:.96}
+/* a faixa do topo cai sobre o verde da seção seguinte */
+.faixa:not(.fim-faixa){background:var(--forest)}
+.sx{position:relative;overflow:clip}
+.sx-in{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,48px)}
+.sx-eyebrow{display:inline-flex;align-items:center;gap:8px;font:600 14px/1 var(--ui);letter-spacing:.02em;padding:9px 14px;border-radius:999px;background:rgba(255,255,255,.12)}
+.sx-eyebrow::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--lime)}
+.btn-wa.dark{background:var(--forest);color:#fff}
+.btn-wa.dark img{filter:brightness(0) invert(1)}
+/* chip de interface (cara de app) */
+.ui-chip{display:inline-flex;align-items:center;gap:8px;background:#fff;color:#1f1f1f;font:600 14px/1.2 var(--ui);padding:9px 14px;border-radius:14px;box-shadow:var(--shadow-ui);white-space:nowrap}
+.ui-chip .dot{width:8px;height:8px;border-radius:50%;background:var(--pin-red);flex:none}
+.ui-chip .ok{width:18px;height:18px;border-radius:50%;background:#1a7948;color:#fff;display:grid;place-items:center;font-size:11px;flex:none}
+.ui-chip small{display:block;font-weight:500;color:#5f6368;font-size:12px}
 
-/* ---------- responsivo ---------- */
-@media (max-width:980px){
-  .hero{grid-template-columns:1fr}
-  .scene{rotate:0deg}
-  .steps,.cards{grid-template-columns:1fr 1fr;gap:30px 22px}
-  .duo,.faq{grid-template-columns:1fr}
+/* reveal genérico */
+html.js .rv{opacity:0;translate:0 28px;transition:opacity .7s,translate .8s cubic-bezier(.2,.8,.2,1)}
+html.js .rv.on{opacity:1;translate:0 0}
+
+/* ===================== COMO FUNCIONA (.cf-) ===================== */
+.cf{background:var(--forest);color:var(--cream);padding:clamp(110px,12vw,170px) 0 clamp(80px,9vw,130px)}
+.cf-grid{display:grid;grid-template-columns:.9fr 1.1fr;gap:clamp(32px,6vw,96px);align-items:start}
+.cf-side{position:sticky;top:clamp(40px,10vh,110px)}
+.cf h2{font-size:clamp(64px,8.4vw,128px);color:var(--lime);margin:22px 0 clamp(28px,4vw,48px)}
+.cf-steps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.cf-step{display:grid;grid-template-columns:auto 1fr;gap:18px;padding:18px 20px;border-radius:22px;transition:background .35s,opacity .35s}
+.cf-step b{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font:400 26px/1 var(--display);background:rgba(255,255,255,.1);color:var(--cream);transition:background .35s,color .35s}
+.cf-step h3{font:700 clamp(20px,1.7vw,24px)/1.2 var(--ui);text-transform:none;letter-spacing:-.02em;margin:7px 0 6px}
+.cf-step p{margin:0;font:500 16px/1.5 var(--ui);color:rgba(255,250,240,.75);max-width:42ch}
+html.js .cf-step{opacity:.45}
+html.js .cf-step.is-on{opacity:1;background:rgba(255,255,255,.07)}
+.cf-step.is-on b{background:var(--lime);color:var(--forest)}
+.cf-shots{display:grid;gap:clamp(48px,9vh,110px);padding-top:clamp(0px,4vw,60px)}
+.cf-shot{position:relative;margin:0}
+.cf-shot img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:28px;box-shadow:0 30px 60px -20px rgba(0,0,0,.55)}
+.cf-shot:nth-child(odd){rotate:-2deg}
+.cf-shot:nth-child(even){rotate:2deg}
+.cf-shot .ui-chip{position:absolute;left:24px;top:-18px;rotate:-3deg}
+.cf-shot:nth-child(even) .ui-chip{left:auto;right:24px;rotate:3deg}
+.cf-shot .cf-n{position:absolute;right:-14px;bottom:-22px;width:72px;height:72px;border-radius:50%;background:var(--lime);color:var(--forest);display:grid;place-items:center;font:400 44px/1 var(--display);box-shadow:0 10px 24px -8px rgba(0,0,0,.5)}
+.cf-shot:nth-child(even) .cf-n{right:auto;left:-14px}
+.cf-shot figcaption{display:none}
+html.js .cf-shot{transition:scale .6s cubic-bezier(.2,.8,.2,1),filter .6s}
+html.js .cf-shot:not(.is-on){scale:.94;filter:saturate(.6) brightness(.8)}
+.cf-cta{margin-top:clamp(36px,5vw,56px)}
+
+/* ===================== MAPA (.mp-) ===================== */
+.mp{background:#f1f3f4;min-height:min(900px,100vh);display:grid}
+.mp-map{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mp-pin{transform-box:fill-box;transform-origin:50% 100%}
+html.js .mp .mp-pin{opacity:0;scale:.2;transition:opacity .3s,scale .45s cubic-bezier(.3,1.7,.5,1);transition-delay:calc(var(--i) * 28ms + 200ms)}
+html.js .mp.on .mp-pin{opacity:1;scale:1}
+.mp-pulse{transform-box:fill-box;transform-origin:center;animation:mpPulse 2.6s ease-out infinite}
+@keyframes mpPulse{0%{opacity:.55;scale:.12}80%,100%{opacity:0;scale:1}}
+.mp-wrap{position:relative;z-index:2;max-width:1240px;width:100%;margin:0 auto;padding:clamp(48px,7vw,96px) clamp(16px,4vw,48px);display:flex;align-items:center;justify-content:flex-end}
+.mp-card{width:min(470px,100%);background:#fff;border-radius:28px;padding:clamp(28px,3vw,40px);box-shadow:0 2px 6px rgba(0,0,0,.06),0 40px 80px -30px rgba(0,0,0,.35);color:var(--pomar-ink)}
+.mp-card .sx-eyebrow{background:var(--forest);color:var(--lime)}
+.mp-card h2{font-size:clamp(52px,5.4vw,78px);color:var(--forest);margin:20px 0 16px}
+.mp-card p{margin:0 0 26px;font:500 17px/1.55 var(--ui);color:#3c4043}
+.mp-card small{display:block;margin-top:18px;font:500 12.5px/1.4 var(--ui);color:#80868b}
+.mp-store{position:absolute;z-index:3;left:clamp(16px,calc(50% - 560px),120px);top:clamp(40px,8vw,90px);width:270px;background:#fff;border-radius:20px;overflow:hidden;box-shadow:var(--shadow-ui);rotate:-2deg;color:#202124}
+.mp-store img{display:block;width:100%;height:130px;object-fit:cover}
+.mp-store div{padding:14px 16px 16px}
+.mp-store b{display:block;font:700 17px/1.2 var(--ui)}
+.mp-store span{display:block;font:500 13px/1.4 var(--ui);color:#5f6368;margin:3px 0 10px}
+.mp-store i{display:inline-block;font:600 12px/1 var(--ui);font-style:normal;padding:6px 9px;border-radius:999px;margin:0 4px 12px 0}
+.mp-store i.red{background:#fce8e6;color:#c5221f}
+.mp-store i.gray{background:#f1f3f4;color:#5f6368}
+.mp-store a{display:block;text-align:center;background:var(--lime);color:var(--forest);font:700 15px/1 var(--ui);padding:12px;border-radius:999px;text-decoration:none}
+html.js .mp-store{opacity:0;translate:0 20px;transition:opacity .6s 1.6s,translate .7s 1.6s cubic-bezier(.2,.8,.2,1)}
+html.js .mp.on .mp-store{opacity:1;translate:0 0}
+
+/* ===================== SERVIÇOS (.sv-) ===================== */
+.sv{background:var(--pomar-yellow);color:var(--pomar-ink);padding:clamp(90px,10vw,150px) 0}
+.sv .raio-sv{position:absolute;right:-30%;top:-40%;width:110%;max-width:none;opacity:.45;pointer-events:none;rotate:180deg}
+.sv h2{position:relative;font-size:clamp(56px,7.4vw,116px);max-width:14ch}
+.sv-list{position:relative;list-style:none;margin:clamp(40px,5vw,70px) 0 0;padding:0;border-top:2px solid rgba(67,55,0,.25)}
+.sv-row{display:grid;grid-template-columns:1fr minmax(0,300px) auto;align-items:center;gap:clamp(16px,3vw,40px);padding:clamp(20px,2.4vw,30px) 0;border-bottom:2px solid rgba(67,55,0,.25);position:relative}
+.sv-row h3{font-size:clamp(40px,5vw,80px);white-space:nowrap;transition:translate .4s cubic-bezier(.2,.8,.2,1),color .3s}
+.sv-row p{margin:0;font:500 16px/1.5 var(--ui)}
+.sv-price{justify-self:end;background:var(--forest);color:var(--lime);font:600 15px/1 var(--ui);padding:12px 18px;border-radius:999px;white-space:nowrap}
+.sv-price b{font:400 24px/1 var(--display);letter-spacing:-.03em;margin-left:4px}
+.sv-mock{position:absolute;right:clamp(260px,30vw,430px);top:50%;width:210px;translate:0 -50%;rotate:-5deg;pointer-events:none;opacity:0;scale:.8;transition:opacity .35s,scale .45s cubic-bezier(.3,1.5,.5,1);z-index:3}
+.sv-row.is-on h3{translate:16px 0;color:var(--forest)}
+.sv-row.is-on .sv-mock{opacity:1;scale:1}
+.sv-note{margin:22px 0 0;font:500 15px/1.4 var(--ui)}
+/* mocks dos serviços */
+.mk{background:#fff;border-radius:18px;box-shadow:0 24px 50px -16px rgba(0,0,0,.4);overflow:hidden;color:#202124;font-family:var(--ui)}
+.mk-site{border-radius:26px;border:7px solid #111;width:150px;margin-left:auto}
+.mk-site img{display:block;width:100%;height:92px;object-fit:cover}
+.mk-site div{padding:9px 9px 11px}
+.mk-site b{display:block;font:800 11px/1.2 var(--ui)}
+.mk-site span{display:block;font-size:8.5px;color:#5f6368;margin:3px 0 7px}
+.mk-site i{display:block;background:#25d366;color:#fff;font:700 8.5px/1 var(--ui);font-style:normal;text-align:center;padding:6px;border-radius:999px}
+.mk-logo{aspect-ratio:1;display:grid;place-items:center;background:var(--cream);padding:18px}
+.mk-logo div{width:100%;aspect-ratio:1;border-radius:50%;background:#b5472b;color:#fff3dc;display:grid;place-items:center;text-align:center;font:400 22px/.9 var(--display);letter-spacing:-.03em;border:5px double #fff3dc}
+.mk-logo small{display:block;font:600 9px/1 var(--ui);letter-spacing:.2em;margin-top:6px}
+.mk-post header{display:flex;align-items:center;gap:7px;padding:8px 10px;font:700 10px/1 var(--ui)}
+.mk-post header i{width:20px;height:20px;border-radius:50%;background:linear-gradient(45deg,#feda75,#d62976,#4f5bd5)}
+.mk-post img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.mk-post p{margin:0;padding:8px 10px 11px;font:500 9.5px/1.35 var(--ui)}
+.mk-agenda{padding:12px}
+.mk-agenda b{display:block;font:800 12px/1 var(--ui);margin-bottom:9px}
+.mk-agenda span{display:flex;justify-content:space-between;font:600 10px/1 var(--ui);padding:7px 8px;border-radius:8px;background:#f1f3f4;margin-top:5px}
+.mk-agenda span.taken{background:var(--lime);color:var(--forest)}
+
+/* ===================== MANIFESTO (.mf-) ===================== */
+.mf{background:var(--cream);color:var(--pomar-ink);padding:clamp(100px,11vw,170px) 0}
+.mf-grid{display:grid;grid-template-columns:1.35fr .65fr;gap:clamp(36px,6vw,90px);align-items:center}
+.mf-block + .mf-block{margin-top:clamp(36px,4vw,56px)}
+.mf .sx-eyebrow{background:var(--pomar-ink);color:var(--butter)}
+.mf-text{margin:18px 0 0;font:600 clamp(26px,2.9vw,42px)/1.22 var(--ui);letter-spacing:-.03em}
+.mf-text mark{background:linear-gradient(transparent 58%,var(--lime) 58%) no-repeat 0 0/100% 100%;color:inherit;padding:0 .08em}
+html.js .mf-text mark{background-size:0 100%;transition:background-size 1s cubic-bezier(.2,.8,.2,1) .25s}
+html.js .rv.on .mf-text mark,html.js .mf-block.on mark{background-size:100% 100%}
+.mf-photo{position:relative;margin:0}
+.mf-photo img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:28px;rotate:3deg;box-shadow:0 30px 60px -24px rgba(67,55,0,.55)}
+.mf-photo .ui-chip{position:absolute;left:-28px;bottom:48px;rotate:-4deg}
+.mf-photo .ui-chip.top{left:auto;right:-18px;top:36px;bottom:auto;rotate:5deg}
+
+/* ===================== PERGUNTAS (.fq-) ===================== */
+.fq{background:var(--butter);color:var(--pomar-ink);padding:clamp(90px,10vw,150px) 0}
+.fq-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(36px,6vw,90px);align-items:start}
+.fq h2{font-size:clamp(60px,7vw,108px)}
+.fq-capi{position:relative;margin-top:clamp(30px,4vw,56px);width:min(260px,60%)}
+.fq-capi img{display:block;width:100%;height:auto;rotate:-6deg}
+.fq-capi span{position:absolute;right:-40%;top:-12%;background:#fff;color:var(--pomar-ink);font:700 16px/1.2 var(--ui);padding:12px 16px;border-radius:18px 18px 18px 4px;box-shadow:var(--shadow-ui);rotate:4deg;white-space:nowrap}
+.fq-list{display:grid;gap:12px}
+.fq-item{background:#fff;border-radius:22px;box-shadow:0 1px 2px rgba(67,55,0,.08);transition:box-shadow .3s}
+.fq-item[open]{box-shadow:0 18px 40px -20px rgba(67,55,0,.45)}
+.fq-item summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 26px;font:700 clamp(18px,1.6vw,21px)/1.3 var(--ui);letter-spacing:-.02em}
+.fq-item summary::-webkit-details-marker{display:none}
+.fq-item summary i{flex:none;width:34px;height:34px;border-radius:50%;background:var(--pomar-yellow);display:grid;place-items:center;font-style:normal;font:500 24px/1 var(--ui);transition:rotate .3s,background .3s}
+.fq-item[open] summary i{rotate:45deg;background:var(--lime)}
+.fq-item p{margin:0;padding:0 26px 24px;font:500 17px/1.55 var(--ui);color:#5a4f1a;max-width:56ch}
+
+/* ===================== FECHAMENTO (.fim-) ===================== */
+.fim{position:relative;color:#fff;text-align:center;min-height:min(820px,100vh);display:grid;place-items:center;padding:clamp(120px,12vw,170px) 0 clamp(90px,10vw,140px);isolation:isolate}
+.fim-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.fim::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(5,46,19,.55),rgba(0,0,0,.35) 45%,rgba(5,46,19,.85))}
+.fim h2{font-size:clamp(68px,10vw,168px);max-width:12ch;margin:0 auto clamp(28px,3vw,44px)}
+.fim p{margin:0 0 30px;font:500 18px/1.4 var(--ui);opacity:.9}
+.faixa.fim-faixa{z-index:6;background:#2b2a22}
+.faixa.fim-faixa .band{rotate:3deg;background:var(--lime);color:var(--forest)}
+.faixa.fim-faixa .track{animation-direction:reverse}
+
+/* ===================== RODAPÉ (.rod-) ===================== */
+.rod{background:var(--forest-dk);color:var(--cream);padding:34px 0 calc(34px + env(safe-area-inset-bottom))}
+.rod .sx-in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px}
+.rod .logo{color:var(--cream)}
+.rod .logo img{width:44px}
+.rod .logo b{font-size:28px}.rod .logo small{font-size:12px}
+.rod nav{display:flex;gap:24px;font:500 15px/1 var(--ui)}
+.rod nav a{text-decoration:none;opacity:.8}
+.rod p{margin:0;font:500 14px/1 var(--ui);opacity:.6;width:100%}
+
+/* ===================== RESPONSIVO ===================== */
+@media (max-width:900px){
+  .cf-grid,.mf-grid,.fq-grid{grid-template-columns:1fr}
+  .cf-side{position:static}
+  .cf-steps{display:none}
+  .cf-shot figcaption{display:block;margin-top:34px}
+  .cf-shot figcaption h3{font:700 22px/1.2 var(--ui);text-transform:none;letter-spacing:-.02em;margin:0 0 6px}
+  .cf-shot figcaption p{margin:0;font:500 16px/1.5 var(--ui);color:rgba(255,250,240,.78)}
+  html.js .cf-shot:not(.is-on){scale:1;filter:none}
+  .cf-shot:nth-child(odd),.cf-shot:nth-child(even){rotate:0deg}
+  .cf-shot .ui-chip,.cf-shot:nth-child(even) .ui-chip{rotate:0deg;left:14px;right:auto}
+  .mp{min-height:0;display:block}
+  .mp-map{position:relative;height:440px}
+  .mp-store{left:16px;top:24px;width:230px}
+  .mp-store img{height:100px}
+  .mp-wrap{padding:0 16px 56px;margin-top:-90px}
+  .sv-row{grid-template-columns:1fr;gap:10px}
+  .sv-row h3{white-space:normal;font-size:clamp(36px,10vw,56px)}
+  .sv-price{justify-self:start}
+  .cf-shot .cf-n,.cf-shot:nth-child(even) .cf-n{left:auto;right:12px;bottom:auto;top:-22px;width:56px;height:56px;font-size:34px}
+  .cf-shot .ui-chip,.cf-shot:nth-child(even) .ui-chip{max-width:calc(100% - 90px);overflow:hidden;text-overflow:ellipsis}
+  .fq{padding-bottom:112px}
+  .sv-mock{display:none}
+  .mf-photo{max-width:420px}
+  .mf-photo .ui-chip{left:8px}
+  .mf-photo .ui-chip.top{right:8px}
+  .fq-capi{width:150px}
+  .fq-capi span{right:auto;left:110%;top:0}
 }
-@media (max-width:600px){
-  .brand{font-size:24px}.brand b{width:36px;height:36px}
-  .nav .go{display:none}
-  .hero .main{padding:40px 22px 36px}
-  .hero h1{-webkit-text-stroke:2px var(--ink);text-shadow:4px 5px 0 var(--ink);font-size:clamp(56px,17vw,80px);max-width:none;padding-right:84px}
-  .hero .free{right:10px;top:10px}
-  .hero .free .burst{width:96px;height:96px;font-size:22px}
-  .balloon{margin:30px 0 28px}
-  .btn{width:100%}
-  .steps,.cards{grid-template-columns:1fr;gap:34px}
-  .step,.duo .why,.scene{rotate:0deg}
-  .card .price .burst{width:116px;height:116px}
-  .card .price{margin-bottom:-20px}
-  .final{padding:56px 18px 60px}
-  .final .pow{display:none}
-  :root{--shadow:5px 5px 0 var(--ink)}
+@media (max-width:520px){
+  .ui-chip{font-size:13px;padding:8px 12px}
+  .sv-price{padding:10px 13px;font-size:13px}
+  .sv-price b{font-size:20px}
+  .fq-item summary{padding:18px 18px}
+  .fq-item p{padding:0 18px 20px}
+  .rod nav{gap:16px}
 }
+@media (prefers-reduced-motion:reduce){.mp-pulse{animation:none;opacity:0}}
 </style>
 </head>
 <body>
@@ -291,94 +367,199 @@ html.js .pop.on{opacity:1;scale:1}
   </div></div>
 </div>
 
-<main class="wrap">
+<main>
 
-<!-- ============ COMO FUNCIONA ============ -->
-<section class="sec" id="como">
-  <div class="sec-title pop"><h2>Como funciona</h2></div>
-  <div class="steps">
-    <div class="panel step pop">
-      <span class="caption">Manda sua localização.</span><span class="num">1</span>
-      <svg viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="#111" stroke-width="4" stroke-linejoin="round"><ellipse cx="48" cy="86" rx="20" ry="5" fill="#111" opacity=".15" stroke="none"/><path d="M48 84C34 66 24 54 24 38a24 24 0 0 1 48 0c0 16-10 28-24 46Z" fill="#ff1e1e"/><circle cx="48" cy="38" r="10" fill="#ffd400"/></svg>
-      <p>A gente te mostra as lojas perto de você que não aparecem no Google.</p>
+<!-- ============ COMO FUNCIONA (.cf-) ============ -->
+<section class="sx cf" id="como">
+  <div class="sx-in cf-grid">
+    <div class="cf-side">
+      <span class="sx-eyebrow rv">Do sofá até o Pix</span>
+      <h2 class="rv">Como funciona</h2>
+      <ol class="cf-steps">
+        <li class="cf-step is-on" data-step="0"><b>1</b><div><h3>Manda sua localização.</h3><p>A gente te mostra as lojas perto de você que não aparecem no Google.</p></div></li>
+        <li class="cf-step" data-step="1"><b>2</b><div><h3>Escolhe uma loja.</h3><p>Em poucos minutos você recebe o site dela pronto, com endereço, horário, fotos e botão de WhatsApp.</p></div></li>
+        <li class="cf-step" data-step="2"><b>3</b><div><h3>Mostra pro dono.</h3><p>Você recebe um preço sugerido e uma mensagem pronta. Mostra o site no celular e combina o valor.</p></div></li>
+        <li class="cf-step" data-step="3"><b>4</b><div><h3>Recebe.</h3><p>O dono te paga direto no Pix.</p></div></li>
+      </ol>
+      <div class="cf-cta rv"><a class="btn-wa" data-wa href="#"><img src="/assets/icon-whatsapp.svg" width="24" height="24" alt="">Começar no WhatsApp</a></div>
     </div>
-    <div class="panel step pop">
-      <span class="caption">Escolhe uma loja.</span><span class="num">2</span>
-      <svg viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="#111" stroke-width="4" stroke-linejoin="round"><rect x="18" y="40" width="60" height="42" fill="#fff"/><path d="M14 24h68l-4 18H18Z" fill="#ff1e1e"/><path d="M33 24l-3 18M48 24v18M63 24l3 18"/><rect x="26" y="54" width="20" height="16" fill="#1b3bff"/><rect x="54" y="54" width="16" height="28" fill="#ffd400"/></svg>
-      <p>Em poucos minutos você recebe o site dela pronto, com endereço, horário, fotos e botão de WhatsApp.</p>
-    </div>
-    <div class="panel step pop">
-      <span class="caption">Mostra pro dono.</span><span class="num">3</span>
-      <svg viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="#111" stroke-width="4" stroke-linejoin="round"><rect x="28" y="10" width="40" height="76" rx="7" fill="#111"/><rect x="33" y="18" width="30" height="58" rx="2" fill="#fff"/><rect x="37" y="23" width="22" height="10" fill="#ff1e1e" stroke-width="3"/><path d="M37 41h22M37 49h16M37 57h20" stroke-width="3"/><rect x="40" y="64" width="16" height="7" fill="#ffd400" stroke-width="3"/><path d="M76 24l8-6M78 36h9M76 48l8 6" stroke-linecap="round"/></svg>
-      <p>Você recebe um preço sugerido e uma mensagem pronta. Mostra o site no celular e combina o valor.</p>
-    </div>
-    <div class="panel step pop">
-      <span class="caption">Recebe.</span><span class="num">4</span>
-      <svg viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="#111" stroke-width="4" stroke-linejoin="round"><circle cx="54" cy="58" r="26" fill="#ffd400"/><circle cx="54" cy="58" r="18" stroke-width="3"/><text x="54" y="66" text-anchor="middle" font-family="Bangers,Impact,sans-serif" font-size="22" fill="#111" stroke="none">R$</text><circle cx="32" cy="34" r="20" fill="#ffd400"/><circle cx="32" cy="34" r="13" stroke-width="3"/><text x="32" y="41" text-anchor="middle" font-family="Bangers,Impact,sans-serif" font-size="17" fill="#111" stroke="none">R$</text><path d="M78 14l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="#ff1e1e" stroke-width="2.5"/></svg>
-      <p>O dono te paga direto no Pix.</p>
+    <div class="cf-shots">
+      <figure class="cf-shot is-on" data-step="0">
+        <img src="/assets/img/celular.webp" width="1280" height="853" alt="Mão segurando o celular com o WhatsApp aberto numa calçada do bairro" loading="lazy" decoding="async">
+        <span class="ui-chip">📍 Rua Dias da Cruz, Méier</span><span class="cf-n">1</span>
+        <figcaption><h3>Manda sua localização.</h3><p>A gente te mostra as lojas perto de você que não aparecem no Google.</p></figcaption>
+      </figure>
+      <figure class="cf-shot" data-step="1">
+        <img src="/assets/img/padaria.webp" width="1280" height="853" alt="Padaria de esquina com toldo listrado e balcão de pães" loading="lazy" decoding="async">
+        <span class="ui-chip"><span class="dot"></span>Padaria Lamego · sem site</span><span class="cf-n">2</span>
+        <figcaption><h3>Escolhe uma loja.</h3><p>Em poucos minutos você recebe o site dela pronto, com endereço, horário, fotos e botão de WhatsApp.</p></figcaption>
+      </figure>
+      <figure class="cf-shot" data-step="2">
+        <img src="/assets/img/salao.webp" width="1280" height="853" alt="Salão de beleza de bairro com a dona atendendo uma cliente" loading="lazy" decoding="async">
+        <span class="ui-chip"><span>Proposta<small>Site com cardápio</small></span><strong>R$&nbsp;350</strong></span><span class="cf-n">3</span>
+        <figcaption><h3>Mostra pro dono.</h3><p>Você recebe um preço sugerido e uma mensagem pronta. Mostra o site no celular e combina o valor.</p></figcaption>
+      </figure>
+      <figure class="cf-shot" data-step="3">
+        <img src="/assets/img/chaveiro.webp" width="1280" height="853" alt="Chaveiro trabalhando na banca dele na calçada" loading="lazy" decoding="async">
+        <span class="ui-chip"><span class="ok">✓</span>Pix recebido · R$&nbsp;350</span><span class="cf-n">4</span>
+        <figcaption><h3>Recebe.</h3><p>O dono te paga direto no Pix.</p></figcaption>
+      </figure>
     </div>
   </div>
 </section>
 
-<!-- ============ O QUE VOCÊ PODE OFERECER ============ -->
-<section class="sec">
-  <div class="sec-title pop"><h2>O que você pode oferecer pra loja</h2></div>
-  <div class="cards">
-    <article class="panel card pop"><header><h3>Site</h3></header><p>Endereço, horário, fotos, cardápio e botão de WhatsApp.</p><div class="burst-wrap price"><div class="burst">a partir de<span>R$&nbsp;150</span></div></div></article>
-    <article class="panel card pop"><header><h3>Logo e cores</h3></header><p>Pra loja que só tem a placa da fachada.</p><div class="burst-wrap price"><div class="burst">a partir de<span>R$&nbsp;100</span></div></div></article>
-    <article class="panel card pop"><header><h3>Posts da semana</h3></header><p>Imagens e legendas prontas pro Instagram da loja.</p><div class="burst-wrap price"><div class="burst">a partir de<span>R$&nbsp;150</span></div></div></article>
-    <article class="panel card pop"><header><h3>Sistema simples</h3></header><p>Agenda pro salão, pedidos pra lanchonete. A gente vê do que os clientes reclamam no Google e faz o que resolve.</p><div class="burst-wrap price"><div class="burst">a partir de<span>R$&nbsp;300</span></div></div></article>
+<!-- ============ MAPA (.mp-) ============ -->
+<section class="sx mp" id="mapa" aria-label="Lojas sem site no Méier">
+  <svg class="mp-map" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <image href="/assets/img/mapa-meier.svg" width="1440" height="900"/>
+    <circle class="mp-pulse" cx="470" cy="470" r="372" fill="#1A73E8" fill-opacity=".14"/>
+    <g><g transform="translate(447.8 471.2) scale(.8)"><g class="mp-pin" style="--i:0"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(442.2 504.5) scale(.8)"><g class="mp-pin" style="--i:1"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(515.5 496.0) scale(.8)"><g class="mp-pin" style="--i:2"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(506.2 427.6) scale(.8)"><g class="mp-pin" style="--i:3"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(448.1 525.5) scale(.8)"><g class="mp-pin" style="--i:4"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(449.2 533.9) scale(.8)"><g class="mp-pin" style="--i:5"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(394.1 489.7) scale(.8)"><g class="mp-pin" style="--i:6"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(514.5 403.7) scale(.8)"><g class="mp-pin" style="--i:7"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(529.6 406.2) scale(.8)"><g class="mp-pin" style="--i:8"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(553.4 420.6) scale(.8)"><g class="mp-pin" style="--i:9"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(527.9 388.8) scale(.8)"><g class="mp-pin" style="--i:10"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(517.0 374.5) scale(.8)"><g class="mp-pin" style="--i:11"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(385.7 538.8) scale(.8)"><g class="mp-pin" style="--i:12"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(528.6 371.1) scale(.8)"><g class="mp-pin" style="--i:13"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(535.1 366.1) scale(.8)"><g class="mp-pin" style="--i:14"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(562.9 388.1) scale(.8)"><g class="mp-pin" style="--i:15"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(375.8 383.7) scale(.8)"><g class="mp-pin" style="--i:16"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(588.9 419.8) scale(.8)"><g class="mp-pin" style="--i:17"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(570.5 386.2) scale(.8)"><g class="mp-pin" style="--i:18"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(350.0 524.5) scale(.8)"><g class="mp-pin" style="--i:19"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(542.4 358.0) scale(.8)"><g class="mp-pin" style="--i:20"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(426.2 332.2) scale(.8)"><g class="mp-pin" style="--i:21"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(555.0 349.4) scale(.8)"><g class="mp-pin" style="--i:22"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(592.2 382.2) scale(.8)"><g class="mp-pin" style="--i:23"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(327.2 534.8) scale(.8)"><g class="mp-pin" style="--i:24"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(320.5 521.9) scale(.8)"><g class="mp-pin" style="--i:25"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(542.1 328.5) scale(.8)"><g class="mp-pin" style="--i:26"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(526.4 316.5) scale(.8)"><g class="mp-pin" style="--i:27"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(579.1 346.7) scale(.8)"><g class="mp-pin" style="--i:28"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(596.7 604.9) scale(.8)"><g class="mp-pin" style="--i:29"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(613.1 335.1) scale(.8)"><g class="mp-pin" style="--i:30"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(603.0 324.9) scale(.8)"><g class="mp-pin" style="--i:31"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(627.5 351.6) scale(.8)"><g class="mp-pin" style="--i:32"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(615.7 328.2) scale(.8)"><g class="mp-pin" style="--i:33"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(632.2 346.9) scale(.8)"><g class="mp-pin" style="--i:34"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(608.9 320.2) scale(.8)"><g class="mp-pin" style="--i:35"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(637.2 345.7) scale(.8)"><g class="mp-pin" style="--i:36"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(623.7 325.1) scale(.8)"><g class="mp-pin" style="--i:37"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(273.4 558.5) scale(.8)"><g class="mp-pin" style="--i:38"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(619.8 313.9) scale(.8)"><g class="mp-pin" style="--i:39"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(645.1 342.1) scale(.8)"><g class="mp-pin" style="--i:40"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(646.6 331.8) scale(.8)"><g class="mp-pin" style="--i:41"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(636.1 314.0) scale(.8)"><g class="mp-pin" style="--i:42"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(657.2 322.1) scale(.8)"><g class="mp-pin" style="--i:43"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(671.5 334.4) scale(.8)"><g class="mp-pin" style="--i:44"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(711.8 384.0) scale(.8)"><g class="mp-pin" style="--i:45"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(734.2 419.7) scale(.8)"><g class="mp-pin" style="--i:46"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(745.4 419.7) scale(.8)"><g class="mp-pin" style="--i:47"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(161.1 456.8) scale(.8)"><g class="mp-pin" style="--i:48"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(159.8 553.8) scale(.8)"><g class="mp-pin" style="--i:49"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(144.2 537.7) scale(.8)"><g class="mp-pin" style="--i:50"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(145.4 544.1) scale(.8)"><g class="mp-pin" style="--i:51"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(634.5 160.9) scale(.8)"><g class="mp-pin" style="--i:52"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g><g transform="translate(127.5 608.3) scale(.8)"><g class="mp-pin" style="--i:53"><path d="M0 0C-3 -6 -10 -11 -10 -19A10 10 0 1 1 10 -19C10 -11 3 -6 0 0Z" fill="#D0EC1A" stroke="#07401A" stroke-width="1.5"/><circle cx="0" cy="-19" r="3.6" fill="#07401A"/></g></g></g>
+  </svg>
+  <div class="mp-store">
+    <img src="/assets/img/padaria.webp" width="1280" height="853" alt="" loading="lazy" decoding="async">
+    <div><b>Padaria Lamego</b><span>Padaria · 90 m de você</span><i class="red">sem site</i><i class="gray">não aparece no Google</i><a data-wa href="#">Fazer o site</a></div>
   </div>
-  <p class="cards-note pop">Preços sugeridos. O valor final você combina com o dono.</p>
-</section>
-
-<!-- ============ PRA QUEM É / POR QUE A LOJA PRECISA ============ -->
-<section class="sec" id="sobre">
-  <div class="duo">
-    <div class="panel who pop">
-      <h2>Pra quem é</h2>
-      <p>Pra quem conhece o próprio bairro e quer uma renda extra. Não precisa saber programar nem ter computador: a parte técnica é com a gente.</p>
-    </div>
-    <div class="panel why pop">
-      <h2>Por que a loja precisa</h2>
-      <p>Muita loja de bairro só vende pra quem passa na porta. Quem procura no Google ou no Maps não encontra, e compra em outro lugar. Com um site, ela aparece pra quem procura.</p>
+  <div class="mp-wrap">
+    <div class="mp-card rv">
+      <span class="sx-eyebrow">Rua Dias da Cruz, Méier</span>
+      <h2>54 lojas sem site perto de você.</h2>
+      <p>Num raio de 600 m, 54 lojas não têm site no mapa. Quem procura não acha. No seu bairro tem outras esperando.</p>
+      <a class="btn-wa dark" data-wa href="#"><img src="/assets/icon-whatsapp.svg" width="24" height="24" alt="">Ver as lojas perto de mim</a>
+      <small>Dados do OpenStreetMap, sem contar redes e franquias.</small>
     </div>
   </div>
 </section>
 
-<!-- ============ PERGUNTAS FREQUENTES ============ -->
-<section class="sec" id="faq">
-  <div class="sec-title pop"><h2>Perguntas frequentes</h2></div>
-  <div class="faq">
-    <div class="qa pop"><p class="q">Preciso saber programar?</p><p class="a">Não. A gente faz o site. Você escolhe a loja, confere o resultado e conversa com o dono.</p></div>
-    <div class="qa pop"><p class="q">Quanto custa pra usar?</p><p class="a">Nada pra começar.</p></div>
-    <div class="qa pop"><p class="q">Quanto eu ganho?</p><p class="a">O que você combinar com o dono. Cada trabalho vem com um preço sugerido.</p></div>
-    <div class="qa pop"><p class="q">E se o dono não quiser?</p><p class="a">O site fica só como prévia, fora do Google. Você pode tentar outra loja.</p></div>
-    <div class="qa pop"><p class="q">O site fica no ar de verdade?</p><p class="a">Fica, num endereço próprio. Quando o dono compra, a faixa de prévia sai.</p></div>
-    <div class="qa pop"><p class="q">Funciona em qualquer bairro?</p><p class="a">Funciona em qualquer lugar do Brasil onde tenha loja sem site.</p></div>
+<!-- ============ O QUE VOCÊ PODE OFERECER (.sv-) ============ -->
+<section class="sx sv" id="servicos">
+  <img class="raio-sv" src="/assets/raio-hero.svg" width="4714" height="3867" alt="" aria-hidden="true">
+  <div class="sx-in">
+    <h2 class="rv">O que você pode oferecer pra loja</h2>
+    <ul class="sv-list">
+      <li class="sv-row rv">
+        <h3>Site</h3><p>Endereço, horário, fotos, cardápio e botão de WhatsApp.</p><span class="sv-price">a partir de <b>R$&nbsp;150</b></span>
+        <div class="sv-mock" aria-hidden="true"><div class="mk mk-site"><img src="/assets/img/padaria.webp" alt="" loading="lazy"><div><b>Padaria Lamego</b><span>Aberta hoje · 6h às 20h</span><i>Pedir pelo WhatsApp</i></div></div></div>
+      </li>
+      <li class="sv-row rv">
+        <h3>Logo e cores</h3><p>Pra loja que só tem a placa da fachada.</p><span class="sv-price">a partir de <b>R$&nbsp;100</b></span>
+        <div class="sv-mock" aria-hidden="true"><div class="mk mk-logo"><div><span>Lamego<small>padaria · 1987</small></span></div></div></div>
+      </li>
+      <li class="sv-row rv">
+        <h3>Posts da semana</h3><p>Imagens e legendas prontas pro Instagram da loja.</p><span class="sv-price">a partir de <b>R$&nbsp;150</b></span>
+        <div class="sv-mock" aria-hidden="true"><div class="mk mk-post"><header><i></i>padarialamego</header><img src="/assets/img/padaria.webp" alt="" loading="lazy"><p><b>padarialamego</b> Pão na chapa saindo agora. Passa aqui 🥖</p></div></div>
+      </li>
+      <li class="sv-row rv">
+        <h3>Sistema simples</h3><p>Agenda pro salão, pedidos pra lanchonete. A gente vê do que os clientes reclamam no Google e faz o que resolve.</p><span class="sv-price">a partir de <b>R$&nbsp;300</b></span>
+        <div class="sv-mock" aria-hidden="true"><div class="mk mk-agenda"><b>Salão da Cida · sábado</b><span>09:00<em>livre</em></span><span class="taken">10:00<em>Marina</em></span><span>11:00<em>livre</em></span><span class="taken">14:00<em>Rose</em></span></div></div>
+      </li>
+    </ul>
+    <p class="sv-note rv">Preços sugeridos. O valor final você combina com o dono.</p>
   </div>
 </section>
 
-<!-- ============ FECHAMENTO ============ -->
-<section class="panel final pop">
-  <div class="burst-wrap pow" aria-hidden="true"><div class="burst">Pow!</div></div>
-  <h2>Começa pela loja da sua rua.</h2>
-  <a class="btn" data-wa href="#"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4Z"/></svg>Começar no WhatsApp</a>
+<!-- ============ MANIFESTO · PRA QUEM É / POR QUE A LOJA PRECISA (.mf-) ============ -->
+<section class="sx mf" id="sobre">
+  <div class="sx-in mf-grid">
+    <div>
+      <div class="mf-block rv">
+        <span class="sx-eyebrow">Pra quem é</span>
+        <p class="mf-text">Pra quem conhece o próprio bairro e quer uma <mark>renda extra</mark>. Não precisa saber programar nem ter computador: <mark>a parte técnica é com a gente</mark>.</p>
+      </div>
+      <div class="mf-block rv">
+        <span class="sx-eyebrow">Por que a loja precisa</span>
+        <p class="mf-text">Muita loja de bairro <mark>só vende pra quem passa na porta</mark>. Quem procura no Google ou no Maps não encontra, e compra em outro lugar. Com um site, <mark>ela aparece pra quem procura</mark>.</p>
+      </div>
+    </div>
+    <figure class="mf-photo rv">
+      <img src="/assets/img/jovem.webp" width="900" height="1350" alt="Jovem sorrindo com o celular na mão numa rua de comércio do bairro" loading="lazy" decoding="async">
+      <span class="ui-chip top"><span class="ok">✓</span>Site da padaria no ar</span>
+      <span class="ui-chip"><span class="ok">✓</span><span>Pix recebido<small>Padaria Lamego · R$ 350</small></span></span>
+    </figure>
+  </div>
+</section>
+
+<!-- ============ PERGUNTAS FREQUENTES (.fq-) ============ -->
+<section class="sx fq" id="faq">
+  <div class="sx-in fq-grid">
+    <div>
+      <h2 class="rv">Perguntas frequentes</h2>
+      <div class="fq-capi rv"><img src="/assets/logo-capivara.svg" width="53" height="51" alt=""><span>Pergunta aí!</span></div>
+    </div>
+    <div class="fq-list">
+      <details class="fq-item rv" open><summary>Preciso saber programar?<i aria-hidden="true">+</i></summary><p>Não. A gente faz o site. Você escolhe a loja, confere o resultado e conversa com o dono.</p></details>
+      <details class="fq-item rv"><summary>Quanto custa pra usar?<i aria-hidden="true">+</i></summary><p>Nada pra começar.</p></details>
+      <details class="fq-item rv"><summary>Quanto eu ganho?<i aria-hidden="true">+</i></summary><p>O que você combinar com o dono. Cada trabalho vem com um preço sugerido.</p></details>
+      <details class="fq-item rv"><summary>E se o dono não quiser?<i aria-hidden="true">+</i></summary><p>O site fica só como prévia, fora do Google. Você pode tentar outra loja.</p></details>
+      <details class="fq-item rv"><summary>O site fica no ar de verdade?<i aria-hidden="true">+</i></summary><p>Fica, num endereço próprio. Quando o dono compra, a faixa de prévia sai.</p></details>
+      <details class="fq-item rv"><summary>Funciona em qualquer bairro?<i aria-hidden="true">+</i></summary><p>Funciona em qualquer lugar do Brasil onde tenha loja sem site.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FECHAMENTO (.fim-) ============ -->
+<div class="faixa fim-faixa" aria-hidden="true">
+  <div class="band"><div class="track">
+    <span>COMEÇA PELA LOJA DA SUA RUA • SEU BAIRRO PRECISA DE VOCÊ •</span><span>COMEÇA PELA LOJA DA SUA RUA • SEU BAIRRO PRECISA DE VOCÊ •</span><span>COMEÇA PELA LOJA DA SUA RUA • SEU BAIRRO PRECISA DE VOCÊ •</span>
+    <span>COMEÇA PELA LOJA DA SUA RUA • SEU BAIRRO PRECISA DE VOCÊ •</span><span>COMEÇA PELA LOJA DA SUA RUA • SEU BAIRRO PRECISA DE VOCÊ •</span><span>COMEÇA PELA LOJA DA SUA RUA • SEU BAIRRO PRECISA DE VOCÊ •</span>
+  </div></div>
+</div>
+<section class="sx fim">
+  <img class="fim-bg" src="/assets/img/rua-wide.webp" width="1920" height="1280" alt="" loading="lazy" decoding="async">
+  <div class="sx-in">
+    <h2 class="rv">Começa pela loja da sua rua.</h2>
+    <a class="btn-wa rv" data-wa href="#"><img src="/assets/icon-whatsapp.svg" width="24" height="24" alt="">Começar no WhatsApp</a>
+  </div>
 </section>
 
 </main>
 
-<footer><div class="wrap">heroidobairro.com.br · Feito no Rio</div></footer>
+<!-- ============ RODAPÉ (.rod-) ============ -->
+<footer class="rod">
+  <div class="sx-in">
+    <a class="logo" href="#" aria-label="Herói do Bairro"><img src="/assets/logo-capivara.svg" width="53" height="51" alt=""><span><b>herói</b><small>do bairro</small></span></a>
+    <nav aria-label="Rodapé"><a href="#como">Como funciona</a><a href="#sobre">Sobre</a><a href="#faq">FAQ</a><a data-wa href="#">WhatsApp</a></nav>
+    <p>heroidobairro.com.br · Feito no Rio</p>
+  </div>
+</footer>
 
 <script>
 // Número e mensagem inicial do WhatsApp (todos os botões usam isto).
 const WA = { phone: "5521923696556", text: "Oi! Quero ser herói do meu bairro 🦸" };
 document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA.phone}?text=${encodeURIComponent(WA.text)}`);
-// Painéis aparecem com um "pop" ao rolar (só quando html.js está ligado).
+
+// Mapa: no celular, recorta em volta do "você" (o ponto azul fica em 470,470).
+(function(){
+  const svg = document.querySelector(".mp-map"); if (!svg) return;
+  const mq = matchMedia("(max-width:900px)");
+  const set = () => svg.setAttribute("viewBox", mq.matches ? "150 170 640 640" : "0 0 1440 900");
+  set(); mq.addEventListener ? mq.addEventListener("change", set) : mq.addListener(set);
+})();
+
 if (document.documentElement.classList.contains("js")) {
-  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("on"); io.unobserve(e.target); } }), { threshold: .12 });
-  document.querySelectorAll(".pop").forEach((el, i) => { el.style.transitionDelay = (i % 4) * 80 + "ms"; io.observe(el); });
+  // Revela blocos ao rolar.
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("on"); io.unobserve(e.target); } }), { threshold: .15 });
+  document.querySelectorAll(".rv, .mp").forEach(el => io.observe(el));
+
+  // Como funciona: a foto no meio da tela acende o passo correspondente.
+  const shots = [...document.querySelectorAll(".cf-shot")], steps = [...document.querySelectorAll(".cf-step")];
+  const sio = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    const n = e.target.dataset.step;
+    shots.forEach(s => s.classList.toggle("is-on", s.dataset.step === n));
+    steps.forEach(s => s.classList.toggle("is-on", s.dataset.step === n));
+  }), { rootMargin: "-45% 0px -45% 0px" });
+  shots.forEach(s => sio.observe(s));
+
+  // Serviços: a linha no meio da tela (ou com o mouse em cima) mostra o mock.
+  const rows = [...document.querySelectorAll(".sv-row")];
+  const on = r => rows.forEach(x => x.classList.toggle("is-on", x === r));
+  const rio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) on(e.target); }), { rootMargin: "-48% 0px -48% 0px" });
+  rows.forEach(r => { rio.observe(r); r.addEventListener("mouseenter", () => on(r)); });
+} else {
+  // Sem animação: tudo aceso.
+  document.querySelectorAll(".cf-step,.cf-shot").forEach(el => el.classList.add("is-on"));
 }
 </script>
 </body>
+
 </html>
