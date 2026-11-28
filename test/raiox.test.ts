@@ -1,6 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import type { Business } from "../src/places.ts";
-import { checkSite, classify, instagramHandle, plainRaioX } from "../src/raiox.ts";
+import { checkSite, classify, fromModel, instagramHandle, plainRaioX } from "../src/raiox.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -47,13 +47,36 @@ test("plain raio-x picks the strongest front from the facts", () => {
 	expect(plainRaioX(complaint, 0, own, "salaodaana")).toBe(
 		[
 			"*1. Salão da Ana*",
-			"🎨 6 fotos no Google, 1 postada pelo próprio negócio",
-			"🌐 site próprio (salaodaana.com.br), não adaptado ao celular, sem botão de WhatsApp",
-			"📸 @salaodaana",
-			"⭐ 3,9 (40), 1 reclamação entre as avaliações em destaque",
-			"👉 Sistema interno: resolver o que os clientes reclamam",
-		].join("\n"),
+			"🎨 *Identidade visual*\n- 6 fotos no Google\n- 1 postada pelo próprio negócio",
+			"🌐 *Site*\n- site próprio (salaodaana.com.br)\n- não adaptado ao celular\n- sem botão de WhatsApp",
+			"📸 *Instagram*\n- @salaodaana",
+			"⭐ *Avaliações*\n- 3,9 (40 avaliações)\n- 1 reclamação entre as avaliações em destaque",
+			"👉 *Oportunidade*\n- *Sistema interno*: resolver o que os clientes reclamam",
+		].join("\n\n"),
 	);
-	expect(plainRaioX(b, 1, { kind: "none" })).toEndWith("👉 Site: endereço, horário, fotos e WhatsApp num lugar só");
-	expect(plainRaioX(b, 2, own)).toEndWith("👉 Posts: o negócio não aparece no Instagram");
+	expect(plainRaioX(b, 1, { kind: "none" })).toEndWith("- *Site*: endereço, horário, fotos e WhatsApp num lugar só");
+	expect(plainRaioX(b, 2, own)).toEndWith("- *Posts*: o negócio não aparece no Instagram");
+});
+
+test("model JSON → layout; off-shape → undefined (plain fallback)", () => {
+	const json = JSON.stringify({
+		identidade: ["painel com logo KiSucos", "paredes amarelas."],
+		site: ["não tem site"],
+		instagram: ["não encontrado"],
+		avaliacoes: ["4,0 (16 avaliações)", "elogiam: pratos fartos", "reclamam: cobrança errada"],
+		oportunidade: { vertente: "Sistema interno", porque: "cobrança errada no caixa gerou 1 estrela." },
+	});
+	expect(fromModel(2, "KiSucos", "Aqui está:\n```json\n" + json + "\n```")).toBe(
+		[
+			"*3. KiSucos*",
+			"🎨 *Identidade visual*\n- painel com logo KiSucos\n- paredes amarelas",
+			"🌐 *Site*\n- não tem site",
+			"📸 *Instagram*\n- não encontrado",
+			"⭐ *Avaliações*\n- 4,0 (16 avaliações)\n- elogiam: pratos fartos\n- reclamam: cobrança errada",
+			"👉 *Oportunidade*\n- *Sistema interno*: cobrança errada no caixa gerou 1 estrela",
+		].join("\n\n"),
+	);
+	expect(fromModel(0, "X", "não é json")).toBeUndefined();
+	expect(fromModel(0, "X", JSON.stringify({ ...JSON.parse(json), oportunidade: { vertente: "Marketing" } }))).toBeUndefined();
+	expect(fromModel(0, "X", JSON.stringify({ ...JSON.parse(json), site: [] }))).toBeUndefined();
 });

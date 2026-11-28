@@ -1,7 +1,7 @@
 // Raio-x of one nearby business across the 4 fronts: visual identity (Google
 // photos, read by the model), website (classified + fetched), Instagram (handle
 // only: found in the site link or page) and Google reviews (up to 5 samples).
-// Facts are gathered in code; the model only writes the 6 lines from them.
+// Facts are gathered in code; the model only writes the bullets (JSON), the layout is ours.
 
 import type { Env } from "./db.ts";
 import { type ChatMessage, complete } from "./llm.ts";
@@ -97,44 +97,75 @@ function siteLine(site: Site): string {
 /** The raio-x from facts alone: used without OPENROUTER_API_KEY and when the model fails. */
 export function plainRaioX(b: Business, i: number, site: Site, instagram?: string): string {
 	const photos = b.photoCount
-		? `${b.photoCount} fotos no Google, ${b.ownerPhotos ? `${b.ownerPhotos} ${b.ownerPhotos > 1 ? "postadas" : "postada"} pelo próprio negócio` : "todas de clientes"}`
-		: "sem fotos no Google";
+		? [`${b.photoCount} fotos no Google`, b.ownerPhotos ? `${b.ownerPhotos} ${b.ownerPhotos > 1 ? "postadas" : "postada"} pelo próprio negócio` : "todas de clientes"]
+		: ["sem fotos no Google"];
 	const bad = complaints(b);
 	const reviews = b.rating
-		? `${b.rating.toFixed(1).replace(".", ",")} (${b.reviews ?? 0})${bad.length ? `, ${bad.length} reclamação${bad.length > 1 ? "ões" : ""} entre as avaliações em destaque` : ""}`
-		: "sem avaliações no Google";
+		? [
+				`${b.rating.toFixed(1).replace(".", ",")} (${b.reviews ?? 0} avaliações)`,
+				...(bad.length ? [`${bad.length} reclamação${bad.length > 1 ? "ões" : ""} entre as avaliações em destaque`] : []),
+			]
+		: ["sem avaliações no Google"];
 	const pick =
 		site.kind === "none" || site.kind === "social"
-			? "Site: endereço, horário, fotos e WhatsApp num lugar só"
+			? ["Site", "endereço, horário, fotos e WhatsApp num lugar só"]
 			: bad.length
-				? "Sistema interno: resolver o que os clientes reclamam"
+				? ["Sistema interno", "resolver o que os clientes reclamam"]
 				: !instagram
-					? "Posts: o negócio não aparece no Instagram"
-					: "Identidade visual: padronizar logo e cores";
-	return [
-		`*${i + 1}. ${b.name}*`,
-		`🎨 ${photos}`,
-		`🌐 ${siteLine(site)}`,
-		`📸 ${instagram ? `@${instagram}` : "Instagram não encontrado"}`,
-		`⭐ ${reviews}`,
-		`👉 ${pick}`,
-	].join("\n");
+					? ["Posts", "o negócio não aparece no Instagram"]
+					: ["Identidade visual", "padronizar logo e cores"];
+	return raioXText(i, b.name, [
+		["🎨", "Identidade visual", photos],
+		["🌐", "Site", siteLine(site).split(", ")],
+		["📸", "Instagram", [instagram ? `@${instagram}` : "não encontrado"]],
+		["⭐", "Avaliações", reviews],
+		["👉", "Oportunidade", [`*${pick[0]}*: ${pick[1]}`]],
+	]);
+}
+
+/** WhatsApp layout: bold title, then each front as an emoji + bold heading with bullets, a blank line between. */
+export function raioXText(i: number, name: string, sections: [emoji: string, title: string, bullets: string[]][]): string {
+	return [`*${i + 1}. ${name}*`, ...sections.map(([e, t, items]) => [`${e} *${t}*`, ...items.map((x) => `- ${x}`)].join("\n"))].join("\n\n");
 }
 
 const PROMPT = `Você faz o raio-x de um comércio de bairro para o herói, a pessoa que vai ajudar esse negócio com IA.
 Recebe fatos coletados (site, Instagram, nota e avaliações do Google) e algumas fotos do negócio no Google.
 
-Responda exatamente 6 linhas, formatação de WhatsApp, nada antes nem depois:
-*{número}. {nome}*
-🎨 Identidade visual: o que as fotos mostram de logo, letreiro, fachada, cores e embalagem. Concreto, até 14 palavras. Sem fotos, diga isso.
-🌐 Site: resuma o fato do site, sem contradizer os fatos. Até 12 palavras.
-📸 Instagram: "@perfil encontrado" se veio um perfil (não sabemos a frequência de posts), senão "não encontrado".
-⭐ Avaliações: nota e quantidade, o que elogiam e do que reclamam (das avaliações dadas). Até 18 palavras.
-👉 Oportunidade: UMA das 4 vertentes (Identidade visual, Site, Posts, Sistema interno), a de caso mais forte, e por quê. Até 15 palavras.
+Responda em JSON, nada antes nem depois:
+{"identidade": [...], "site": [...], "instagram": [...], "avaliacoes": [...], "oportunidade": {"vertente": "...", "porque": "..."}}
+
+Cada lista tem de 1 a 3 tópicos curtos (até 10 palavras cada), sem ponto final:
+- identidade: o que as fotos mostram de logo, letreiro, fachada, cores e embalagem. Concreto. Sem fotos, diga isso.
+- site: o fato do site, sem contradizer os fatos (ex.: "não tem site", "só telefone e horário no Google").
+- instagram: "@perfil encontrado" se veio um perfil (não sabemos a frequência de posts), senão "não encontrado".
+- avaliacoes: primeiro "nota (quantidade avaliações)", depois "elogiam: ..." e "reclamam: ..." (das avaliações dadas; omita o que não houver).
+- oportunidade: a vertente é UMA de "Identidade visual", "Site", "Posts", "Sistema interno", a de caso mais forte; "porque" em até 15 palavras.
 
 Regras: só use os fatos e o que está visível nas fotos. Não invente nomes, números, posts nem reclamações. Português do Brasil, direto, decimais com vírgula (4,6).`;
 
-/** One business, 6 lines. Never throws: falls back to the plain version. */
+const VERTENTES = ["Identidade visual", "Site", "Posts", "Sistema interno"];
+
+/** The model's JSON → the WhatsApp layout. Undefined when it's not the expected shape. */
+export function fromModel(i: number, name: string, raw: string): string | undefined {
+	try {
+		const j = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+		const list = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().replace(/\.$/, "")) : []);
+		const sections: [string, string, string[]][] = [
+			["🎨", "Identidade visual", list(j.identidade)],
+			["🌐", "Site", list(j.site)],
+			["📸", "Instagram", list(j.instagram)],
+			["⭐", "Avaliações", list(j.avaliacoes)],
+		];
+		const v = j.oportunidade?.vertente;
+		if (sections.some(([, , xs]) => !xs.length) || !VERTENTES.includes(v)) return;
+		const why = typeof j.oportunidade.porque === "string" ? j.oportunidade.porque.trim().replace(/\.$/, "") : "";
+		return raioXText(i, name, [...sections, ["👉", "Oportunidade", [why ? `*${v}*: ${why}` : `*${v}*`]]]);
+	} catch {
+		return;
+	}
+}
+
+/** One business. Never throws: falls back to the plain version. */
 export async function raioX(env: Env, b: Business, i: number): Promise<string> {
 	const { site, instagram } = await checkSite(b.website);
 	if (!env.OPENROUTER_API_KEY) return plainRaioX(b, i, site, instagram);
@@ -166,7 +197,8 @@ export async function raioX(env: Env, b: Business, i: number): Promise<string> {
 	];
 	try {
 		const text = await complete(env, messages, { maxTokens: 2_000, timeoutMs: 15_000 }); // thinking counts against max_tokens
-		if (text?.includes("👉")) return text;
+		const out = text && fromModel(i, b.name, text);
+		if (out) return out;
 		console.warn("raio-x off format", { name: b.name, text: text?.slice(0, 300) });
 	} catch (err) {
 		console.error("raio-x model failed", { name: b.name, err: String(err) });

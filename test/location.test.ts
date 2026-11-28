@@ -57,7 +57,14 @@ test("webhook: location → message read + reverse geocode → agent text", asyn
 		{ direction: "out", text: SEARCHING_DONE },
 		{
 			direction: "out",
-			text: "*1. Padaria da Esquina*\n🎨 sem fotos no Google\n🌐 sem site\n📸 Instagram não encontrado\n⭐ sem avaliações no Google\n👉 Site: endereço, horário, fotos e WhatsApp num lugar só",
+			text: [
+				"*1. Padaria da Esquina*",
+				"🎨 *Identidade visual*\n- sem fotos no Google",
+				"🌐 *Site*\n- sem site",
+				"📸 *Instagram*\n- não encontrado",
+				"⭐ *Avaliações*\n- sem avaliações no Google",
+				"👉 *Oportunidade*\n- *Site*: endereço, horário, fotos e WhatsApp num lugar só",
+			].join("\n\n"),
 		}, // raio-x from facts: no OPENROUTER_API_KEY
 		{ direction: "out", text: PICK_ONE },
 	]);

@@ -85,7 +85,7 @@ test("reply: a location greets, lists 5 nearby businesses (photo when there is o
 	const list = out.slice(1, done);
 	const raios = out.slice(done + 1, -1).map((m) => ("text" in m ? m.text : ""));
 	expect(raios.map((t) => t.split("\n")[0])).toEqual(["*1. Negócio 2*", "*2. Negócio 3*", "*3. Negócio 4*", "*4. Negócio 5*", "*5. Negócio 6*"]);
-	expect(raios[1]).toContain("🎨 sem fotos no Google"); // Negócio 3 has no photos
+	expect(raios[1]).toContain("🎨 *Identidade visual*\n- sem fotos no Google"); // Negócio 3 has no photos
 	expect(list.length).toBe(5);
 	expect(list.map((m) => ("image" in m ? m.caption : m.text).split("\n")[0])).toEqual([
 		"*1. Negócio 2* · 220 m",
