@@ -51,7 +51,7 @@ test("plain raio-x picks the strongest front from the facts", () => {
 			"🌐 *Site*\n- site próprio (salaodaana.com.br)\n- não adaptado ao celular\n- sem botão de WhatsApp",
 			"📸 *Instagram*\n- https://instagram.com/salaodaana\n- link no site do negócio",
 			"⭐ *Avaliações*\n- 3,9 (40 avaliações)\n- 1 reclamação entre as avaliações em destaque",
-			"👉 *Oportunidade*\n- *Sistema interno*: resolver o que os clientes reclamam",
+			"👉 *Oportunidade*\n- *Identidade visual*: padronizar logo e cores",
 		].join("\n\n"),
 	);
 	expect(plainRaioX(b, 1, { kind: "none" })).toEndWith("- *Site*: endereço, horário, fotos e WhatsApp num lugar só");
@@ -64,7 +64,7 @@ test("model JSON → layout; off-shape → undefined (plain fallback)", () => {
 		site: ["não tem site"],
 		instagram: ["não encontrado"],
 		avaliacoes: ["4,0 (16 avaliações)", "elogiam: pratos fartos", "reclamam: cobrança errada"],
-		oportunidade: { vertente: "Sistema interno", porque: "cobrança errada no caixa gerou 1 estrela." },
+		oportunidade: { vertente: "Site", porque: "sem site, ninguém acha o cardápio." },
 	});
 	expect(fromModel(2, "KiSucos", "Aqui está:\n```json\n" + json + "\n```")).toBe(
 		[
@@ -73,7 +73,7 @@ test("model JSON → layout; off-shape → undefined (plain fallback)", () => {
 			"🌐 *Site*\n- não tem site",
 			"📸 *Instagram*\n- não encontrado",
 			"⭐ *Avaliações*\n- 4,0 (16 avaliações)\n- elogiam: pratos fartos\n- reclamam: cobrança errada",
-			"👉 *Oportunidade*\n- *Sistema interno*: cobrança errada no caixa gerou 1 estrela",
+			"👉 *Oportunidade*\n- *Site*: sem site, ninguém acha o cardápio",
 		].join("\n\n"),
 	);
 	expect(fromModel(0, "X", "não é json")).toBeUndefined();
