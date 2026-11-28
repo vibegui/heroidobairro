@@ -30,8 +30,8 @@ export interface Intent {
 const PROMPT = `Você classifica a mensagem de um usuário de WhatsApp do Herói do Bairro (ele escolhe um comércio do bairro, a gente gera o site dele, e ele vende o site pro dono). Responda SÓ um objeto JSON:
 {"action": "...", "business_index"?: n, "query"?: "...", "type"?: true, "package"?: "5"|"10"|"50"|"100", "price"?: n, "said"?: "..."}
 Ações:
-- make_site: quer o site de um negócio da ÚLTIMA LISTA ("faz o 2", "faz o mais1 café tb", "quero a padaria", "pode fazer esse"). business_index = número dele na lista. Se o negócio não está na lista, use search_name.
-- search_name: quer achar/fazer o site de um negócio que NÃO está na lista, pelo nome (query = nome + bairro/cidade se disse), ou um tipo de negócio ("padarias no Leblon": query = "padaria, Leblon", type = true).
+- make_site: quer que a gente FAÇA o site de um negócio ("faz o 2", "faz o mais1 café tb", "quero a padaria", "pode fazer esse"). Se ele está na ÚLTIMA LISTA: business_index = número dele na lista. Se não está: sem business_index, query = o nome (+ bairro/cidade se disse).
+- search_name: quer só procurar/ver um negócio pelo nome (query = nome + bairro/cidade se disse), ou um tipo de negócio ("padarias no Leblon": query = "padaria, Leblon", type = true).
 - search_nearby_again: quer buscar de novo / outros negócios perto da localização que já mandou.
 - kit: quer saber como vender, o que falar com o dono, o kit de venda.
 - proposal: quer a proposta / o PDF pra mostrar pro dono.
@@ -70,7 +70,7 @@ export async function route(
 		const j = JSON.parse(out!.slice(out!.indexOf("{"), out!.lastIndexOf("}") + 1)) as Intent;
 		console.log("router", { action: j.action, ms: Date.now() - started });
 		if (!ACTIONS.includes(j.action)) return null;
-		if (j.action === "make_site" && !ctx.found[Number(j.business_index) - 1]) return j.query ? { ...j, action: "search_name" } : null;
+		if (j.action === "make_site" && !ctx.found[Number(j.business_index) - 1] && !j.query?.trim()) return null; // not on the list and no name
 		if (j.action === "search_name" && !j.query?.trim()) return null;
 		return j;
 	} catch (err) {
@@ -99,7 +99,9 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 	};
 	switch (intent.action) {
 		case "make_site":
-			await reply(env, text, history, send, { ...who, pick: intent.business_index });
+			// On the list: the pick. Not on it: search the name near the last location, one clear match → the site.
+			if (found[Number(intent.business_index) - 1]) await reply(env, text, history, send, { ...who, pick: Number(intent.business_index) });
+			else await reply(env, text, history, send, { ...who, search: { query: intent.query!.trim(), kind: "name", make: true } });
 			return true;
 		case "search_name":
 			await reply(env, text, history, send, { ...who, search: { query: intent.query!.trim(), kind: intent.type ? "type" : "name" } });

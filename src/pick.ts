@@ -11,6 +11,17 @@ export async function saveNearby(db: D1Database, contact: string, found: Busines
 		.run();
 }
 
+/**
+ * A by-name search adds its results IN FRONT of the saved list instead of replacing it (Gui picked Florir by
+ * name, the list became just Florir, and "faz o mais1 café" later found nothing). New ones first, so the shown
+ * list's numbers (1..k) still map to the same rows; same name once; capped.
+ */
+export async function addNearby(db: D1Database, contact: string, found: Business[], max = 12) {
+	const names = new Set(found.map((b) => norm(b.name)));
+	const kept = (await loadNearby(db, contact)).filter((b) => !names.has(norm(b.name)));
+	await saveNearby(db, contact, [...found, ...kept].slice(0, max));
+}
+
 export async function loadNearby(db: D1Database, contact: string): Promise<Business[]> {
 	const { results } = await db.prepare(`SELECT businesses FROM nearby WHERE contact = ?`).bind(contact).all<{ businesses: string }>();
 	try {
@@ -38,7 +49,7 @@ const norm = (s: string) =>
  */
 const ACTION = /\b(faz|faca|fazer|monta|montar|gera|gerar|cria|criar|quero|bora|manda|agora|tambem|tb)\b/;
 
-export function pickedNumber(text: string, found: Business[], asked: boolean): number | undefined {
+export function pickedNumber(text: string, found: Business[], asked: boolean, isIt = found.length === 1): number | undefined {
 	const inRange = (n?: number) => (n && n >= 1 && n <= found.length ? n : undefined);
 	const tap = tapped(text);
 	if (tap) {
@@ -54,8 +65,8 @@ export function pickedNumber(text: string, found: Business[], asked: boolean): n
 	if (!asked) return whole >= 0 && ACTION.test(t) ? whole + 1 : undefined;
 	const typed = /^(?:(?:quero|escolho|vou de|pode ser)\s+)?(?:(?:o|a)\s+)?(?:(?:numero|n|opcao)\s+)?(\d)$/.exec(t)?.[1];
 	if (typed) return inRange(Number(typed));
-	// One result ("É esse?", the search by name): a yes picks it.
-	if (found.length === 1 && /^(sim|s|isso|esse|e esse|esse mesmo|isso mesmo|e sim|pode ser|bora|exato|quero|confirmo)( mesmo| sim| ai| esse)*$/.test(t)) return 1;
+	// One result ("É esse?", the search by name: it's row 1 of the saved list): a yes picks it.
+	if (isIt && /^(sim|s|isso|esse|e esse|esse mesmo|isso mesmo|e sim|pode ser|bora|exato|quero|confirmo)( mesmo| sim| ai| esse)*$/.test(t)) return 1;
 	// The name: typed whole ("o cantinho da angelica"), or a unique part of it ("angelica", 4+ letters).
 	if (whole >= 0) return whole + 1;
 	if (t.length < 4) return;

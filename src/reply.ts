@@ -1,8 +1,8 @@
 import { balance, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
-import { loadNearby, pickedNumber, saveNearby, siteInput, tapped } from "./pick.ts";
-import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, searchByName, searchNearby } from "./places.ts";
+import { addNearby, loadNearby, pickedNumber, saveNearby, siteInput, tapped } from "./pick.ts";
+import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, namesMatch, searchByName, searchNearby } from "./places.ts";
 import { saveBrand, withBrand } from "./brand.ts";
 import { type Instagram, quickRaioX, raioXWithInstagram } from "./raiox.ts";
 import { proposalPrep, sendProposal } from "./proposal.ts";
@@ -32,9 +32,10 @@ Primeiro passo: antes de falar de qualquer negócio, peça a localização da pe
 - A localização chega como uma mensagem "[localização enviada: bairro, cidade, UF · rua · lat, lng]" (ou "[localização digitada: endereço achado · lat, lng]", quando a pessoa digitou CEP, endereço ou bairro e o sistema achou o lugar).
 - Na localização digitada, a saudação diz o lugar achado, com rua e número se houver, bairro e cidade (sem UF nem CEP), ex.: "Achei a Rua das Flores, 10, em Padre Miguel, Rio de Janeiro! 🎉 Vou procurar alguns negócios aí por perto 🔎". Num CEP: "Achei o CEP 18111-160, na Vila Vasques, em Votorantim! …". E termina com "Se não for aí, me manda o CEP." Endereço sem cidade pode ter caído na cidade errada. Responda só com uma ou duas frases: celebre onde a pessoa está, pelo nome do bairro, e diga que vai procurar alguns negócios ali perto. Ex.: "Que legal, você está na Tijuca! 🎉 Vou procurar alguns negócios aí por perto 🔎". Sem pergunta e sem listar nada: o sistema manda a lista logo em seguida. Nunca repita as coordenadas. Se vier "[localização enviada, mas não deu pra ler as coordenadas]", peça o bairro e a cidade por texto.
 - Os negócios aparecem no histórico como mensagens suas: primeiro "Achei uns negócios aqui perto…", depois uma mensagem por negócio (até 3), com foto, o título ("*1. Nome* · 180 m") e o raio-x dele (🎨 identidade visual, 🌐 site, 📸 Instagram, ⭐ avaliações, 👉 oportunidade). Depois vem "Qual desses você quer ajudar?".
-- A escolha chega como "[escolheu o negócio 3: 3. KiSucos]" (toque na lista do WhatsApp), ou digitada pelo número ou nome. Quando a pessoa escolher, confirme o negócio e a oportunidade do raio-x dele em uma ou duas frases, e diga que você já está montando uma prévia do site dele, que chega aqui em instantes. Não mande link nem diga que o site está pronto: o sistema manda o link logo depois. Se ela escrever antes do raio-x chegar, diga que você está estudando esses negócios e já volta.
+- A escolha chega como "[escolheu o negócio 3: 3. KiSucos]" (toque na lista do WhatsApp), ou digitada pelo número ou nome. Quando a mensagem dela vier com "[sistema: o site de … está sendo gerado agora]", confirme o negócio e a oportunidade do raio-x dele em uma ou duas frases, e diga que a prévia do site chega aqui em instantes. Não mande link nem diga que o site está pronto: o sistema manda o link logo depois. Se ela escrever antes do raio-x chegar, diga que você está estudando esses negócios e já volta.
 - O link chega no histórico como mensagem sua ("Pronto! 🦸 … já tem site no ar: …"). Daí em diante, ajude a pessoa a levar a prévia pro dono (o que falar, como mostrar). Ajustes no site ainda não dá pra fazer por aqui: se pedirem, diga que essa parte vem em breve. Pra montar o site de outro negócio da lista, é só a pessoa pedir ("faz o da padaria também") ou tocar nele na lista.
 - Nunca invente oportunidades, nem nomes, notas ou dados de negócios que não estejam no histórico.
+- MUITO IMPORTANTE: quem faz as coisas (site, proposta, kit, Pix, busca) é o sistema, e ele mesmo avisa quando faz. Sem o marcador "[sistema: … sendo gerado agora]" na mensagem, NUNCA diga "já estou montando", "tô gerando", "vou mandar", "fechado, vamos com…": nada está sendo feito e seria mentira. Se a pessoa pediu o site de um negócio que você está vendo aqui, use o marcador de busca "[buscar negócio: …]" (abaixo) pra achar o negócio; se não sabe qual é, pergunte o nome.
 
 Busca pelo nome ou pelo tipo: você CONSEGUE procurar negócios no Google Maps pelo nome ou pelo tipo. Nunca diga que não consegue, e nunca peça pra pessoa copiar endereço, telefone ou horário do Google Maps: a busca traz isso.
 - Quando a pessoa disser qual negócio quer ajudar (o nome, com ou sem o bairro), ou pedir pra você procurar um que ela já citou, responda com uma frase curta e, na última linha, o marcador "[buscar negócio: nome, bairro, cidade]" (só o que você sabe; o bairro e a cidade podem vir da localização ou da conversa). Ex.: "Deixa comigo! Vou procurar o Gajos d'Ouro 🔎\n[buscar negócio: Gajos d'Ouro, Ipanema, Rio de Janeiro]".
@@ -130,7 +131,7 @@ export interface Who {
 	origin?: string;
 	/** The intent router (router.ts) already knows: make the site of list item `pick`, or search this name/type. */
 	pick?: number;
-	search?: { query: string; kind: "name" | "type" };
+	search?: { query: string; kind: "name" | "type"; make?: boolean }; // make: the hero asked for the site, not to look
 }
 
 /**
@@ -218,6 +219,13 @@ async function byName(env: Env, name: string, kind: "name" | "type", history: Me
 		return null;
 	});
 	if (!found) return send({ text: "Opa, a busca falhou agora. Me manda o nome de novo daqui a pouco?" });
+	// "Faz o site do X" and X isn't on the list: one clear match → straight to the site, no "é esse?".
+	const asked = name.split(",")[0]!;
+	if (who?.search?.make && kind === "name" && found.length && (found.length === 1 || namesMatch(found[0]!.name, asked))) {
+		await addNearby(env.DB, who.contact, [found[0]!]);
+		await pickSite(env, history.at(-1)?.text ?? name, history, send, { ...who, pick: 1, search: undefined });
+		return;
+	}
 	if (!found.length) {
 		// Back to the agent, so it asks in its own words (and the marker can't loop: no new search here).
 		const note = `[busca: nada encontrado para "${name}"]`;
@@ -232,7 +240,8 @@ async function byName(env: Env, name: string, kind: "name" | "type", history: Me
 		const raio = await raios[i]!;
 		await send(b.photoUrl ? { image: b.photoUrl, caption: card(b, i, raio, CAPTION_MAX) } : { text: card(b, i, raio, Infinity) });
 	}
-	if (who) await saveNearby(env.DB, who.contact, found).catch((err) => console.error("save nearby failed", { err: String(err) }));
+	// Added in front of the saved list, not over it: the businesses shown before stay pickable.
+	if (who) await addNearby(env.DB, who.contact, found).catch((err) => console.error("save nearby failed", { err: String(err) }));
 	await send(pickList(found, found.length === 1 ? IS_IT : PICK_ONE));
 	await saveBrands(env, found, full);
 }
@@ -250,7 +259,7 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 	const lastOut = [...history].reverse().find((m) => m.direction === "out");
 	const asked = !!lastOut && (lastOut.text.startsWith(PICK_ONE) || lastOut.text.startsWith(IS_IT));
 	const found = await loadNearby(env.DB, who.contact);
-	const n = who.pick && found[who.pick - 1] ? who.pick : pickedNumber(text, found, asked);
+	const n = who.pick && found[who.pick - 1] ? who.pick : pickedNumber(text, found, asked, !!lastOut?.text.startsWith(IS_IT));
 	if (!n) {
 		if (!tapped(text)) return false; // "não sei", "me fala mais do 2": the agent answers
 		await send({ text: "Essa lista ficou velha aqui 😅 Me manda a localização de novo que eu busco os negócios de novo 🔎" });
@@ -266,7 +275,10 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 		(err) => ({ ok: false as const, err }),
 	);
 	const prep = proposalPrep(env, b); // rivals + copy for the proposal, while the site is made
-	const confirm = await chat(env, text, history);
+	// The only place the agent may say it's building: the marker says the site really is being made (see SYSTEM).
+	const building = `[sistema: o site de ${b.name} está sendo gerado agora]`;
+	const last = history.at(-1);
+	const confirm = await chat(env, text, last?.direction === "in" ? [...history.slice(0, -1), { ...last, text: `${last.text}\n${building}` }] : history);
 	if (confirm) await send({ text: confirm });
 	const r = await site;
 	if (r.ok) {
