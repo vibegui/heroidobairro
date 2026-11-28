@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage } from "./db.ts";
+import { dev } from "./dev.ts";
 import { handleMcp } from "./mcp.ts";
 import { reply } from "./reply.ts";
 import { inboundText, markRead, sendText, toE164, verifySignature } from "./tyxter.ts";
@@ -15,6 +16,9 @@ app.get("/health", (c) =>
 		mcpAuth: !!c.env.MCP_AUTH_TOKEN,
 	}),
 );
+
+// Agent playground for local dev (404 unless DEV_CHAT=1 on localhost).
+app.route("/dev", dev);
 
 // Tyxter: answer 2xx fast (10s deadline, never redirects), at-least-once delivery,
 // 20 consecutive failures disable the endpoint. So: verify, dedupe, ack, work in waitUntil.

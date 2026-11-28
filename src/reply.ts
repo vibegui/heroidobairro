@@ -1,7 +1,7 @@
 import type { Env, Message } from "./db.ts";
 
 // OpenRouter model id; override with the OPENROUTER_MODEL var without a code change.
-const DEFAULT_MODEL = "anthropic/claude-opus-5.5";
+export const DEFAULT_MODEL = "anthropic/claude-opus-5.5";
 const ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 
 // Frozen: anything volatile (dates, names) goes in the messages, so the prefix caches.

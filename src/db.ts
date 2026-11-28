@@ -7,6 +7,7 @@ export interface Env {
 	MCP_AUTH_TOKEN?: string;
 	OPENROUTER_API_KEY?: string;
 	OPENROUTER_MODEL?: string;
+	DEV_CHAT?: string;
 }
 
 export interface Message {
