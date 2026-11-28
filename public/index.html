@@ -394,6 +394,7 @@ html:not(.js) .cf-step h3{color:#f3efe2}
 .mp-map .maplibregl-ctrl-attrib a{color:var(--ios-3)}
 .mp-map .maplibregl-cooperative-gesture-screen{font:500 15px var(--ios)}
 /* você: ponto azul do iOS */
+.mp:not([data-mode="voce"]) .mp-me{display:none}
 .mp-me{width:18px;height:18px;border-radius:50%;background:var(--ios-blue);border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.25)}
 .mp-me::before{content:"";position:absolute;inset:-16px;border-radius:50%;background:rgba(10,132,255,.2);animation:mpHalo 2.6s ease-out infinite;z-index:-1}
 @keyframes mpHalo{0%{transform:scale(.55);opacity:1}100%{transform:scale(1.5);opacity:0}}
@@ -425,28 +426,31 @@ html:not(.js) .cf-step h3{color:#f3efe2}
 .mp-wrap{position:relative;z-index:2;max-width:1280px;width:100%;margin:0 auto;padding:var(--sec-pad) clamp(16px,4vw,56px);display:flex;align-items:center;justify-content:flex-end;pointer-events:none}
 .mp-grab{display:none}
 /* painel: branding da landing (creme, MEDIO VINTAGE + Inter, Forest) */
-.mp-card{pointer-events:auto;width:min(390px,100%);background:#f6ebd2;border-radius:12px;padding:28px 28px 22px;box-shadow:0 1px 0 rgba(67,55,0,.08),0 18px 40px -22px rgba(30,24,0,.45);font-family:var(--ui);color:#1d1b16}
+.mp-card{pointer-events:auto;width:min(390px,100%);background:#fff;border-radius:12px;padding:28px 28px 22px;box-shadow:0 1px 0 rgba(0,0,0,.05),0 18px 40px -22px rgba(30,24,0,.45);font-family:var(--ui);color:#1d1b16}
 .mp-card h2{margin:0;font:800 clamp(25px,2vw,29px)/1.1 var(--ui);text-transform:none;letter-spacing:-.03em;color:#1d1b16;text-wrap:balance}
-.mp-card h2 .mp-n{display:block;font:400 clamp(64px,5.6vw,84px)/.86 var(--display);letter-spacing:-.04em;color:var(--forest);margin-bottom:6px;font-variant-numeric:tabular-nums}
-.mp-card p{margin:10px 0 20px;font:400 15.5px/1.5 var(--ui);color:rgba(29,27,22,.65)}
+.mp-card h2 .mp-n{display:block;font:400 clamp(64px,5.6vw,84px)/.86 var(--display);letter-spacing:-.04em;color:var(--forest);margin-bottom:6px;font-variant-numeric:tabular-nums;transition:opacity .3s}
+.mp-card.is-busy h2 .mp-n{opacity:.4}
+.mp-sub{display:flex;align-items:center;gap:8px;margin:10px 0 20px;font:400 15.5px/1.5 var(--ui);color:rgba(29,27,22,.65)}
+.mp-card.is-busy .mp-sub::before{content:"";width:14px;height:14px;flex:none;border-radius:50%;border:2px solid rgba(7,64,26,.18);border-top-color:var(--forest);animation:mpSpin .8s linear infinite}
+@keyframes mpSpin{to{transform:rotate(360deg)}}
+.mp-go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:0 0 10px;padding:15px 20px;border:0;border-radius:999px;background:var(--forest);color:#fff;font:600 16.5px/1 var(--ui);cursor:pointer;transition:transform .15s,box-shadow .15s}
+.mp-go:hover{transform:translateY(-1px);box-shadow:0 6px 0 rgba(7,64,26,.16)}
+.mp-go svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.mp-go svg .f{fill:currentColor;stroke:none}
+.mp-go[hidden],.mp-other[hidden]{display:none}
 .mp-cep{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid rgba(29,27,22,.16);border-radius:8px;padding:0 6px 0 12px;transition:border-color .2s}
 .mp-cep:focus-within{border-color:var(--forest)}
 .mp-cep svg{width:16px;height:16px;flex:none;fill:none;stroke:rgba(29,27,22,.45);stroke-width:2.2;stroke-linecap:round}
 .mp-cep input{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:11px 0;font:400 16px var(--ui);color:#1d1b16}
 .mp-cep input::placeholder{color:rgba(29,27,22,.45)}
 .mp-cep button{border:0;background:transparent;color:var(--forest);font:700 14.5px var(--ui);cursor:pointer;padding:8px 8px}
-.mp-loc{display:inline-flex;align-items:center;gap:7px;margin:14px 0 0;padding:4px 0;border:0;background:none;color:var(--forest);font:600 14.5px/1 var(--ui);cursor:pointer;text-decoration:underline;text-decoration-color:rgba(7,64,26,.25);text-underline-offset:4px}
-.mp-loc svg{width:15px;height:15px;flex:none;fill:var(--forest)}
-.mp-loc:hover{text-decoration-color:var(--forest)}
+.mp-other{display:inline-block;margin:12px 0 0;padding:2px 0;border:0;background:none;color:var(--forest);font:600 14px/1.2 var(--ui);cursor:pointer;text-decoration:underline;text-decoration-color:rgba(7,64,26,.3);text-underline-offset:4px}
 .mp-st:empty{display:none}
-.mp-st{display:block;margin:14px 0 0;font:400 13.5px/1.45 var(--ui);color:rgba(29,27,22,.65)}
-.mp-st.is-busy{display:flex;align-items:center;gap:8px}
-.mp-st.is-busy::before{content:"";width:14px;height:14px;flex:none;border-radius:50%;border:2px solid rgba(7,64,26,.18);border-top-color:var(--forest);animation:mpSpin .8s linear infinite}
-@keyframes mpSpin{to{transform:rotate(360deg)}}
-.mp-st.is-err{color:#a1260f}
-.mp-card .btn-wa{width:100%;justify-content:center;margin-top:20px;background:var(--forest);color:#f6ebd2;font:600 17px/1 var(--ui);padding:16px 22px;gap:10px}
-.mp-card .btn-wa img{width:22px;filter:brightness(0) invert(94%) sepia(13%) saturate(400%) hue-rotate(345deg)}
-.mp-card .btn-wa:hover{box-shadow:0 6px 0 rgba(7,64,26,.18)}
+.mp-st{margin:12px 0 0;font:400 13.5px/1.45 var(--ui);color:rgba(29,27,22,.65)}
+.mp-st.is-err{color:rgba(29,27,22,.65)}
+.mp-card .mp-wa{width:100%;justify-content:center;margin-top:16px;background:transparent;color:var(--forest);border:1.5px solid rgba(7,64,26,.28);font:600 15.5px/1 var(--ui);padding:13px 20px;gap:9px}
+.mp-card .mp-wa img{width:20px;filter:brightness(0) saturate(100%) invert(17%) sepia(36%) saturate(1500%) hue-rotate(105deg)}
+.mp-card .mp-wa:hover{border-color:var(--forest);box-shadow:none}
 .mp-card small{display:block;margin-top:12px;font:400 11.5px/1.4 var(--ui);color:rgba(29,27,22,.45);text-align:center}
 
 @media (max-width:900px){
@@ -460,7 +464,7 @@ html:not(.js) .cf-step h3{color:#f3efe2}
   .mp-card h2{font-size:24px}
   .mp-card h2 .mp-n{font-size:60px}
 }
-@media (prefers-reduced-motion:reduce){.mp-me::before{animation:none}.mp-place,.mp-hot.is-in{animation:none}.mp-st.is-busy::before{animation-duration:2.4s}}
+@media (prefers-reduced-motion:reduce){.mp-me::before{animation:none}.mp-place,.mp-hot.is-in{animation:none}.mp-card.is-busy .mp-sub::before{animation-duration:2.4s}}
 
 /* ===================== SERVIÇOS (.sv-) =====================
    Só os nomes, grandes. A prévia fica num lugar fixo à direita (palco
@@ -750,13 +754,13 @@ html:not(.js) .cf-step h3{color:#f3efe2}
   <div class="mp-wrap">
     <div class="mp-card rv">
       <div class="mp-grab" aria-hidden="true"></div>
-      <h2><span class="mp-n" id="mp-n">145</span> lojas sem site perto de&nbsp;você</h2>
-      <p id="mp-where">Num raio de 600&nbsp;m, em&nbsp;Copacabana.</p>
+      <h2><span class="mp-n" id="mp-n">145</span> <span id="mp-t">lojas sem site em&nbsp;Copacabana</span></h2>
+      <p class="mp-sub" id="mp-where">Um exemplo: num raio de 600&nbsp;m da Av.&nbsp;Atlântica.</p>
+      <button class="mp-go" id="mp-loc" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6" class="f"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Ver as lojas do meu bairro</button>
       <form class="mp-cep" id="mp-cep"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="mp-q" type="text" autocomplete="postal-code" placeholder="CEP ou bairro" aria-label="CEP ou bairro"><button type="submit">Buscar</button></form>
-      <button class="mp-loc" id="mp-loc" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.7 2.3a1 1 0 0 0-1.1-.2L3 9.4a1 1 0 0 0 .1 1.9l7.3 2.3 2.3 7.3a1 1 0 0 0 1.9.1l7.3-17.6a1 1 0 0 0-.2-1.1Z"/></svg>Usar minha localização</button>
+      <button class="mp-other" id="mp-other" type="button" hidden>Ver outro bairro</button>
       <p class="mp-st" id="mp-st" role="status"></p>
-      <a class="btn-wa dark" data-wa href="#"><img src="/assets/icon-whatsapp.svg" width="24" height="24" alt="">Ver as lojas perto de mim</a>
-      <small>Dados do OpenStreetMap, sem contar redes e&nbsp;franquias.</small>
+      <a class="btn-wa mp-wa" data-wa href="#"><img src="/assets/icon-whatsapp.svg" width="24" height="24" alt="">Começar no WhatsApp</a>
     </div>
   </div>
 </section>
@@ -875,7 +879,27 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
   const R = 600, ML = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl";
   const OVERPASS = ["https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
   const $ = id => document.getElementById(id);
-  const st = (t, err, busy) => { const el = $("mp-st"); el.textContent = t || ""; el.classList.toggle("is-err", !!err); el.classList.toggle("is-busy", !!busy && !!t); };
+  const st = (t, err) => { const el = $("mp-st"); el.textContent = t || ""; el.classList.toggle("is-err", !!err); };
+  // Estados do painel, sempre honestos sobre de onde é o número:
+  // exemplo (Copacabana, sem localização) · busy · voce · lugar (CEP/bairro).
+  let mode = "exemplo", prev = null;
+  function view(m, o = {}){
+    const card = sec.querySelector(".mp-card");
+    if (m === "busy") {
+      prev = prev || { t: $("mp-t").innerHTML, w: $("mp-where").innerHTML };
+      card.classList.add("is-busy"); $("mp-where").textContent = o.msg || "Procurando lojas perto de você…"; st(""); return;
+    }
+    card.classList.remove("is-busy"); prev = null; mode = m; sec.dataset.mode = m;
+    const T = {
+      exemplo: ["lojas sem site em&nbsp;Copacabana", "Um exemplo: num raio de 600&nbsp;m da Av.&nbsp;Atlântica."],
+      voce: ["lojas sem site perto de&nbsp;você", "Num raio de 600&nbsp;m de onde você&nbsp;está."],
+      lugar: [`lojas sem site perto de ${esc(o.label || "")}`, "Num raio de 600&nbsp;m."]
+    }[m];
+    $("mp-t").innerHTML = T[0]; $("mp-where").innerHTML = T[1];
+    $("mp-loc").hidden = m !== "exemplo"; $("mp-other").hidden = m === "exemplo";
+    st(o.note || "", !!o.err);
+  }
+  function unbusy(){ if (!prev) return; sec.querySelector(".mp-card").classList.remove("is-busy"); $("mp-t").innerHTML = prev.t; $("mp-where").innerHTML = prev.w; prev = null; }
 
   const WEB = ["website","contact:website","url","contact:instagram","instagram","contact:facebook","facebook"];
   const CHAINS = ["mcdonald","burger king","bob's","subway","habib","starbucks","spoleto","giraffas","kfc","domino","pizza hut","china in box","casas bahia","magazine luiza","magalu","americanas","drogasil","raia","pacheco","venancio","drogaria são paulo","boticário","natura","cacau show","kopenhagen","havaianas","renner","c&a","riachuelo","zara","hering","centauro","itaú","bradesco","santander","caixa","banco do brasil","carrefour","pão de açúcar","zona sul","prezunic","guanabara","hortifruti","mundial","assaí","chiquinho","amor aos pedaços","rei do mate","casa do pão de queijo","polis sucos","bibi sucos","cvc","localiza","óticas carol","chilli beans","ri happy","kalunga","ipiranga","shell","petrobras","br mania","oxxo"];
@@ -907,14 +931,30 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
     return out.sort((a, b) => a.d - b.d);
   }
 
+  // Nosso Worker (/api/lojas, com cache) quando existir; senão o Overpass direto do navegador.
+  let api = true;
+  async function viaApi(path){
+    if (!api) return null;
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 20000);
+    try {
+      const r = await fetch(path, { signal: ac.signal, headers: { accept: "application/json" } });
+      if (r.status === 404 || !(r.headers.get("content-type") || "").includes("json")) { api = false; return null; }
+      if (!r.ok) throw new Error("api");
+      return await r.json();
+    } finally { clearTimeout(to); }
+  }
   async function overpass(c){
     const key = "mp:" + c[0].toFixed(3) + "," + c[1].toFixed(3);
     try { const hit = sessionStorage.getItem(key); if (hit) return JSON.parse(hit); } catch (e) {}
+    try {
+      const j = await viaApi(`/api/lojas?lat=${c[0].toFixed(5)}&lon=${c[1].toFixed(5)}&r=${R}`);
+      if (j && Array.isArray(j.shops)) { try { sessionStorage.setItem(key, JSON.stringify(j.shops)); } catch (e) {} return j.shops; }
+    } catch (e) { /* cai pro Overpass direto */ }
     const q = `[out:json][timeout:15];(nwr(around:${R},${c[0]},${c[1]})["name"]["shop"];nwr(around:${R},${c[0]},${c[1]})["name"]["amenity"~"^(cafe|restaurant|bar|fast_food|pharmacy|ice_cream)$"];nwr(around:${R},${c[0]},${c[1]})["name"]["craft"];);out center tags;`;
-    const end = Date.now() + 20000;
+    const end = Date.now() + 26000;
     for (const url of OVERPASS) {
       const left = end - Date.now(); if (left < 1500) break;
-      const ac = new AbortController(), to = setTimeout(() => ac.abort(), Math.min(9000, left));
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), Math.min(14000, left));
       try {
         const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ac.signal });
         if (!r.ok) continue;
@@ -927,18 +967,22 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
   }
 
   async function geocode(text){
+    try {
+      const j = await viaApi(`/api/geo?q=${encodeURIComponent(text.trim())}`);
+      if (j) { if (j.lat == null) throw new Error("geo"); return { c: [j.lat, j.lon], label: j.label || text.trim() }; }
+    } catch (e) { if (e.message === "geo") throw e; }
     let q = text.trim(), label = q;
     const cep = q.replace(/\D/g, "");
     if (/^\d{5}-?\d{3}$/.test(q) && cep.length === 8) {
       const v = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json();
       if (v.erro) throw new Error("cep");
       q = [v.logradouro, v.bairro, v.localidade, v.uf].filter(Boolean).join(", ");
-      label = [v.logradouro, v.bairro].filter(Boolean).join(", ") || v.localidade;
+      label = v.bairro || v.logradouro || v.localidade;
       const hit = await nominatim(q) || await nominatim([v.bairro, v.localidade, v.uf].filter(Boolean).join(", "));
       if (!hit) throw new Error("geo"); return { c: hit, label };
     }
     const hit = await nominatim(q); if (!hit) throw new Error("geo");
-    return { c: hit, label: q };
+    return { c: hit, label: q.split(",")[0].trim() };
   }
   async function nominatim(q){
     const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&accept-language=pt-BR&q=${encodeURIComponent(q)}`);
@@ -993,10 +1037,9 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
     const pri = c => /Restaurante|Café|Padaria|Lanchonete|Bar|Sorveteria|Confeitaria|Salão/.test(c) ? 0 : 1;
     return list.map((s, i) => [i, s]).sort((a, b) => pri(a[1].c) - pri(b[1].c) || a[1].d - b[1].d).slice(0, 5).map(x => x[0]);
   }
-  function render(list, c, where){
+  function render(list, c){
     shops = list; center = c;
     count(list.length);
-    $("mp-where").innerHTML = where;
     if (!map) return;
     map.getSource("mp-r").setData(circle(c, R));
     me.setLngLat([c[1], c[0]]);
@@ -1020,30 +1063,34 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
   }
   function fly(c){ if (!map) return; const z = innerWidth < 900 ? 15 : 15.4; reduce ? map.jumpTo({ center: [c[1], c[0]], zoom: z }) : map.flyTo({ center: [c[1], c[0]], zoom: z, duration: 1800, curve: 1.3, essential: true }); }
 
-  async function search(c, where, auto){
-    st(auto ? "Procurando lojas perto de você…" : "Procurando lojas…", false, true);
+  // busca as lojas em c; m/o dizem qual estado mostrar se der certo
+  async function search(c, m, o, auto){
+    view("busy", { msg: m === "lugar" ? "Procurando lojas…" : "Procurando lojas perto de você…" });
     try {
       const list = await overpass(c);
-      if (!list.length) {
-        if (auto) return soft();
-        st("Não achei lojas sem site aqui. Tenta outro ponto do bairro."); render([], c, where); return;
-      }
-      fly(c); st(""); render(list, c, where);
-    } catch (e) { auto ? soft() : st("Não consegui buscar agora. Tenta de novo em alguns segundos.", true); }
+      fly(c); render(list, c);
+      view(m, Object.assign({}, o, list.length ? {} : { note: "Não achamos lojas sem site aqui. Tenta outro ponto do bairro." }));
+    } catch (e) {
+      unbusy();
+      fail();
+    }
   }
-  // linha discreta quando a busca automática não rola: continua em Copacabana
-  function soft(){
-    const el = $("mp-st"); el.className = "mp-st";
-    el.textContent = "Mostrando Copacabana. Toque em “Usar minha localização” pra ver o seu bairro.";
+  // falhou (timeout, Overpass, API): volta ao exemplo com uma linha neutra; o botão tenta de novo
+  function fail(){
+    unbusy();
+    if (mode !== "exemplo" && shops.length) return st("Não deu pra carregar esse lugar agora. Tenta de novo em alguns segundos.");
+    view("exemplo", { note: "Não deu pra carregar seu bairro agora. Mostrando Copacabana." });
   }
   function locate(auto){
-    if (!navigator.geolocation) { auto ? soft() : st("Seu navegador não compartilha localização. Digite o CEP aqui em cima.", true); return; }
-    st(auto ? "Procurando lojas perto de você…" : "Pedindo sua localização…", false, true);
+    const denied = () => { unbusy(); view(mode === "exemplo" ? "exemplo" : mode, mode === "exemplo" ? { note: "Sem acesso à sua localização. Digite seu CEP ou bairro." } : {}); };
+    if (!navigator.geolocation) return denied();
+    view("busy");
     navigator.geolocation.getCurrentPosition(p => {
-      const c = [p.coords.latitude, p.coords.longitude]; if (!auto) fly(c); search(c, "Num raio de 600&nbsp;m de&nbsp;você.", auto);
-    }, () => auto ? soft() : st("Sem a localização, continuo em Copacabana. Pode digitar o seu CEP.", true), { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+      search([p.coords.latitude, p.coords.longitude], "voce", {}, auto);
+    }, err => { if (err && err.code === 1) denied(); else fail(); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
   }
   $("mp-loc").addEventListener("click", () => locate(false));
+  $("mp-other").addEventListener("click", () => { const q = $("mp-q"); q.focus(); q.select(); });
 
   // Pede a localização sozinho quando a pessoa chega na seção (uma vez por sessão).
   let seen = false, ready = false, autoDone = false;
@@ -1052,15 +1099,15 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
     try { if (sessionStorage.getItem("mp:asked")) return; sessionStorage.setItem("mp:asked", "1"); } catch (e) {}
     let state = "prompt";
     try { if (navigator.permissions) state = (await navigator.permissions.query({ name: "geolocation" })).state; } catch (e) {}
-    if (state === "denied") return;
+    if (state === "denied") { view("exemplo", { note: "Sem acesso à sua localização. Digite seu CEP ou bairro." }); return; }
     locate(true);
   }
   if ("IntersectionObserver" in window) new IntersectionObserver((es, io) => { if (es.some(e => e.isIntersecting)) { io.disconnect(); seen = true; tryAuto(); } }, { threshold: .4 }).observe(sec);
   $("mp-cep").addEventListener("submit", async ev => {
     ev.preventDefault(); const v = $("mp-q").value; if (!v.trim()) return;
-    st("Procurando o endereço…");
-    try { const g = await geocode(v); fly(g.c); search(g.c, `Num raio de 600&nbsp;m de ${esc(g.label)}.`); }
-    catch (e) { st("Não achei esse endereço. Tenta o CEP com 8 números ou o nome do bairro.", true); }
+    view("busy", { msg: "Procurando o endereço…" });
+    try { const g = await geocode(v); search(g.c, "lugar", { label: g.label }); }
+    catch (e) { unbusy(); st(e && e.message === "api" ? "Não deu pra buscar agora. Tenta de novo em alguns segundos." : "Não achei esse endereço. Tenta o CEP com 8 números ou o nome do bairro."); }
   });
 
   // positron recolorido no estilo Apple Maps claro
@@ -1118,9 +1165,9 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
       map.on("click", "mp-pt", e => open(e.features[0].properties.i));
       map.on("click", "mp-cl", e => { const f = e.features[0]; map.getSource("mp-s").getClusterExpansionZoom(f.properties.cluster_id).then(z => map.easeTo({ center: f.geometry.coordinates, zoom: z + .3, duration: 600 })).catch(() => {}); });
       ["mp-pt", "mp-cl"].forEach(l => { map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", l, () => map.getCanvas().style.cursor = ""); });
-      render(data.shops, c, "Num raio de 600&nbsp;m, em&nbsp;Copacabana.");
+      render(data.shops, c);
       ready = true; tryAuto();
-      overpass(c).then(list => { if (list.length && center === c && list.length !== shops.length) render(list, c, $("mp-where").innerHTML); }).catch(() => {});
+      overpass(c).then(list => { if (list.length && center === c && mode === "exemplo" && !prev && list.length !== shops.length) render(list, c); }).catch(() => {});
     });
   }
 
