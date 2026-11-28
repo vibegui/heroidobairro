@@ -37,6 +37,11 @@ export default function LocationHours({ variant = "map", title = "Onde fica", ad
 	const directions = mapsUrl || (address ? mapsSearch(address) : undefined);
 	const map = address && directions && (
 		<a class="lh-map" href={directions} target="_blank" rel="noopener" aria-label={`Abrir ${address} no mapa`}>
+			{/* Under the iframe: what shows while the map loads, or if it never does (a pin on the street grid, not a grey box). */}
+			<span class="lh-map-ph" aria-hidden="true">
+				<PinIcon size={30} />
+				<span>{address.split(/\s+-\s+/)[0]}</span>
+			</span>
 			<iframe
 				title={`Mapa: ${address}`}
 				src={`https://www.google.com/maps?q=${encodeURIComponent(address)}&z=16&output=embed`}
@@ -128,7 +133,9 @@ export const css = `
 .lh-contact a{display:inline-flex;align-items:center;gap:var(--s2);min-height:44px;font-weight:600;text-decoration:none}
 .lh-contact a:hover{text-decoration:underline}
 .lh-map{position:relative;display:block;overflow:hidden;aspect-ratio:4/3;border-radius:var(--img-r);background:var(--tint)}
-.lh-map iframe{position:absolute;left:-10%;top:-170px;width:120%;height:calc(100% + 340px);border:0;pointer-events:none;filter:saturate(.7) contrast(.95)}
+.lh-map-ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s2);padding:var(--s5);text-align:center;font-weight:600;color:var(--text);background-color:var(--tint);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px),linear-gradient(28deg,transparent calc(50% - 7px),color-mix(in srgb,var(--surface) 80%,transparent) calc(50% - 7px) calc(50% + 7px),transparent calc(50% + 7px));background-size:56px 56px,56px 56px,100% 100%}
+.lh-map-ph .ico{color:var(--primary);width:34px;height:34px}
+.lh-map iframe{position:absolute;left:-10%;top:-170px;width:120%;height:calc(100% + 370px);border:0;pointer-events:none;filter:saturate(.7) contrast(.95)}
 .lh-grid{display:grid;gap:var(--s7)}
 .lh-v-cards .lh-info{gap:var(--s6)}
 .lh-v-banner .lh-map{aspect-ratio:16/9}
