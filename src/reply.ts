@@ -173,8 +173,8 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
  * the nearby flow, then "which one?" (or "is it this one?"). Near the person's last location, if any.
  */
 async function byName(env: Env, name: string, kind: "name" | "type", history: Message[], send: Send, who?: Who): Promise<void> {
-	const near = [...history].reverse().find((m) => m.direction === "in" && coordinates(m.text));
-	const found = await searchByName(env, name, near && coordinates(near.text), kind).catch((err) => {
+	const near = [...history].reverse().find((m) => m.direction === "in" && (coordinates(m.text) || mapsLink(m.text)));
+	const found = await searchByName(env, name, near && (coordinates(near.text) ?? mapsLink(near.text)), kind).catch((err) => {
 		console.error("search by name failed", { err: String(err) });
 		return null;
 	});
@@ -248,6 +248,12 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 }
 
 /** `[localização enviada: … · -22.92490, -43.23110]` → coordinates (format from location.ts). */
+/** A Google Maps link with coordinates (the landing's "Fazer o site" sends one): biases the name search there. */
+export function mapsLink(text: string): { latitude: number; longitude: number } | undefined {
+	const m = /google\.com\/maps\/search\/\?api=1&query=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(text);
+	return m ? { latitude: Number(m[1]), longitude: Number(m[2]) } : undefined;
+}
+
 export function coordinates(text: string): { latitude: number; longitude: number } | undefined {
 	const m = /^\[localização (?:enviada|digitada):.*?(-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?)\]$/s.exec(text.trim());
 	return m ? { latitude: Number(m[1]), longitude: Number(m[2]) } : undefined;

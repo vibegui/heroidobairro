@@ -261,3 +261,9 @@ test("reply: a kind of business in a place (\"padarias no Leblon\") is searched 
 	expect(out.slice(2, -1).map((m) => asText(m).split("\n")[0])).toEqual(["*1. Rio Bread*", "*2. Pão do Leblon*", "*3. Com Site*"]);
 	expect(out.at(-1)).toMatchObject({ list: { body: PICK_ONE } });
 });
+
+test("mapsLink: the landing's Google Maps link gives the coordinates", async () => {
+	const { mapsLink } = await import("../src/reply.ts");
+	expect(mapsLink("Quero começar pela PEK 170: https://www.google.com/maps/search/?api=1&query=-22.966313,-43.179031")).toEqual({ latitude: -22.966313, longitude: -43.179031 });
+	expect(mapsLink("oi")).toBeUndefined();
+});
