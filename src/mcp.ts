@@ -5,6 +5,7 @@ import { z } from "zod";
 import { type Env, ensureSchema, getConversation, listConversations, saveMessage } from "./db.ts";
 import { abacatepay, paymentsOverview } from "./abacatepay.ts";
 import { ADMIN_HTML } from "./admin-ui.ts";
+import { generateAndPublish, siteKey } from "./site/generate.ts";
 import { senderId, sendText, toE164, tyxter } from "./tyxter.ts";
 
 const UI = "ui://heroidobairro/admin";
@@ -16,7 +17,7 @@ const ok = (data: Record<string, unknown>) => ({
 	structuredContent: data,
 });
 
-function server(env: Env) {
+function server(env: Env, origin: string) {
 	const s = new McpServer({ name: "heroidobairro", version: "0.1.0" });
 
 	s.registerTool(
@@ -115,6 +116,53 @@ function server(env: Env) {
 		async () => ok(await status(env)),
 	);
 
+	const hours = z.union([z.string(), z.object({ days: z.string(), time: z.string() })]);
+	s.registerTool(
+		"generate_site",
+		{
+			description:
+				"Generate a preview website (noindex, 'não oficial' ribbon) for a local business and publish it. Only facts given here (phone, address, hours, photos, rating, quotes) appear on the site; the model writes the copy. Pass slug to regenerate an existing site in place. Returns {slug, url, preview_url}.",
+			inputSchema: {
+				business: z.object({
+					name: z.string().min(1),
+					category: z.string().optional(),
+					neighborhood: z.string().optional(),
+					address: z.string().optional(),
+					phone: z.string().optional(),
+					whatsapp: z.string().optional(),
+					instagram: z.string().optional(),
+					hours: z.array(hours).optional(),
+					rating: z.number().optional(),
+					reviews: z.number().optional(),
+					website: z.string().optional(),
+					mapsUrl: z.string().optional(),
+					photoUrl: z.string().optional(),
+					photos: z.array(z.string()).optional(),
+					quotes: z.array(z.object({ text: z.string(), author: z.string().optional() })).optional(),
+					info: z.string().optional().describe("Free text: what they sell, prices, story (from the hero or the owner)."),
+				}),
+				slug: z.string().optional(),
+			},
+		},
+		async ({ business, slug }) => {
+			try {
+				return ok({ ok: true, ...(await generateAndPublish(env, business, { slug, origin })) });
+			} catch (err) {
+				return { ...ok({ ok: false, error: String(err) }), isError: true };
+			}
+		},
+	);
+
+	s.registerTool(
+		"get_site",
+		{ description: "The deco page block JSON (pages-home.json) of a generated site.", inputSchema: { slug: z.string() } },
+		async ({ slug }) => {
+			const obj = await env.SITES?.get(siteKey(slug, "pages-home.json"));
+			if (!obj) return { ...ok({ ok: false, error: `no site ${slug}` }), isError: true };
+			return ok({ ok: true, slug, page: await obj.json() });
+		},
+	);
+
 	s.registerResource("admin", UI, { mimeType: MCP_APP_MIME, description: "Admin: conversations, payments, status" }, async () => ({
 		contents: [{ uri: UI, mimeType: MCP_APP_MIME, text: ADMIN_HTML }],
 	}));
@@ -129,7 +177,7 @@ export async function handleMcp(req: Request, env: Env): Promise<Response> {
 		sessionIdGenerator: undefined,
 		enableJsonResponse: true,
 	});
-	await server(env).connect(transport);
+	await server(env, new URL(req.url).origin).connect(transport);
 	return transport.handleRequest(req);
 }
 

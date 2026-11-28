@@ -6,7 +6,9 @@
 	"compatibility_flags": ["nodejs_compat"],
 	"observability": { "enabled": true },
 	// Landing and static site: edit public/ (index.html), deploy with `bun run deploy`.
-	"assets": { "directory": "./public" },
+	// The Worker runs first on "/" so <slug>.heroidobairro.com.br can serve a generated site;
+	// the apex falls through to public/index.html via the ASSETS binding.
+	"assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/"] },
 	"vars": {
 		// Empty = the Tyxter project's first active number (src/tyxter.ts senderId).
 		"TYXTER_PHONE_NUMBER_ID": "",
@@ -20,6 +22,9 @@
 			"database_name": "builders-day-2026",
 			"database_id": "011a0016-5b0d-4365-bd9d-4119f61c1e90"
 		}
-	]
-	// Secrets (wrangler secret put): TYXTER_API_KEY, TYXTER_WEBHOOK_SIGNING_SECRET, MCP_AUTH_TOKEN, ABACATEPAY_API_KEY
+	],
+	// Generated sites (src/site): sites/<slug>/pages-home.json + index.html.
+	"r2_buckets": [{ "binding": "SITES", "bucket_name": "heroidobairro-sites" }]
+	// <slug>.heroidobairro.com.br: proxied wildcard DNS record + the *.heroidobairro.com.br/* route (PR #2).
+	// Secrets (wrangler secret put): TYXTER_API_KEY, TYXTER_WEBHOOK_SIGNING_SECRET, MCP_AUTH_TOKEN, ABACATEPAY_API_KEY, OPENROUTER_API_KEY, GOOGLE_PLACES_API_KEY
 }
