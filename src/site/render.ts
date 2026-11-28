@@ -261,9 +261,11 @@ p,li,blockquote{text-wrap:pretty}
 .mbar a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border-radius:calc(min(var(--radius),16px) + 6px);font:600 12px/1.1 var(--font-body);text-decoration:none}
 .mbar a .ico{width:20px;height:20px}
 .mbar a.mbar-main{flex:2.2;flex-direction:row;gap:var(--s2);background:var(--primary);color:var(--primary-contrast);font-size:16px}
+.mbar{transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}
+.mbar.is-away{transform:translateY(calc(100% + 24px));opacity:0;pointer-events:none}
 body.has-mbar{padding-bottom:84px}
 @media (min-width:760px){:root{--gutter:40px;--sec-y:var(--s9)}.mbar{display:none}body.has-mbar{padding-bottom:0}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.mbar{transition:none}}
 `;
 
 type Facts = { name: string; whatsapp?: string; phone?: string; address?: string; mapsUrl?: string; rating?: number; reviews?: number; photo?: string; hours?: { days: string; time: string }[]; kind?: string };
@@ -287,8 +289,12 @@ function mobileBar(f: Facts): string {
 	else if (f.phone) links.push(`<a class="mbar-main" href="${esc(telLink(f.phone))}">${PhoneIcon()}Ligar</a>`);
 	if (f.whatsapp && f.phone) links.push(`<a href="${esc(telLink(f.phone))}">${PhoneIcon()}Ligar</a>`);
 	if (dir) links.push(`<a href="${esc(dir)}" target="_blank" rel="noopener">${PinIcon()}Rotas</a>`);
-	return links.length ? `<nav class="mbar" aria-label="Contato rápido">${links.join("")}</nav>\n` : "";
+	return links.length ? `<nav class="mbar" aria-label="Contato rápido">${links.join("")}</nav>\n<script>${MBAR_SCRIPT}</script>\n` : "";
 }
+
+// The bar would sit on the hero's own buttons and address: it stays away while the hero is on screen
+// and slides in after. Without JS (or IntersectionObserver) it is simply always there.
+const MBAR_SCRIPT = `(function(){var b=document.querySelector(".mbar"),h=document.getElementById("top");if(!b||!h||!("IntersectionObserver" in window))return;b.classList.add("is-away");new IntersectionObserver(function(e){b.classList.toggle("is-away",e[0].isIntersecting)},{rootMargin:"0px 0px -35% 0px"}).observe(h)})()`;
 
 const SCHEMA_TYPES: [RegExp, string][] = [
 	[/restaur|pizz|cantina|trattoria|bistr/i, "Restaurant"],
