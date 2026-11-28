@@ -867,7 +867,7 @@ html:not(.js) .cf-step h3{color:#f3efe2}
 
 <script>
 // Número e mensagem inicial do WhatsApp (todos os botões usam isto).
-const WA = { phone: "5521923696556", text: "Quero ser herói do meu bairro! 🦸‍♂️" };
+const WA = { phone: "5521923696556", text: "Quero ser herói do meu bairro!" }; // no ZWJ emoji: WhatsApp Desktop renders it as �
 document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA.phone}?text=${encodeURIComponent(WA.text)}`);
 
 // Mapa ao vivo: MapLibre + OpenFreeMap (positron), carregado só quando a seção chega perto.
@@ -1017,7 +1017,7 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
     const el = document.createElement("div");
     const chips = ['<span class="chip">Sem site</span>'];
     if (!s.h) chips.push('<span class="chip soft">Sem horário</span>'); else if (!s.p) chips.push('<span class="chip soft">Sem telefone</span>');
-    const wa = `https://wa.me/${WA.phone}?text=${encodeURIComponent(`${WA.text} Quero começar pela ${s.n}.`)}`;
+    const wa = `https://wa.me/${WA.phone}?text=${encodeURIComponent(`${WA.text} Quero começar pela ${s.n}: https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}`)}`;
     const maps = `https://maps.apple.com/?q=${encodeURIComponent(s.n)}&ll=${s.lat},${s.lon}`;
     el.innerHTML = `<div class="mp-place" role="dialog" aria-label="${esc(s.n)}">
       <div class="ph" style="background-image:url('${PHOTO(s.c)}')"></div>
