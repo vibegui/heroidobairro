@@ -18,6 +18,8 @@ export interface Env {
 	PROMO_CREDITS?: string;
 	/** Instagram profiles in the raio-x (Apify's instagram-profile-scraper); without it, just the handle. */
 	APIFY_API_TOKEN?: string;
+	/** Firecrawl: reads the business's current site for the raio-x's score + problems (src/sitecheck.ts). */
+	FIRECRAWL_API_KEY?: string;
 	/** Cloudflare GraphQL Analytics (Account Analytics read + Zone Analytics read): the Cloudflare cost in Status. */
 	CF_ANALYTICS_TOKEN?: string;
 	/** Generated sites (src/site): sites/<slug>/pages-home.json + index.html. */

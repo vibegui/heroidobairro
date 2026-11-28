@@ -1,13 +1,15 @@
 // Raio-x of one nearby business across the 4 fronts: visual identity (Google
 // photos + the Instagram profile picture and newest posts, read by the model), website (classified +
 // fetched), Instagram (handle from the site link or page, else a web search; then the profile via
-// Apify: followers, posts, how recent) and Google reviews (up to 5 samples).
+// Apify: followers, posts, how recent) and Google reviews (up to 5 samples). An own site is also read
+// by Firecrawl (src/sitecheck.ts): a 0–10 score from a checklist + 3 concrete problems in the 🌐 section.
 // Facts are gathered in code; the model only writes the bullets (JSON), the layout is ours.
 
 import { trackCall } from "./usage.ts";
 import type { Env } from "./db.ts";
 import { type ChatMessage, complete } from "./llm.ts";
 import type { Business } from "./places.ts";
+import { pageExcerpt, type Scrape, type SiteCheck, scoreLine, scoreSite, scrapeSite, withProblems } from "./sitecheck.ts";
 
 export type SiteKind = "none" | "social" | "booking" | "delivery" | "own";
 
@@ -238,6 +240,15 @@ function siteLine(site: Site): string {
 	}
 }
 
+/** 🌐 with a critique: "site próprio · nota 4/10 (host)" and its problems; else the plain line. */
+function siteBullets(site: Site, check?: SiteCheck): string[] {
+	if (!check) return siteLine(site).split(", ");
+	return [check.checks.online ? `site próprio, ${scoreLine(check)}` : `site próprio (${check.host}), nota 0/10`, ...check.problems];
+}
+
+/** Own site scored 5 or less: the new site is a strong case. */
+const weakSite = (check?: SiteCheck) => !!check && check.score <= 5;
+
 /**
  * The raio-x from Google's data alone, nothing fetched: when the full one isn't ready in time
  * (reply.ts, so the cards and the list still fit waitUntil). The Instagram wasn't looked for.
@@ -248,7 +259,7 @@ export function quickRaioX(b: Business, i: number): string {
 }
 
 /** The raio-x from facts alone: used without OPENROUTER_API_KEY and when the model fails. `igUnchecked`: no Instagram search ran. */
-export function plainRaioX(b: Business, i: number, site: Site, instagram?: Instagram, igUnchecked = false): string {
+export function plainRaioX(b: Business, i: number, site: Site, instagram?: Instagram, igUnchecked = false, check?: SiteCheck): string {
 	const photos = b.photoCount
 		? [`${b.photoCount} fotos no Google`, b.ownerPhotos ? `${b.ownerPhotos} ${b.ownerPhotos > 1 ? "postadas" : "postada"} pelo próprio negócio` : "todas de clientes"]
 		: ["sem fotos no Google"];
@@ -263,6 +274,8 @@ export function plainRaioX(b: Business, i: number, site: Site, instagram?: Insta
 	const pick =
 		site.kind === "none" || site.kind === "social"
 			? ["Site", "endereço, horário, fotos e WhatsApp num lugar só"]
+			: weakSite(check)
+				? ["Site", `o site atual tira nota ${check!.score}/10`]
 			: bad.length
 				? ["Sistema interno", "resolver o que os clientes reclamam"]
 				: !instagram && !igUnchecked
@@ -272,7 +285,7 @@ export function plainRaioX(b: Business, i: number, site: Site, instagram?: Insta
 					: ["Identidade visual", "padronizar logo e cores"];
 	return raioXText(i, b.name, [
 		["🎨", "Identidade visual", photos],
-		["🌐", "Site", siteLine(site).split(", ")],
+		["🌐", "Site", siteBullets(site, check)],
 		["📸", "Instagram", igUnchecked ? ["não deu tempo de procurar"] : instagramBullets(instagram)],
 		["⭐", "Avaliações", reviews],
 		["👉", "Oportunidade", [`*${pick[0]}*: ${pick[1]}`]],
@@ -288,26 +301,36 @@ const PROMPT = `Você faz o raio-x de um comércio de bairro para o herói, a pe
 Recebe fatos coletados (site, Instagram, nota e avaliações do Google), algumas fotos do negócio no Google e, quando houver, imagens do Instagram (as últimas, descritas em instagram.imagens nos fatos).
 
 Responda em JSON, nada antes nem depois:
-{"identidade": [...], "site": [...], "avaliacoes": [...], "oportunidade": {"vertente": "...", "porque": "..."}}
+{"identidade": [...], "site": [...], "site_problemas": [...], "avaliacoes": [...], "oportunidade": {"vertente": "...", "porque": "..."}}
 
 Cada lista tem de 1 a 3 tópicos curtos (até 10 palavras cada), sem ponto final:
 - identidade: o que as fotos mostram de logo, letreiro, fachada, cores e embalagem. Concreto. Com imagens do Instagram, diga se a foto de perfil é um logo e se ela e os posts mantêm o letreiro e as cores da loja (ou se são genéricos, borrados, cada um de um jeito). Sem fotos, diga isso.
 - site: o fato do site, sem contradizer os fatos (ex.: "não tem site", "só telefone e horário no Google").
+- site_problemas: só quando houver site.critica nos fatos (o site atual lido por nós, com o print dele no celular como última imagem): exatamente 3 problemas concretos que o cliente encontra nesse site, do mais grave pro menos, até 12 palavras cada. Use o texto da página, o print e o checklist (não contradiga o checklist: se ele diz que tem WhatsApp, não diga que falta). Exemplos do tom: "cardápio só em PDF, ruim de ler no celular", "letra miúda e cinza sobre fundo branco", "o primeiro botão leva pro Facebook". Sem site.critica, devolva [].
 - avaliacoes: primeiro "nota (quantidade avaliações)", depois "elogiam: ..." e "reclamam: ..." (das avaliações dadas; omita o que não houver).
-- oportunidade: a vertente é UMA de "Identidade visual", "Site", "Posts", "Sistema interno", a de caso mais forte; "porque" em até 15 palavras. O Instagram está nos fatos (perfil, origem e, quando lido, seguidores, posts, dias desde o último post, posts nos últimos 30 dias): sem perfil, ou parado há mais de um mês, Posts é um caso forte.
+- oportunidade: a vertente é UMA de "Identidade visual", "Site", "Posts", "Sistema interno", a de caso mais forte; "porque" em até 15 palavras. O Instagram está nos fatos (perfil, origem e, quando lido, seguidores, posts, dias desde o último post, posts nos últimos 30 dias): sem perfil, ou parado há mais de um mês, Posts é um caso forte. Site próprio com site.critica.nota até 5 é um caso forte de Site.
 
 Regras: só use os fatos e o que está visível nas fotos. Não invente nomes, números, posts nem reclamações. Português do Brasil, direto, decimais com vírgula (4,6).`;
 
 const VERTENTES = ["Identidade visual", "Site", "Posts", "Sistema interno"];
 
-/** The model's JSON → the WhatsApp layout. Undefined when it's not the expected shape. */
-export function fromModel(i: number, name: string, raw: string, instagram?: Instagram): string | undefined {
+const jsonOf = (raw: string): any => {
 	try {
-		const j = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+		return JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+	} catch {
+		return undefined;
+	}
+};
+
+/** The model's JSON → the WhatsApp layout. Undefined when it's not the expected shape. `check`: 🌐 is ours (score + problems). */
+export function fromModel(i: number, name: string, raw: string, instagram?: Instagram, check?: SiteCheck): string | undefined {
+	try {
+		const j = jsonOf(raw);
+		if (!j) return;
 		const list = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().replace(/\.$/, "")) : []);
 		const sections: [string, string, string[]][] = [
 			["🎨", "Identidade visual", list(j.identidade)],
-			["🌐", "Site", list(j.site)],
+			["🌐", "Site", check ? siteBullets({ kind: "own" }, check) : list(j.site)],
 			["📸", "Instagram", instagramBullets(instagram)], // ours: the model doesn't get to rephrase where it came from
 			["⭐", "Avaliações", list(j.avaliacoes)],
 		];
@@ -325,14 +348,27 @@ export async function raioX(env: Env, b: Business, i: number): Promise<string> {
 	return (await raioXWithInstagram(env, b, i)).text;
 }
 
-/** The raio-x and the Instagram it read (for src/brand.ts: the site uses the same logo, colors and posts). */
-export async function raioXWithInstagram(env: Env, b: Business, i: number): Promise<{ text: string; instagram?: Instagram }> {
+export interface RaioX {
+	text: string;
+	instagram?: Instagram;
+	/** The current site's critique (own sites, with FIRECRAWL_API_KEY): saved with the brand for the proposal. */
+	siteCheck?: SiteCheck;
+}
+
+/** The raio-x, the Instagram it read (for src/brand.ts: the site uses the same logo, colors and posts) and the site critique. */
+export async function raioXWithInstagram(env: Env, b: Business, i: number): Promise<RaioX> {
 	// No site to read the handle from → the web search starts right away, alongside.
 	const early = b.website ? undefined : findInstagram(env, b);
+	// An own site is read by Firecrawl alongside the Instagram path (it's the slow one: ≤14s).
+	const scraping: Promise<Scrape | undefined> = classify(b.website).kind === "own" ? scrapeSite(env, b.website!) : Promise.resolve(undefined);
 	const { site, instagram: onSite } = await checkSite(b.website);
 	const found = onSite ?? (await (early ?? findInstagram(env, b)));
-	const instagram: Instagram | undefined = found ? { handle: found, via: onSite ? "site" : "busca", ...(await instagramProfile(env, found)) } : undefined;
-	if (!env.OPENROUTER_API_KEY) return { text: plainRaioX(b, i, site, instagram), instagram };
+	const shooting = scraping.then((s) => (s?.screenshot ? dataUrl(s.screenshot) : undefined)); // the print, downloaded as it lands
+	const [profile, scrape, print] = await Promise.all([found ? instagramProfile(env, found) : undefined, scraping, shooting]);
+	const instagram: Instagram | undefined = found ? { handle: found, via: onSite ? "site" : "busca", ...profile } : undefined;
+	const check: SiteCheck | undefined = scrape && { ...scoreSite(scrape), at: Date.now() };
+	if (!env.OPENROUTER_API_KEY) return { text: plainRaioX(b, i, site, instagram, false, check), instagram, siteCheck: check };
+	const shot = check?.checks.online ? print : undefined;
 
 	const igImages = [instagram?.photo, ...(instagram?.postImages ?? [])].filter((u): u is string => !!u);
 	const facts = {
@@ -340,7 +376,22 @@ export async function raioXWithInstagram(env: Env, b: Business, i: number): Prom
 		nome: b.name,
 		categoria: b.category,
 		distancia_m: b.distanceM,
-		site: { resumo: siteLine(site), ...site },
+		site: {
+			resumo: siteLine(site),
+			...site,
+			...(check &&
+				scrape && {
+					critica: {
+						nota: check.score,
+						checklist: check.checks,
+						problemas_do_checklist: check.problems,
+						titulo: scrape.title ?? null,
+						descricao: scrape.description ?? null,
+						print_no_celular: shot ? "a última imagem" : null,
+						texto_da_pagina: pageExcerpt(scrape),
+					},
+				}),
+		},
 		instagram: instagram
 			? {
 					perfil: `@${instagram.handle}`,
@@ -367,17 +418,18 @@ export async function raioXWithInstagram(env: Env, b: Business, i: number): Prom
 			role: "user",
 			content: [
 				{ type: "text", text: JSON.stringify(facts) },
-				...[...(b.photos ?? []).slice(0, 3), ...igImages].map((url) => ({ type: "image_url" as const, image_url: { url } })),
+				...[...(b.photos ?? []).slice(0, 3), ...igImages, ...(shot ? [shot] : [])].map((url) => ({ type: "image_url" as const, image_url: { url } })),
 			],
 		},
 	];
 	try {
 		const text = await complete(env, messages, { maxTokens: 2_000, timeoutMs: 15_000 }); // thinking counts against max_tokens
-		const out = text && fromModel(i, b.name, text, instagram);
-		if (out) return { text: out, instagram };
+		const siteCheck = check && text ? withProblems(check, jsonOf(text)?.site_problemas) : check;
+		const out = text && fromModel(i, b.name, text, instagram, siteCheck);
+		if (out) return { text: out, instagram, siteCheck };
 		console.warn("raio-x off format", { name: b.name, text: text?.slice(0, 300) });
 	} catch (err) {
 		console.error("raio-x model failed", { name: b.name, err: String(err) });
 	}
-	return { text: plainRaioX(b, i, site, instagram), instagram };
+	return { text: plainRaioX(b, i, site, instagram, false, check), instagram, siteCheck: check };
 }

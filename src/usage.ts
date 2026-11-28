@@ -11,6 +11,7 @@ export const USD_BRL = 5.4;
  * Google: Places API (New), 0–100k tier, https://developers.google.com/maps/billing-and-pricing/pricing
  *   (our nearby/text field mask has `reviews` → Enterprise + Atmosphere; geocode is Pro; leads is Enterprise).
  * Apify: instagram-profile-scraper, ~US$ 2.60 / 1000 profiles (pay per result), https://apify.com/apify/instagram-profile-scraper
+ * Firecrawl: scrape = 1 credit, Hobby plan US$ 16 / 3000 credits (upper bound), https://firecrawl.dev/pricing
  * Tyxter: R$ 0,05 transport fee per WhatsApp send; payment R$ 0,10 on create + R$ 1,00 when paid, https://tyxter.com/docs/billing
  * AbacatePay: R$ 0,80 per paid Pix, https://abacatepay.com (tarifas)
  */
@@ -21,6 +22,7 @@ export const PRICE = {
 	"places.leads": 0.035,
 	"places.photo": 0.007,
 	"apify.instagram": 0.0026,
+	"firecrawl.scrape": 16 / 3000,
 	"tyxter.message": 0.05 / USD_BRL,
 	"tyxter.payment_create": 0.1 / USD_BRL,
 	"tyxter.payment_paid": 1.0 / USD_BRL,

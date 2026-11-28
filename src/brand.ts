@@ -5,6 +5,7 @@
 import type { Env } from "./db.ts";
 import type { Business } from "./places.ts";
 import type { Instagram } from "./raiox.ts";
+import type { SiteCheck } from "./sitecheck.ts";
 import { dataUrlBytes, readBrand } from "./site/brand.ts";
 import { SITE_DOMAIN, type SiteInput } from "./site/generate.ts";
 
@@ -18,6 +19,8 @@ export interface Brand {
 	colors: string[];
 	mono: boolean;
 	ink?: string;
+	/** The current site's critique from the raio-x (score + problems): the proposal shows it. */
+	site?: SiteCheck;
 }
 
 const norm = (s?: string) =>
@@ -53,8 +56,9 @@ async function putImage(env: Env, key: string, name: string, dataUrl?: string): 
 /**
  * After a raio-x: the profile picture and posts to R2, the palette (logo first, then the facade
  * and the posts) and the rest to D1. Without an Instagram it still saves the facade's palette.
+ * `site`: the raio-x's critique of the current site, kept for the proposal.
  */
-export async function saveBrand(env: Env, b: Business, ig?: Instagram): Promise<Brand | undefined> {
+export async function saveBrand(env: Env, b: Business, ig?: Instagram, site?: SiteCheck): Promise<Brand | undefined> {
 	try {
 		const key = await brandKey(b);
 		const facade = b.photoUrl ?? b.photos?.[0];
@@ -73,6 +77,7 @@ export async function saveBrand(env: Env, b: Business, ig?: Instagram): Promise<
 			colors: palette.mono && palette.ink ? [palette.ink] : palette.colors,
 			mono: palette.mono,
 			ink: palette.ink,
+			site,
 		};
 		await env.DB.prepare(`INSERT INTO brands (key, data, at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET data = excluded.data, at = excluded.at`)
 			.bind(key, JSON.stringify(brand), Date.now())

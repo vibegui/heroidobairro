@@ -4,13 +4,16 @@
 // bullets (offline template otherwise). Stored in R2 next to the site, under an unguessable token
 // (it carries the price and the hero's WhatsApp): sites/<slug>/p/<token>.html (+ .pdf with the BROWSER
 // binding, Cloudflare Browser Rendering). Sent on its own right after the site (reply.ts); "proposta" on WhatsApp → the link, then the PDF.
+import { loadBrand } from "./brand.ts";
 import type { Env } from "./db.ts";
 import { complete } from "./llm.ts";
 import { type Business, searchCompetitors } from "./places.ts";
+import { classify } from "./raiox.ts";
 import type { Send } from "./reply.ts";
 import { type Deal, facts, latestDeal, NO_DEAL, RULES, type SalesBusiness, siteKind, suggestedPrice } from "./sales.ts";
 import { normalizeTheme, onColor, type Page, type Theme } from "./site/render.ts";
 import { SITE_DOMAIN, siteKey } from "./site/generate.ts";
+import { checkSiteQuality, type SiteCheck } from "./sitecheck.ts";
 
 export interface Rival {
 	name: string;
@@ -35,6 +38,8 @@ export interface ProposalData {
 	gains: string[];
 	theme: Theme;
 	at: number;
+	/** The current site's critique (score + 3 problems), when it has an own site we could read. */
+	siteCheck?: SiteCheck;
 }
 
 // ---- facts (code, never the model)
@@ -71,7 +76,7 @@ export function gainsOf(page?: Pick<Page, "sections">): string[] {
 // ---- copy
 
 /** Offline copy: the same claims the model may make, straight from the facts. */
-export function templateCopy(b: SalesBusiness, rivals: Rival[]): Copy {
+export function templateCopy(b: SalesBusiness, rivals: Rival[], check?: SiteCheck): Copy {
 	const why: string[] = [];
 	const kind = siteKind(b.website);
 	const withSite = rivals.filter((r) => r.site === "own");
@@ -79,7 +84,11 @@ export function templateCopy(b: SalesBusiness, rivals: Rival[]): Copy {
 	else if (rivals.length) why.push(`Dos ${rivals.length} concorrentes aqui perto que achamos no Google, nenhum tem site próprio: quem tiver primeiro sai na frente.`);
 	if (b.reviews) why.push(`${b.reviews} pessoas já avaliaram vocês no Google${b.rating != null ? ` (nota ${String(b.rating).replace(".", ",")})` : ""}: tem gente procurando vocês todo dia.`);
 	why.push(
-		kind === "none"
+		check && kind === "own"
+			? check.checks.online
+				? `O site de hoje tira nota ${check.score}/10 no celular: ${check.problems[0] ?? "dá pra melhorar"}.`
+				: "Hoje o site de vocês não abre: quem clica no Google dá com a porta fechada."
+			: kind === "none"
 			? "Hoje quem procura vocês no Google não acha site, só o mapa. O site mostra tudo e leva direto pro WhatsApp."
 			: kind === "social"
 				? "Hoje o link no Google leva pra uma rede social, que não mostra endereço, horário e WhatsApp juntos."
@@ -89,22 +98,26 @@ export function templateCopy(b: SalesBusiness, rivals: Rival[]): Copy {
 	return { headline: "Mais gente achando vocês no Google e chamando no WhatsApp", why: why.slice(0, 3) };
 }
 
-export function copyPrompt(b: SalesBusiness, rivals: Rival[], price: number): string {
-	return `Fatos do negócio:\n${facts(b).map((f) => `- ${f}`).join("\n")}
+/** The critique as a fact line for the model. */
+export const checkFact = (c: SiteCheck) =>
+	c.checks.online ? `Site atual (${c.host}), lido no celular: nota ${c.score}/10; problemas: ${c.problems.join("; ")}` : `Site atual (${c.host}): não abre (${c.problems[0]})`;
+
+export function copyPrompt(b: SalesBusiness, rivals: Rival[], price: number, check?: SiteCheck): string {
+	return `Fatos do negócio:\n${[...facts(b), ...(check ? [checkFact(check)] : [])].map((f) => `- ${f}`).join("\n")}
 Concorrentes da mesma categoria aqui perto (Google):\n${rivals.length ? rivals.map((r) => `- ${rivalLine(r)}`).join("\n") : "- nenhum encontrado"}
 Preço do site: R$ ${price}.
 
 Escreva o texto de uma PROPOSTA de uma página que o herói entrega pro dono:
 - "headline": uma frase (até 90 caracteres) sobre o que o dono ganha com o site. Sem preço.
-- "why": exatamente 3 motivos curtos (até 140 caracteres cada), do mais forte pro mais fraco, de por que o site importa AGORA pra esse negócio. Use os fatos e os concorrentes (pelo nome, se ajudar). Fale com o dono ("vocês").
+- "why": exatamente 3 motivos curtos (até 140 caracteres cada), do mais forte pro mais fraco, de por que o site importa AGORA pra esse negócio. Use os fatos e os concorrentes (pelo nome, se ajudar). Com site atual lido, um dos motivos cita a nota e um problema dele. Fale com o dono ("vocês").
 Responda só JSON: {"headline":"…","why":["…","…","…"]}`;
 }
 
-export async function writeCopy(env: Env, b: SalesBusiness, rivals: Rival[], price: number): Promise<Copy> {
-	const fallback = templateCopy(b, rivals);
+export async function writeCopy(env: Env, b: SalesBusiness, rivals: Rival[], price: number, check?: SiteCheck): Promise<Copy> {
+	const fallback = templateCopy(b, rivals, check);
 	if (!env.OPENROUTER_API_KEY) return fallback;
 	try {
-		const text = (await complete(env, [{ role: "system", content: RULES }, { role: "user", content: copyPrompt(b, rivals, price) }], { maxTokens: 2500, timeoutMs: 18_000 })) ?? "";
+		const text = (await complete(env, [{ role: "system", content: RULES }, { role: "user", content: copyPrompt(b, rivals, price, check) }], { maxTokens: 2500, timeoutMs: 18_000 })) ?? "";
 		const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
 		const clip = (s: unknown, n: number) => (typeof s === "string" && s.trim() ? s.trim().replace(/\*/g, "").slice(0, n) : undefined);
 		const why = (Array.isArray(j.why) ? j.why : []).map((w: unknown) => clip(w, 200)).filter(Boolean) as string[];
@@ -174,7 +187,9 @@ export function renderProposal(d: ProposalData): string {
 	const stats = [
 		b.rating != null ? [String(b.rating).replace(".", ","), "nota no Google"] : undefined,
 		b.reviews != null ? [String(b.reviews), "avaliações no Google"] : undefined,
-		[kind === "none" ? "Nenhum" : kind === "social" ? "Só rede social" : "Tem", "site próprio hoje"],
+		d.siteCheck && kind === "own"
+			? [`${d.siteCheck.score}/10`, "nota do site de hoje"]
+			: [kind === "none" ? "Nenhum" : kind === "social" ? "Só rede social" : "Tem", "site próprio hoje"],
 	].filter(Boolean) as string[][];
 	pages.push(`<section class="page">
 	<p class="eyebrow">2 · Por que importa</p>
@@ -183,12 +198,26 @@ export function renderProposal(d: ProposalData): string {
 	<ol class="why">${d.copy.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ol>
 </section>`);
 
+	const c = d.siteCheck;
+	if (c && kind === "own") {
+		pages.push(`<section class="page">
+	<p class="eyebrow">${pages.length} · O site de hoje</p>
+	<h2>${c.checks.online ? `O site atual tira nota ${c.score}/10` : "O site atual não abre"}</h2>
+	<div class="grade"><b>${c.score}<small>/10</small></b><span>${esc(c.host)}<br>aberto no celular, como o cliente vê</span></div>
+	<h3>O que o cliente encontra hoje</h3>
+	<ul class="crosses">${c.problems.map((p) => `<li>${esc(p.charAt(0).toUpperCase() + p.slice(1))}</li>`).join("")}</ul>
+	<h3>No site novo</h3>
+	<ul class="checks"><li>Feito pro celular, com cadeado (HTTPS)</li><li>Botão de WhatsApp, endereço, mapa e horário</li><li>Fotos e avaliações reais de vocês</li></ul>
+	<p class="note">Nota de 0 a 10 pelo nosso checklist: celular, HTTPS, WhatsApp, telefone, endereço, horário, fotos, conteúdo e atualização. Lido em ${esc(formatDate(c.at))}.</p>
+</section>`);
+	}
+
 	if (d.rivals.length) {
 		const row = (r: Rival, you = false) =>
 			`<tr${you ? ' class="you"' : ""}><td>${esc(you ? `${r.name} (hoje)` : r.name)}</td><td>${r.rating != null ? `★ ${esc(String(r.rating).replace(".", ","))}` : "–"}</td><td>${r.reviews ?? "–"}</td><td class="site-${r.site}">${SITE_LABEL[r.site]}</td></tr>`;
 		const self: Rival = { name: b.name, rating: b.rating, reviews: b.reviews, site: kind };
 		pages.push(`<section class="page">
-	<p class="eyebrow">3 · Quem está perto</p>
+	<p class="eyebrow">${pages.length} · Quem está perto</p>
 	<h2>No Google, vocês estão lado a lado com eles</h2>
 	<table><thead><tr><th>Negócio</th><th>Nota</th><th>Avaliações</th><th>Site</th></tr></thead>
 	<tbody>${row(self, true)}${d.rivals.map((r) => row(r)).join("")}<tr class="new"><td>${esc(b.name)} (com o site novo)</td><td></td><td></td><td class="site-own">Tem site ✓</td></tr></tbody></table>
@@ -262,6 +291,13 @@ a{color:var(--p)}
 .stats div{flex:1;background:var(--s);border-radius:var(--r);padding:24px;border:1px solid color-mix(in srgb,var(--t) 10%,transparent)}
 .stats b{display:block;font:700 44px/1.1 var(--fh);color:var(--p)}
 .stats span{color:var(--m);font-size:16px}
+.grade{display:flex;align-items:center;gap:28px;background:var(--s);border-radius:var(--r);padding:24px 32px;border:1px solid color-mix(in srgb,var(--t) 10%,transparent)}
+.grade b{font:700 96px/1 var(--fh);color:var(--p)}
+.grade small{font-size:40px;color:var(--m)}
+.grade span{color:var(--m);font-size:18px}
+.crosses{list-style:none;padding:0;margin:0}
+.crosses li{padding:8px 0 8px 40px;position:relative}
+.crosses li::before{content:"✗";position:absolute;left:0;top:8px;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--t) 12%,transparent);color:var(--t);display:grid;place-items:center;font:700 15px/1 var(--fb)}
 .why{list-style:none;counter-reset:w;padding:0;margin:0}
 .why li{counter-increment:w;position:relative;padding:0 0 32px 76px;font-size:23px;line-height:1.4}
 .why li::before{content:counter(w);position:absolute;left:0;top:-4px;width:52px;height:52px;border-radius:50%;background:var(--a);color:var(--ac);display:grid;place-items:center;font:700 26px/1 var(--fh)}
@@ -308,7 +344,7 @@ export async function toPdf(env: Env, html: string): Promise<Uint8Array | undefi
 
 // ---- build + store
 
-export type Prep = Pick<ProposalData, "rivals" | "copy">;
+export type Prep = Pick<ProposalData, "rivals" | "copy" | "siteCheck">;
 
 /**
  * The slow half of a proposal (Google search of rivals + one model call), from the Business alone, so
@@ -316,9 +352,23 @@ export type Prep = Pick<ProposalData, "rivals" | "copy">;
  * Never rejects: no rivals / the template copy instead.
  */
 export async function proposalPrep(env: Env, b: SalesBusiness, price = suggestedPrice(b)): Promise<Prep> {
-	const found = await searchCompetitors(env, b).catch((err) => (console.error("competitor search failed", { err: String(err) }), [] as Business[]));
+	const [found, siteCheck] = await Promise.all([
+		searchCompetitors(env, b).catch((err) => (console.error("competitor search failed", { err: String(err) }), [] as Business[])),
+		currentSiteCheck(env, b),
+	]);
 	const rivals = pickRivals(found);
-	return { rivals, copy: await writeCopy(env, b, rivals, price) };
+	return { rivals, siteCheck, copy: await writeCopy(env, b, rivals, price, siteCheck) };
+}
+
+/** The raio-x's critique saved with the brand; never raio-x'd (MCP, an old deal) → read now, checklist only. */
+async function currentSiteCheck(env: Env, b: SalesBusiness): Promise<SiteCheck | undefined> {
+	if (classify(b.website).kind !== "own") return; // not booking/delivery pages: those aren't theirs to fix
+	try {
+		const saved = (await loadBrand(env, { name: b.name, address: b.address, mapsUrl: b.mapsUrl }))?.site;
+		return saved ?? (await checkSiteQuality(env, b.website!))?.check;
+	} catch (err) {
+		console.error("site check for the proposal failed", { name: b.name, err: String(err) });
+	}
 }
 
 export const proposalKey = (slug: string, token: string, ext: "html" | "pdf") => `sites/${slug}/p/${token}.${ext}`;
@@ -356,7 +406,7 @@ export async function buildProposal(
 		sitePage(env, deal.slug),
 		heroName(env.DB, deal.contact).catch(() => undefined),
 	]);
-	const { rivals, copy } = await prep;
+	const { rivals, copy, siteCheck } = await prep;
 	const data: ProposalData = {
 		business: b,
 		siteUrl: base,
@@ -367,6 +417,7 @@ export async function buildProposal(
 		gains: gainsOf(page),
 		theme: normalizeTheme(page?.theme),
 		at: Date.now(),
+		siteCheck,
 	};
 	const token = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
 	const html = renderProposal(data);
