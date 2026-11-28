@@ -4,6 +4,9 @@ import { buildProposal, copyPrompt, formatPhone, gainsOf, isProposalCommand, pic
 import type { Outbound } from "../src/reply.ts";
 import { afterSite, latestDeal } from "../src/sales.ts";
 import { normalizeTheme } from "../src/site/render.ts";
+import { saveBrand } from "../src/brand.ts";
+import { proposalPrep } from "../src/proposal.ts";
+import type { SiteCheck } from "../src/sitecheck.ts";
 import { fakeD1 } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
@@ -139,4 +142,48 @@ test("buildProposal: Google rivals + model copy; bad JSON falls back to the temp
 	llm = "desculpa, não sei";
 	const again = await buildProposal(e, deal);
 	expect(again.data.copy.why[0]).toContain("Padaria Vizinha já tem site próprio");
+});
+
+const check: SiteCheck = {
+	url: "http://padariaestrela.com.br/",
+	host: "padariaestrela.com.br",
+	score: 3,
+	problems: ["cardápio só em PDF", "não se adapta ao celular: o cliente precisa dar zoom", "sem horário"],
+	checks: { online: true, mobile: false },
+	at: Date.UTC(2026, 10, 28, 15),
+};
+const withSite = { ...padaria, website: "http://padariaestrela.com.br" };
+
+test("proposal with the current site's critique: its own page, the stat and the template copy cite it", () => {
+	const copy = templateCopy(withSite, [], check);
+	expect(copy.why).toContain("O site de hoje tira nota 3/10 no celular: cardápio só em PDF.");
+	expect(copyPrompt(withSite, [], 500, check)).toContain("Site atual (padariaestrela.com.br), lido no celular: nota 3/10; problemas: cardápio só em PDF; não se adapta");
+	const data = { business: withSite, siteUrl: "https://padaria-estrela.heroidobairro.com.br", price: 500, hero: {}, rivals: [{ name: "R", site: "own" as const }], copy, gains: [], theme: normalizeTheme(), at: check.at, siteCheck: check };
+	const html = renderProposal(data);
+	expect(html).toContain("O site atual tira nota 3/10");
+	expect(html).toContain("<li>Cardápio só em PDF</li>");
+	expect(html).toContain("nota do site de hoje");
+	expect(html).toContain("3 · O site de hoje");
+	expect(html).toContain("4 · Quem está perto");
+	expect(renderProposal({ ...data, siteCheck: undefined })).not.toContain("· O site de hoje");
+});
+
+test("proposalPrep: the critique saved by the raio-x (with the brand) comes back, no new scrape", async () => {
+	const { e } = await env({ FIRECRAWL_API_KEY: "fc" });
+	const calls: string[] = [];
+	globalThis.fetch = (async (url: string) => (calls.push(String(url)), new Response("nope", { status: 500 }))) as any;
+	await saveBrand(e, withSite, undefined, check);
+	const prep = await proposalPrep(e, withSite, 500);
+	expect(prep.siteCheck).toEqual(check);
+	expect(calls.some((u) => u.includes("firecrawl"))).toBe(false);
+	expect(prep.copy.why.join(" ")).toContain("3/10");
+
+	// never raio-x'd → read now (here Firecrawl fails: no critique, still a proposal)
+	const other = await proposalPrep(e, { ...withSite, name: "Outra Padaria" }, 500);
+	expect(other.siteCheck).toBeUndefined();
+	expect(calls.some((u) => u.includes("firecrawl"))).toBe(true);
+	// social / no site: never scraped
+	calls.length = 0;
+	await proposalPrep(e, { ...padaria, name: "Sem Site" }, 500);
+	expect(calls.some((u) => u.includes("firecrawl"))).toBe(false);
 });

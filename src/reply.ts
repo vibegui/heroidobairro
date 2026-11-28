@@ -5,7 +5,7 @@ import { ROUTER_MODEL } from "./router.ts";
 import { addNearby, loadNearby, pickedNumber, saveNearby, siteInput, tapped } from "./pick.ts";
 import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, namesMatch, searchByName, searchNearby } from "./places.ts";
 import { saveBrand, withBrand } from "./brand.ts";
-import { type Instagram, quickRaioX, raioXWithInstagram } from "./raiox.ts";
+import { quickRaioX, type RaioX, raioXWithInstagram } from "./raiox.ts";
 import { proposalPrep, sendProposal } from "./proposal.ts";
 import { afterSite, KIT_TIP } from "./sales.ts";
 import { generateAndPublish } from "./site/generate.ts";
@@ -205,8 +205,13 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 }
 
 /** After the list went out: each shop's brand (logo, colors, posts) for the site the hero may pick. */
-async function saveBrands(env: Env, found: Business[], raios: Promise<{ instagram?: Instagram }>[]) {
-	await Promise.allSettled(found.map(async (b, i) => saveBrand(env, b, (await raios[i]!).instagram)));
+async function saveBrands(env: Env, found: Business[], raios: Promise<RaioX>[]) {
+	await Promise.allSettled(
+		found.map(async (b, i) => {
+			const r = await raios[i]!;
+			return saveBrand(env, b, r.instagram, r.siteCheck);
+		}),
+	);
 }
 
 /**
