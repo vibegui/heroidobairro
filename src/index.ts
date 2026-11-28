@@ -3,8 +3,8 @@ import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage } f
 import { dev } from "./dev.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { handleMcp } from "./mcp.ts";
-import { reply } from "./reply.ts";
-import { inboundText, markRead, sendImage, sendText, toE164, verifySignature, waitDispatched } from "./tyxter.ts";
+import { asText, type Outbound, reply } from "./reply.ts";
+import { inboundText, markRead, sendImage, sendList, sendText, toE164, verifySignature, waitDispatched } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -78,16 +78,26 @@ async function respond(env: Env, contact: string, text: string, messageId: strin
 		// an image before it (Meta downloads the link first), so after an image the next
 		// send waits for it to leave the queue. Text after text keeps its order without
 		// the wait, which keeps the ~13-message location flow inside waitUntil's ~30s.
-		// History keeps the caption for images.
+		// History keeps the caption for images, the question + options for lists.
 		let prevImage = "";
 		await reply(env, text, await getConversation(env.DB, contact, 30), async (m) => {
 			if (prevImage) await waitDispatched(env, prevImage);
-			const sent = "image" in m ? await sendImage(env, contact, m.image, m.caption) : await sendText(env, contact, m.text);
+			const sent = "image" in m ? await sendImage(env, contact, m.image, m.caption) : "list" in m ? await sendPick(env, contact, m) : await sendText(env, contact, m.text);
 			prevImage = "image" in m ? (sent?.id ?? "") : "";
-			await saveMessage(env.DB, contact, "out", "image" in m ? m.caption : m.text);
+			await saveMessage(env.DB, contact, "out", asText(m));
 		});
 	} catch (err) {
 		console.error("reply failed", { contact, err: String(err) });
+	}
+}
+
+/** A list, or the same question as plain text if Tyxter/Meta refuse it (the reply then comes typed). */
+async function sendPick(env: Env, contact: string, m: Extract<Outbound, { list: unknown }>) {
+	try {
+		return await sendList(env, contact, m.list.body, m.list.button, m.list.rows);
+	} catch (err) {
+		console.error("list send failed, sending text", { err: String(err) });
+		return sendText(env, contact, `${asText(m)}\n\nMe manda o número 👆`);
 	}
 }
 

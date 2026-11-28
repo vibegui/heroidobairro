@@ -1,7 +1,8 @@
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
-import { caption, searchNearby } from "./places.ts";
+import { type Business, caption, formatDistance, searchNearby } from "./places.ts";
 import { raioX } from "./raiox.ts";
+import type { ListRow } from "./tyxter.ts";
 
 export { DEFAULT_MODEL } from "./llm.ts";
 
@@ -22,7 +23,7 @@ Primeiro passo, sempre: antes de falar de qualquer negócio, peça a localizaç�
 - Se ele preferir não mandar, aceite o bairro e a cidade (ou o CEP) digitados.
 - A localização chega como uma mensagem "[localização enviada: bairro, cidade, UF · rua · lat, lng]". Responda só com uma ou duas frases: celebre onde a pessoa está, pelo nome do bairro, e diga que vai procurar alguns negócios ali perto. Ex.: "Que legal, você está na Tijuca! 🎉 Vou procurar alguns negócios aí por perto 🔎". Sem pergunta e sem listar nada: o sistema manda a lista logo em seguida. Nunca repita as coordenadas. Se vier "[localização enviada, mas não deu pra ler as coordenadas]", peça o bairro e a cidade por texto.
 - A lista aparece no histórico como mensagens suas ("*1. Nome* · 180 m"), seguida de "Agora vou explorar oportunidades para essas empresas" e do raio-x de cada negócio (🎨 identidade visual, 🌐 site, 📸 Instagram, ⭐ avaliações, 👉 oportunidade). Depois vem "Qual desses você quer ajudar?".
-- Quando a pessoa escolher (pelo número ou pelo nome), confirme o negócio e a oportunidade do raio-x dele em uma ou duas frases, e diga que o próximo passo é montar a solução, que vem já já. Se ela escrever antes do raio-x chegar, diga que você está estudando esses negócios e já volta.
+- A escolha chega como "[escolheu o negócio 3: 3. KiSucos]" (toque na lista do WhatsApp), ou digitada pelo número ou nome. Quando a pessoa escolher, confirme o negócio e a oportunidade do raio-x dele em uma ou duas frases, e diga que o próximo passo é montar a solução, que vem já já. Se ela escrever antes do raio-x chegar, diga que você está estudando esses negócios e já volta.
 - Nunca invente oportunidades, nem nomes, notas ou dados de negócios que não estejam no histórico.
 
 Como responder:
@@ -34,10 +35,37 @@ Como responder:
 - Se não souber algo do negócio, pergunte. Não invente endereço, horário, avaliação ou telefone.`;
 
 /** One WhatsApp message to send: text, or an image with a caption. */
-export type Outbound = { text: string } | { image: string; caption: string };
+export type Outbound =
+	| { text: string }
+	| { image: string; caption: string }
+	| { list: { body: string; button: string; rows: ListRow[] } };
+
+/** What goes into the history for a message: images keep the caption, lists the question and the options. */
+export function asText(m: Outbound): string {
+	if ("image" in m) return m.caption;
+	if ("list" in m) return [m.list.body, ...m.list.rows.map((r) => r.title)].join("\n"); // titles carry the number
+	return m.text;
+}
 
 export const SEARCHING_DONE = "Agora vou explorar oportunidades para essas empresas. 🔍";
-export const PICK_ONE = "Qual desses você quer ajudar? Me manda o número 👆";
+export const PICK_ONE = "Qual desses você quer ajudar? 👇";
+export const PICK_BUTTON = "Escolher negócio";
+
+/** The closing question as a WhatsApp list: tap to pick (row id `negocio:<n>`, see tyxter.replyText). */
+export function pickList(found: Business[]): Outbound {
+	const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+	return {
+		list: {
+			body: PICK_ONE,
+			button: PICK_BUTTON,
+			rows: found.map((b, i) => ({
+				id: `negocio:${i + 1}`,
+				title: cut(`${i + 1}. ${b.name}`, 24),
+				description: cut([b.category, formatDistance(b.distanceM)].filter(Boolean).join(" · "), 72),
+			})),
+		},
+	};
+}
 
 /** Delivers one message (WhatsApp send, or the playground's list). Called one at a time, in order. */
 export type Send = (m: Outbound) => Promise<void>;
@@ -74,7 +102,7 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 	}
 	await send({ text: SEARCHING_DONE });
 	for (const r of raios) await send({ text: await r });
-	await send({ text: PICK_ONE });
+	await send(pickList(found));
 }
 
 /** `[localização enviada: … · -22.92490, -43.23110]` → coordinates (format from location.ts). */
