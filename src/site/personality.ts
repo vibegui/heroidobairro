@@ -57,9 +57,9 @@ export const PERSONALITIES = {
 .p-editorial .ct-band{background:var(--text);color:var(--bg)}
 .p-editorial .ct-band .btn-main{background:var(--bg);color:var(--text)}
 @media (min-width:860px){
-.p-editorial .hero-photo{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);grid-template-rows:minmax(min(calc(100svh - 61px),820px),auto);min-height:0}
+.p-editorial .hero-photo{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);grid-template-rows:minmax(min(calc(100svh - 61px),760px),auto);min-height:0}
 .p-editorial .hero-photo .hero-bg{grid-column:2;grid-row:1;height:100%}
-.p-editorial .hero-photo .hero-in{grid-column:1;grid-row:1;align-self:end;width:100%;max-width:none;margin:0;padding:var(--s8) var(--s7) var(--s8) max(var(--gutter),calc((100vw - var(--maxw))/2))}
+.p-editorial .hero-photo .hero-in{grid-column:1;grid-row:1;align-self:center;width:100%;max-width:none;margin:0;padding:var(--s8) var(--s7) var(--s8) max(var(--gutter),calc((100vw - var(--maxw))/2))}
 }
 `,
 	},
