@@ -123,15 +123,40 @@ export async function setName(db: D1Database, contact: string, name: string) {
 		.run();
 }
 
-export const WINDOWS = { "30m": 30 * 60_000, "1d": 86_400_000, "7d": 7 * 86_400_000, "30d": 30 * 86_400_000 };
-export type Windowed = Record<keyof typeof WINDOWS, number>;
+/** Chart ranges: total span and bucket size. */
+export const RANGES = {
+	"30m": { span: 30 * 60_000, step: 60_000 },
+	"1h": { span: 3_600_000, step: 5 * 60_000 },
+	"1d": { span: 86_400_000, step: 3_600_000 },
+	"7d": { span: 7 * 86_400_000, step: 6 * 3_600_000 },
+	"30d": { span: 30 * 86_400_000, step: 86_400_000 },
+} as const;
+export type Range = keyof typeof RANGES;
+export type Series = { range: Range; start: number; step: number; buckets: number[]; total: number };
 
-/** SUM(value) over the last 30m/1d/7d/30d. `from` is a table + WHERE, internal constants only (no input). */
-export async function windowed(db: D1Database, from: string, value = "1", time = "at"): Promise<Windowed> {
+/** Empty buckets for a range, aligned so the last one ends now. */
+export function frame(range: Range, now = Date.now()) {
+	const { span, step } = RANGES[range];
+	return { start: now - span, step, buckets: new Array<number>(Math.round(span / step)).fill(0) };
+}
+
+/** Puts (time, value) points into a range's buckets. */
+export function bucketize(range: Range, points: Iterable<[number, number]>, now = Date.now()): Series {
+	const f = frame(range, now);
+	for (const [t, v] of points) {
+		const i = Math.floor((t - f.start) / f.step);
+		if (i >= 0 && i < f.buckets.length) f.buckets[i] += v;
+	}
+	return { range, ...f, total: f.buckets.reduce((x, y) => x + y, 0) };
+}
+
+/** SUM(value) per bucket over a range. `from` is a table + WHERE, internal constants only (no input). */
+export async function series(db: D1Database, range: Range, from: string, value = "1", time = "at"): Promise<Series> {
 	const now = Date.now();
-	const cuts = Object.values(WINDOWS).map((ms) => now - ms);
-	const cols = cuts.map((_, i) => `COALESCE(SUM(CASE WHEN ${time} > ?${i + 1} THEN ${value} END), 0) AS w${i}`).join(", ");
-	const { results } = await db.prepare(`SELECT ${cols} FROM ${from} AND ${time} > ?4`).bind(...cuts).all<Record<string, number>>();
-	const row = results[0] ?? {};
-	return Object.fromEntries(Object.keys(WINDOWS).map((k, i) => [k, Number(row[`w${i}`] ?? 0)])) as Windowed;
+	const f = frame(range, now);
+	const { results } = await db
+		.prepare(`SELECT ?1 + CAST((${time} - ?1) / ?2 AS INTEGER) * ?2 AS t, SUM(${value}) AS v FROM ${from} AND ${time} > ?1 GROUP BY 1`)
+		.bind(f.start, f.step)
+		.all<{ t: number; v: number }>();
+	return bucketize(range, results.map((r) => [Number(r.t), Number(r.v)]), now);
 }

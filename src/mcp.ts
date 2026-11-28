@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import { balance, buyCredits, grant, PACKAGES } from "./credits.ts";
-import { type Env, ensureSchema, getConversation, listConversations, saveMessage, WINDOWS, windowed } from "./db.ts";
+import { type Env, ensureSchema, getConversation, listConversations, saveMessage, type Range, RANGES, bucketize, series } from "./db.ts";
 import { abacatepay, paymentsOverview } from "./abacatepay.ts";
 import { ADMIN_HTML } from "./admin-ui.ts";
 import { nearbyLeads } from "./leads.ts";
@@ -13,6 +13,7 @@ import { senderId, sendText, toE164, tyxter } from "./tyxter.ts";
 const UI = "ui://heroidobairro/admin";
 const MCP_APP_MIME = "text/html;profile=mcp-app";
 const ui = { ui: { resourceUri: UI } };
+const range = { range: z.enum(Object.keys(RANGES) as [Range, ...Range[]]).default("1d").describe("Chart range: 30m, 1h, 1d, 7d or 30d") };
 
 const ok = (data: Record<string, unknown>) => ({
 	content: [{ type: "text" as const, text: JSON.stringify(data) }],
@@ -24,9 +25,14 @@ function server(env: Env, origin: string) {
 
 	s.registerTool(
 		"list_conversations",
-		{ description: "WhatsApp conversations, most recent first, with the last message.", _meta: ui },
-		async () => {
-			const [conversations, activity] = await Promise.all([listConversations(env.DB), windowed(env.DB, "messages WHERE 1 = 1")]);
+		{ description: "WhatsApp conversations, most recent first, with the last message, plus messages over time (in/out) for the chart range.", inputSchema: range, _meta: ui },
+		async ({ range }) => {
+			const [conversations, inbound, outbound] = await Promise.all([
+				listConversations(env.DB),
+				series(env.DB, range, "messages WHERE direction = 'in'"),
+				series(env.DB, range, "messages WHERE direction = 'out'"),
+			]);
+			const activity = { inbound, outbound };
 			return ok({ conversations, activity });
 		},
 	);
@@ -105,11 +111,11 @@ function server(env: Env, origin: string) {
 
 	s.registerTool(
 		"payments_overview",
-		{ description: "AbacatePay products + recent payments (hosted checkouts and PIX), with paid/pending totals. Amounts in cents.", _meta: ui },
-		async () => {
+		{ description: "AbacatePay products + recent payments (hosted checkouts and PIX), with paid/pending totals. Amounts in cents.", inputSchema: range, _meta: ui },
+		async ({ range }) => {
 			try {
 				const paid = "payments WHERE status = 'paid'";
-				const [overview, count, revenue] = await Promise.all([paymentsOverview(env), windowed(env.DB, paid, "1", "paid_at"), windowed(env.DB, paid, "amount", "paid_at")]);
+				const [overview, count, revenue] = await Promise.all([paymentsOverview(env), series(env.DB, range, paid, "1", "paid_at"), series(env.DB, range, paid, "amount", "paid_at")]);
 				return ok({ ...overview, activity: { count, revenue } });
 			} catch (err) {
 				return { ...ok({ ok: false, error: String((err as Error).message ?? err) }), isError: true };
@@ -119,8 +125,8 @@ function server(env: Env, origin: string) {
 
 	s.registerTool(
 		"status",
-		{ description: "Health of the integrations: Tyxter active number and webhook endpoints, OpenRouter/AbacatePay keys present, generated sites count.", _meta: ui },
-		async () => ok(await status(env)),
+		{ description: "Health of the integrations: Tyxter active number and webhook endpoints, OpenRouter/AbacatePay keys present, generated sites count.", inputSchema: range, _meta: ui },
+		async ({ range }) => ok(await status(env, range)),
 	);
 
 	const hours = z.union([z.string(), z.object({ days: z.string(), time: z.string() })]);
@@ -246,7 +252,7 @@ export async function handleMcp(req: Request, env: Env): Promise<Response> {
 
 const failed = (err: unknown) => ({ error: String((err as Error)?.message ?? err) });
 
-async function status(env: Env) {
+async function status(env: Env, range: Range = "1d") {
 	const [number, webhooks, sites, openrouter, outstanding, spent, generated] = await Promise.all([
 		(async () => {
 			const id = await senderId(env);
@@ -261,8 +267,8 @@ async function status(env: Env) {
 		env.SITES ? env.SITES.list({ prefix: "sites/", delimiter: "/", limit: 1000 }).then((r) => r.delimitedPrefixes.length).catch(() => null) : null,
 		env.OPENROUTER_API_KEY ? openrouterUsage(env.OPENROUTER_API_KEY).catch(failed) : null,
 		env.DB.prepare(`SELECT COALESCE(SUM(delta), 0) AS n FROM credits`).all<{ n: number }>().then((r) => Number(r.results[0]?.n ?? 0)),
-		windowed(env.DB, "credits WHERE reason = 'site_generated'", "-delta"),
-		sitesGenerated(env),
+		series(env.DB, range, "credits WHERE reason = 'site_generated'", "-delta"),
+		sitesGenerated(env, range),
 	]);
 	return { number, webhooks, openrouter: !!env.OPENROUTER_API_KEY, openrouterUsage: openrouter, abacatepay: !!env.ABACATEPAY_API_KEY, sites, credits: { outstanding }, activity: { sites: generated, creditsSpent: spent } };
 }
@@ -276,15 +282,9 @@ async function openrouterUsage(key: string) {
 }
 
 /** Sites (re)generated per window, from the R2 upload time of index.html. */
-async function sitesGenerated(env: Env) {
-	const out = { "30m": 0, "1d": 0, "7d": 0, "30d": 0 };
-	if (!env.SITES) return out;
+async function sitesGenerated(env: Env, range: Range) {
+	if (!env.SITES) return bucketize(range, []);
 	// ponytail: one list page (1000 objects ≈ 500 sites); paginate with the cursor past that.
 	const { objects } = await env.SITES.list({ prefix: "sites/", limit: 1000 }).catch(() => ({ objects: [] as R2Object[] }));
-	const now = Date.now();
-	for (const o of objects) {
-		if (!o.key.endsWith("/index.html")) continue;
-		for (const [k, ms] of Object.entries(WINDOWS)) if (now - o.uploaded.getTime() < ms) out[k as keyof typeof out]++;
-	}
-	return out;
+	return bucketize(range, objects.filter((o) => o.key.endsWith("/index.html")).map((o) => [o.uploaded.getTime(), 1] as [number, number]));
 }
