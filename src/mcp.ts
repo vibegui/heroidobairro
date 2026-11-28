@@ -133,6 +133,18 @@ function server(env: Env, origin: string) {
 		async ({ range }) => ok(await status(env, range)),
 	);
 
+	s.registerTool(
+		"list_sites",
+		{ description: "Generated sites, newest first: business, category, hero (contact), generated at, link, preview/official, credits spent; plus sites over time for the chart range.", inputSchema: range, _meta: ui },
+		async ({ range }) => ok(await listSites(env, range)),
+	);
+
+	s.registerTool(
+		"list_heroes",
+		{ description: "Heroes (contacts who messaged), latest activity first: first seen, last message, credit balance, sites generated, deals per status, R$ closed; plus period KPIs and closed sales over time.", inputSchema: range, _meta: ui },
+		async ({ range }) => ok(await listHeroes(env, range)),
+	);
+
 	const hours = z.union([z.string(), z.object({ days: z.string(), time: z.string() })]);
 	s.registerTool(
 		"generate_site",
@@ -335,4 +347,122 @@ async function sitesGenerated(env: Env, range: Range) {
 	// ponytail: one list page (1000 objects ≈ 500 sites); paginate with the cursor past that.
 	const { objects } = await env.SITES.list({ prefix: "sites/", limit: 1000 }).catch(() => ({ objects: [] as R2Object[] }));
 	return bucketize(range, objects.filter((o) => o.key.endsWith("/index.html")).map((o) => [o.uploaded.getTime(), 1] as [number, number]));
+}
+
+/** Phones → names, one query (json_each: D1 caps bound params at 100). */
+async function names(db: D1Database, phones: string[]) {
+	const { results } = await db.prepare(`SELECT phone, name FROM contacts WHERE phone IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(phones)).all<{ phone: string; name: string | null }>();
+	return new Map(results.map((r) => [r.phone, r.name]));
+}
+
+/** Every generated site (R2 index.html), newest first, joined with who paid for it and its deal. Capped at 200. */
+export async function listSites(env: Env, range: Range) {
+	// ponytail: one list page (1000 objects ≈ 500 sites), same ceiling as sitesGenerated; paginate with the cursor past that.
+	const { objects } = env.SITES
+		? await env.SITES.list({ prefix: "sites/", limit: 1000, include: ["customMetadata"] } as R2ListOptions).catch(() => ({ objects: [] as R2Object[] }))
+		: { objects: [] as R2Object[] };
+	const index = objects.filter((o) => o.key.endsWith("/index.html")).sort((a, b) => b.uploaded.getTime() - a.uploaded.getTime());
+	const [{ results: spent }, { results: deals }] = await Promise.all([
+		// net credits per slug: the spend, minus a refund when publishing failed
+		env.DB.prepare(
+			`SELECT ref AS slug, MIN(CASE WHEN reason = 'site_generated' THEN contact END) AS contact, -SUM(delta) AS credits
+			 FROM credits WHERE reason IN ('site_generated', 'refund') AND ref IS NOT NULL GROUP BY ref ORDER BY MAX(at) DESC LIMIT 200`,
+		).all<{ slug: string; contact: string | null; credits: number }>(),
+		env.DB.prepare(`SELECT contact, business, slug, status, data FROM deals ORDER BY updated_at DESC LIMIT 200`).all<{ contact: string; business: string; slug: string; status: string; data: string | null }>(),
+	]);
+	const bySlug = new Map(spent.map((r) => [r.slug, r]));
+	const dealBy = new Map(deals.map((d) => [d.slug, d]));
+	const sites = index.slice(0, 200).map((o) => {
+		const slug = o.key.slice("sites/".length, -"/index.html".length);
+		const deal = dealBy.get(slug);
+		const credit = bySlug.get(slug);
+		let category: string | null = null;
+		try {
+			category = deal?.data ? (JSON.parse(deal.data).category ?? null) : null;
+		} catch {}
+		return {
+			slug,
+			name: deal?.business ?? slug,
+			category,
+			contact: credit?.contact ?? deal?.contact ?? null,
+			at: o.uploaded.getTime(),
+			url: `https://${slug}.${SITE_DOMAIN}`,
+			preview: o.customMetadata?.preview !== "0",
+			credits: Number(credit?.credits ?? 0),
+			deal: deal?.status ?? null,
+		};
+	});
+	const who = await names(env.DB, [...new Set(sites.flatMap((s) => (s.contact ? [s.contact] : [])))]);
+	return {
+		sites: sites.map((s) => ({ ...s, hero: s.contact ? (who.get(s.contact) ?? null) : null })),
+		activity: { sites: bucketize(range, index.map((o) => [o.uploaded.getTime(), 1] as [number, number])) },
+	};
+}
+
+const STATUSES = ["site_pronto", "abordado", "objecao", "fechado", "perdido"] as const;
+
+/** One row per contact (cap 200), by last activity (message, credit or deal), plus the period's KPIs. */
+export async function listHeroes(env: Env, range: Range) {
+	const db = env.DB;
+	const since = Date.now() - RANGES[range].span;
+	const closed = "deals WHERE status = 'fechado'";
+	const [{ results: rows }, { results: dealRows }, kpi, sales, revenue] = await Promise.all([
+		// every subquery hits an index: messages_contact_at, credits_contact
+		db
+			.prepare(
+				`SELECT c.phone AS contact, c.name, c.last_at,
+				   (SELECT MIN(at) FROM messages m WHERE m.contact = c.phone) AS first_at,
+				   (SELECT text FROM messages m WHERE m.contact = c.phone ORDER BY at DESC, id DESC LIMIT 1) AS last_text,
+				   (SELECT COALESCE(SUM(delta), 0) FROM credits k WHERE k.contact = c.phone) AS balance,
+				   (SELECT COUNT(*) FROM credits k WHERE k.contact = c.phone AND k.reason = 'site_generated') AS sites,
+				   (SELECT MAX(at) FROM credits k WHERE k.contact = c.phone) AS credit_at
+				 FROM contacts c ORDER BY c.last_at DESC LIMIT 200`,
+			)
+			.all<{ contact: string; name: string | null; last_at: number; first_at: number | null; last_text: string | null; balance: number; sites: number; credit_at: number | null }>(),
+		db
+			.prepare(`SELECT contact, status, COUNT(*) AS n, COALESCE(SUM(price), 0) AS total, MAX(updated_at) AS at FROM deals GROUP BY contact, status LIMIT 1000`)
+			.all<{ contact: string; status: string; n: number; total: number; at: number }>(),
+		db
+			.prepare(
+				`SELECT (SELECT COUNT(DISTINCT contact) FROM messages WHERE direction = 'in' AND at > ?1) AS heroes,
+				   (SELECT COUNT(*) FROM credits WHERE reason = 'site_generated' AND at > ?1) AS sites,
+				   (SELECT COUNT(*) FROM deals WHERE status = 'fechado' AND updated_at > ?1) AS closed,
+				   (SELECT COALESCE(SUM(price), 0) FROM deals WHERE status = 'fechado' AND updated_at > ?1) AS revenue`,
+			)
+			.bind(since)
+			.all<{ heroes: number; sites: number; closed: number; revenue: number }>(),
+		series(db, range, closed, "1", "updated_at"),
+		series(db, range, closed, "COALESCE(price, 0)", "updated_at"),
+	]);
+	const deals = new Map<string, { counts: Record<string, number>; closed: number; at: number }>();
+	for (const d of dealRows) {
+		const h = deals.get(d.contact) ?? { counts: Object.fromEntries(STATUSES.map((s) => [s, 0])), closed: 0, at: 0 };
+		h.counts[d.status] = Number(d.n);
+		if (d.status === "fechado") h.closed = Number(d.total);
+		h.at = Math.max(h.at, Number(d.at));
+		deals.set(d.contact, h);
+	}
+	const heroes = rows
+		.map((r) => {
+			const d = deals.get(r.contact);
+			return {
+				contact: r.contact,
+				name: r.name,
+				first_at: r.first_at ?? r.last_at,
+				last_at: r.last_at,
+				last_text: r.last_text,
+				balance: Number(r.balance),
+				sites: Number(r.sites),
+				deals: d?.counts ?? Object.fromEntries(STATUSES.map((s) => [s, 0])),
+				closed: d?.closed ?? 0,
+				activity_at: Math.max(r.last_at, Number(r.credit_at ?? 0), d?.at ?? 0),
+			};
+		})
+		.sort((a, b) => b.activity_at - a.activity_at);
+	const k = kpi.results[0];
+	return {
+		heroes,
+		kpis: { heroes: Number(k?.heroes ?? 0), sites: Number(k?.sites ?? 0), closed: Number(k?.closed ?? 0), revenue: Number(k?.revenue ?? 0) },
+		activity: { sales, revenue },
+	};
 }

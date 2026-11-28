@@ -66,7 +66,7 @@ test("webhook: verify, store, reply, dedupe", async () => {
 		);
 	expect((await mcp()).status).toBe(401);
 	const list = (await (await mcp("t0k")).json()) as any;
-	expect(list.result.tools.map((t: any) => t.name).sort()).toEqual(["abacatepay", "buy_credits", "credits", "deals", "generate_site", "get_conversation", "get_site", "grant_credits", "list_conversations", "nearby_leads", "payments_overview", "proposal", "sales_kit", "send_message", "status", "tyxter"]);
+	expect(list.result.tools.map((t: any) => t.name).sort()).toEqual(["abacatepay", "buy_credits", "credits", "deals", "generate_site", "get_conversation", "get_site", "grant_credits", "list_conversations", "list_heroes", "list_sites", "nearby_leads", "payments_overview", "proposal", "sales_kit", "send_message", "status", "tyxter"]);
 });
 
 test("webhook: with REPLIES, it acks and enqueues; the consumer replies (no waitUntil cap)", async () => {

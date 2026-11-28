@@ -78,6 +78,12 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
 .cols i{display:block;width:100%;border-radius:2px 2px 0 0}
 .axis{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:3px}
 .phone{font-size:12px;color:var(--muted);font-weight:400}
+a.item{color:inherit;text-decoration:none}
+button.item{width:100%;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;cursor:pointer}
+a.item:hover,button.item:hover{background:var(--soft)}
+.chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.stat{text-align:right;min-width:58px}.stat span{display:block;font-size:11px;color:var(--muted);font-weight:400}
+@media (max-width:640px){a.item,button.item{flex-wrap:wrap}a.item .grow,button.item .grow{flex-basis:100%}.chips{justify-content:flex-start}nav{overflow-x:auto;max-width:100%}nav button{flex:none}}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
 .dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
 </style></head><body>
@@ -85,6 +91,8 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
   <h1><i></i>Herói do Bairro</h1>
   <nav role="tablist">
     <button role="tab" data-tab="conversas" aria-selected="true">Conversas</button>
+    <button role="tab" data-tab="sites" aria-selected="false">Sites</button>
+    <button role="tab" data-tab="herois" aria-selected="false">Heróis</button>
     <button role="tab" data-tab="pagamentos" aria-selected="false">Pagamentos</button>
     <button role="tab" data-tab="status" aria-selected="false">Status</button>
   </nav>
@@ -103,11 +111,13 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
       </div>
     </div>
   </section>
+  <section id="sites" hidden><div class="empty">Carregando…</div></section>
+  <section id="herois" hidden><div class="empty">Carregando…</div></section>
   <section id="pagamentos" hidden><div class="empty">Carregando…</div></section>
   <section id="status" hidden><div class="empty">Carregando…</div></section>
 </main>
 <script>
-let seq = 0, current = null, tab = "conversas";
+let seq = 0, current = null, tab = "conversas", host = {};
 const pending = new Map(), $ = (id) => document.getElementById(id);
 const post = (m) => parent.postMessage({ jsonrpc: "2.0", ...m }, "*");
 const rpc = (method, params) => new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); post({ id, method, params }); });
@@ -183,10 +193,62 @@ $("f").onsubmit = async (e) => {
   catch (err) { fail(err); } finally { $("send").disabled = false; }
 };
 
+/** +5521987656556 → +55 21 9****-6556 */
+const mask = (p) => { const d = String(p || "").replace(/\\D/g, "");
+  if (d.startsWith("55") && d.length >= 12) return "+55 " + d.slice(2, 4) + " " + d[4] + "****-" + d.slice(-4);
+  return d.length > 8 ? "+" + d.slice(0, -8) + "****" + d.slice(-4) : p || ""; };
+const kpi = (v, label) => h("div", "kpi", el("b", "", String(v)), el("span", "", label));
+const STATUS = { site_pronto: "site pronto", abordado: "abordado", objecao: "objeção", fechado: "fechado", perdido: "perdido" };
+const PILL = { fechado: "ok", objecao: "warn", perdido: "bad" };
+
+// Sites
+/** Link out: the host's ui/open-link when it offers it (the iframe may not open tabs), else a plain target=_blank. */
+function link(url, ...kids) {
+  const a = h("a", "item", ...kids); a.href = url; a.target = "_blank"; a.rel = "noopener";
+  if (host?.hostCapabilities?.openLinks) a.onclick = (e) => { e.preventDefault(); rpc("ui/open-link", { url }).then((r) => r?.isError && open_(url)).catch(() => open_(url)); };
+  return a;
+}
+const open_ = (url) => window.open(url, "_blank", "noopener");
+async function loadSites() {
+  const { sites, activity } = await tool("list_sites", { range });
+  const official = sites.filter((s) => !s.preview).length;
+  $("sites").replaceChildren(
+    charts(chart("Sites gerados", activity?.sites)),
+    h("div", "kpis", kpi(sites.length, "sites"), kpi(sites.length - official, "prévias"), kpi(official, "oficiais"), kpi(sites.reduce((n, s) => n + s.credits, 0), "créditos gastos")),
+    h("div", "card", ...(sites.length ? sites.map((s) => link(s.url,
+      h("div", "grow", el("div", "", s.name), el("div", "muted", [s.category, s.contact ? (s.hero ? s.hero + " · " : "") + mask(s.contact) : "via MCP", s.slug + "." + "heroidobairro.com.br"].filter(Boolean).join(" · "))),
+      s.deal ? el("span", "pill " + (PILL[s.deal] || ""), STATUS[s.deal] || s.deal) : null,
+      el("span", "pill " + (s.preview ? "warn" : "ok"), s.preview ? "prévia" : "oficial"),
+      h("div", "stat num", String(s.credits), el("span", "", "crédito" + (s.credits === 1 ? "" : "s"))),
+      h("div", "stat num", when(s.at), el("span", "", new Date(s.at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))),
+    )) : [empty("Nenhum site gerado ainda")])),
+  );
+}
+
+// Heróis
+async function loadHeroes() {
+  const { heroes, kpis, activity } = await tool("list_heroes", { range });
+  $("herois").replaceChildren(
+    charts(chart("Vendas fechadas", activity?.sales), chart("R$ fechado", activity?.revenue, (v) => brl(v * 100))),
+    h("div", "kpis", kpi(kpis.heroes, "heróis ativos no período"), kpi(kpis.sites, "sites no período"), kpi(kpis.closed, "vendas fechadas"), kpi(brl(kpis.revenue * 100), "R$ fechado")),
+    h("div", "card", ...(heroes.length ? heroes.map((x) => {
+      const b = h("button", "item",
+        h("div", "grow", h("div", "", x.name || mask(x.contact), x.name ? el("span", "phone", "  " + mask(x.contact)) : null),
+          el("div", "muted", "desde " + when(x.first_at) + " · última msg " + when(x.last_at) + (x.last_text ? " · " + x.last_text : ""))),
+        h("div", "chips", ...Object.entries(x.deals).filter(([, n]) => n).map(([k, n]) => el("span", "pill " + (PILL[k] || ""), n + " " + STATUS[k]))),
+        h("div", "stat num", String(x.balance), el("span", "", "saldo")),
+        h("div", "stat num", String(x.sites), el("span", "", "sites")),
+        h("div", "stat num", brl(x.closed * 100), el("span", "", "fechado")),
+        h("div", "stat num", when(x.activity_at), el("span", "", "atividade")));
+      b.onclick = () => { show("conversas"); open(x.contact, x.name).catch(fail); };
+      return b;
+    }) : [empty("Nenhum herói ainda")])),
+  );
+}
+
 // Pagamentos
 async function loadPayments() {
   const { products, payments, totals, activity } = await tool("payments_overview", { range });
-  const kpi = (v, label) => h("div", "kpi", el("b", "", v), el("span", "", label));
   $("pagamentos").replaceChildren(
     charts(chart("Pagamentos de créditos (pagos)", activity?.count), chart("Receita", activity?.revenue, brl)),
     h("div", "kpis", kpi(brl(totals.paidAmount), "recebido"), kpi(totals.paid, "pagos"), kpi(totals.pending, "pendentes"), kpi(products.length, "produtos")),
@@ -225,7 +287,7 @@ async function loadStatus() {
   );
 }
 
-const loaders = { conversas: loadList, pagamentos: loadPayments, status: loadStatus };
+const loaders = { conversas: loadList, sites: loadSites, herois: loadHeroes, pagamentos: loadPayments, status: loadStatus };
 const loaded = new Set();
 function show(name, force) {
   tab = name; $("err").textContent = "";
@@ -237,7 +299,7 @@ for (const b of document.querySelectorAll("nav button")) b.onclick = () => show(
 $("refresh").onclick = () => show(tab, true);
 
 (async () => {
-  await rpc("ui/initialize", { appInfo: { name: "heroidobairro-admin", version: "1.0.0" }, appCapabilities: {}, protocolVersion: "2026-01-26" });
+  host = await rpc("ui/initialize", { appInfo: { name: "heroidobairro-admin", version: "1.0.0" }, appCapabilities: {}, protocolVersion: "2026-01-26" });
   post({ method: "ui/notifications/initialized", params: {} });
   new ResizeObserver(() => post({ method: "ui/notifications/size-changed", params: { height: Math.max(640, document.documentElement.scrollHeight) } })).observe(document.body);
   show("conversas");
