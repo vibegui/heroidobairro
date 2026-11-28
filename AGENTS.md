@@ -10,7 +10,7 @@ One Cloudflare Worker (Hono + D1). Inbound WhatsApp via Tyxter, admin as an MCP 
 - `src/dev.ts` — `/dev` playground: chat with `reply()` in the browser, no WhatsApp. 404 unless `DEV_CHAT=1` and the host is localhost
 - `src/location.ts` — WhatsApp location: Tyxter sends it as `unknown`/`location`; coordinates come from `GET /v1/messages/{id}`, reverse geocoded with Nominatim into `[localização enviada: bairro, cidade · rua · lat, lng]` for the agent
 - `src/places.ts` — nearby businesses for a location: Google Places (New) with `GOOGLE_PLACES_API_KEY` (photo via `skipHttpRedirect`, no key in the URL), else OpenStreetMap Overpass (mirrors raced). ranks no website first, then closest; photos for the top 5, shows 3, the ones with a photo first
-- `src/raiox.ts` — raio-x of each nearby business: 🎨 identity (Google photos → vision), 🌐 site (classified none/social/booking/delivery/own, own ones fetched), 📸 Instagram (handle from the site link or page; else OpenRouter web search with Haiku 5.5, marked "achado na busca"), ⭐ reviews (Google's 5 samples) → 👉 the strongest of the 4 fronts. Facts in code, the model returns bullets as JSON, the layout (bold heading + bullets, blank line between) is ours; plain fallback without the model
+- `src/raiox.ts` — raio-x of each nearby business: 🎨 identity (Google photos + Instagram profile picture and 2 newest posts → vision), 🌐 site (classified none/social/booking/delivery/own, own ones fetched), 📸 Instagram (handle from the site link or page; else OpenRouter web search with Haiku 5.5, marked "achado na busca"; then the profile via Apify `instagram-profile-scraper` with `APIFY_API_TOKEN`: followers, posts, days since the last post, images downloaded as data: URLs. Instagram 429s Cloudflare IPs, so no direct fetch), ⭐ reviews (Google's 5 samples) → 👉 the strongest of the 4 fronts. Facts in code, the model returns bullets as JSON, the layout (bold heading + bullets, blank line between) is ours; plain fallback without the model
 - `src/llm.ts` — `complete()`: one OpenRouter chat completion (text or images by URL). Thinking counts against `max_tokens`: don't go below ~2000
 - `src/tyxter.ts` — Tyxter client (`sendText`, `markRead`), signature verify, E.164 fix
 - `src/db.ts` — D1 schema (`ensureSchema`, `CREATE TABLE IF NOT EXISTS`) + queries
@@ -38,6 +38,7 @@ bunx wrangler secret put OPENROUTER_API_KEY
 bunx wrangler secret put GOOGLE_PLACES_API_KEY      # optional: photos + ratings in the nearby search
 bunx wrangler secret put ABACATEPAY_API_KEY         # Pagamentos tab + buying credits
 bunx wrangler secret put ABACATEPAY_WEBHOOK_SECRET  # openssl rand -hex 32; same value in AbacatePay → Integração → Webhooks (v2, checkout.completed) → https://heroidobairro.com.br/abacatepay/webhook
+bunx wrangler secret put APIFY_API_TOKEN            # optional: Instagram profile in the raio-x
 bunx wrangler r2 bucket create heroidobairro-sites   # generated sites
 bun run deploy
 TYXTER_API_KEY=... bun run tyxter:setup https://builders-day-2026.<sub>.workers.dev

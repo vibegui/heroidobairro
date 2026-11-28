@@ -15,6 +15,8 @@ export interface Env {
 	ABACATEPAY_WEBHOOK_SECRET?: string;
 	/** Free credits on a contact's first message ("0" = off). */
 	PROMO_CREDITS?: string;
+	/** Instagram profiles in the raio-x (Apify's instagram-profile-scraper); without it, just the handle. */
+	APIFY_API_TOKEN?: string;
 	/** Generated sites (src/site): sites/<slug>/pages-home.json + index.html. */
 	SITES?: R2Bucket;
 	/** public/ (the landing), for `/` once the Worker runs first there. */
