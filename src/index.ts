@@ -4,7 +4,7 @@ import { dev } from "./dev.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { handleMcp } from "./mcp.ts";
 import { reply } from "./reply.ts";
-import { inboundText, markRead, sendImage, sendText, toE164, verifySignature } from "./tyxter.ts";
+import { inboundText, markRead, sendImage, sendText, toE164, verifySignature, waitDispatched } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -74,10 +74,14 @@ async function describeLocation(env: Env, data: any): Promise<string> {
 async function respond(env: Env, contact: string, text: string, messageId: string) {
 	try {
 		await markRead(env, messageId).catch(() => {}); // cosmetic
-		// In order: WhatsApp shows them as they land. History keeps the caption for images.
+		// In order: Tyxter only enqueues, and an image can overtake the message before
+		// it, so each send waits for the previous one to leave the queue. History keeps
+		// the caption for images.
+		let prev = "";
 		for (const m of await reply(env, text, await getConversation(env.DB, contact, 30))) {
-			if ("image" in m) await sendImage(env, contact, m.image, m.caption);
-			else await sendText(env, contact, m.text);
+			if (prev) await waitDispatched(env, prev);
+			const sent = "image" in m ? await sendImage(env, contact, m.image, m.caption) : await sendText(env, contact, m.text);
+			prev = sent?.id ?? "";
 			await saveMessage(env.DB, contact, "out", "image" in m ? m.caption : m.text);
 		}
 	} catch (err) {
