@@ -241,7 +241,6 @@ export const siteReady = (name: string, url: string) =>
 async function pickSite(env: Env, text: string, history: Message[], send: Send, who: Who): Promise<boolean> {
 	const lastOut = [...history].reverse().find((m) => m.direction === "out");
 	const asked = !!lastOut && (lastOut.text.startsWith(PICK_ONE) || lastOut.text.startsWith(IS_IT));
-	if (!asked && !tapped(text)) return false;
 	const found = await loadNearby(env.DB, who.contact);
 	const n = pickedNumber(text, found, asked);
 	if (!n) {
