@@ -154,3 +154,11 @@ test("found by name → \"É esse?\" → \"sim\" makes the site", async () => {
 	expect(site.at(-1)).toMatchObject({ text: expect.stringContaining("*Proposta pronta!*") });
 	expect([...store.keys()].some((k) => k.endsWith("/index.html"))).toBe(true);
 });
+
+test("pickedNumber: 'faz o <nome> tb' picks from the last list even after other messages", async () => {
+	const { pickedNumber } = await import("../src/pick.ts");
+	const found = [{ name: "Florir | Café Bistrô" }, { name: "Mais1 Café" }] as any;
+	expect(pickedNumber("Muito legal, faz o mais1 cafe tb", found, false)).toBe(2);
+	expect(pickedNumber("o mais1 café é bom?", found, false)).toBeUndefined();
+	expect(pickedNumber("2", found, false)).toBeUndefined();
+});

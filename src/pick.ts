@@ -36,6 +36,8 @@ const norm = (s: string) =>
  * ("2", "o 2", "quero o 2", "número 2") or the name only when `asked` (the list was our last message),
  * so a "2" answering something else later isn't a pick.
  */
+const ACTION = /\b(faz|faca|fazer|monta|montar|gera|gerar|cria|criar|quero|bora|manda|agora|tambem|tb)\b/;
+
 export function pickedNumber(text: string, found: Business[], asked: boolean): number | undefined {
 	const inRange = (n?: number) => (n && n >= 1 && n <= found.length ? n : undefined);
 	const tap = tapped(text);
@@ -45,15 +47,16 @@ export function pickedNumber(text: string, found: Business[], asked: boolean): n
 		const b = found[tap - 1];
 		return b && norm(b.name).startsWith(title) ? tap : undefined;
 	}
-	if (!asked) return;
 	const t = norm(text);
+	const names = found.map((b) => norm(b.name));
+	const whole = names.findIndex((n) => n.length >= 3 && ` ${t} `.includes(` ${n} `));
+	// Not right after the list: only "faz o <nome inteiro>" (an action + a listed name) picks.
+	if (!asked) return whole >= 0 && ACTION.test(t) ? whole + 1 : undefined;
 	const typed = /^(?:(?:quero|escolho|vou de|pode ser)\s+)?(?:(?:o|a)\s+)?(?:(?:numero|n|opcao)\s+)?(\d)$/.exec(t)?.[1];
 	if (typed) return inRange(Number(typed));
 	// One result ("É esse?", the search by name): a yes picks it.
 	if (found.length === 1 && /^(sim|s|isso|esse|e esse|esse mesmo|isso mesmo|e sim|pode ser|bora|exato|quero|confirmo)( mesmo| sim| ai| esse)*$/.test(t)) return 1;
 	// The name: typed whole ("o cantinho da angelica"), or a unique part of it ("angelica", 4+ letters).
-	const names = found.map((b) => norm(b.name));
-	const whole = names.findIndex((n) => n.length >= 3 && ` ${t} `.includes(` ${n} `));
 	if (whole >= 0) return whole + 1;
 	if (t.length < 4) return;
 	const parts = names.flatMap((n, i) => (n.includes(t) ? [i + 1] : []));
