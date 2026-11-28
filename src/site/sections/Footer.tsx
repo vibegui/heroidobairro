@@ -1,4 +1,4 @@
-import { mapsSearch, telLink, waLink } from "../ui.tsx";
+import { telLink, waLink } from "../ui.tsx";
 
 export interface Props {
 	/** @title Variação */
@@ -7,7 +7,7 @@ export interface Props {
 	name: string;
 	/** @title Frase curta */
 	tagline?: string;
-	/** @title Endereço */
+	/** @title Endereço (fica na seção "Onde fica"; não aparece no rodapé) */
 	address?: string;
 	/** @title Telefone */
 	phone?: string;
@@ -19,51 +19,40 @@ export interface Props {
 	preview?: boolean;
 }
 
-/** Contacts + the "não oficial" ribbon while preview. dark (inverted) · light (surface) · brand (primary color). */
-export default function Footer({ variant = "dark", name, tagline, address, phone, whatsapp, instagram, preview }: Props) {
+/**
+ * A short sign-off, not a second contact page: the name, one way to talk (WhatsApp, or the phone when
+ * there is none), Instagram and, while preview, a discreet note. The address already lives in "Onde
+ * fica" and the full contact block in the CTA above. dark (inverted) · light (the page itself) · brand.
+ */
+export default function Footer({ variant = "dark", name, whatsapp, phone, instagram, preview }: Props) {
 	const ig = instagram?.replace(/^@/, "");
+	const talk = whatsapp ? (
+		<a href={waLink(whatsapp, name)} target="_blank" rel="noopener">
+			WhatsApp
+		</a>
+	) : phone ? (
+		<a href={telLink(phone)}>{phone}</a>
+	) : null;
 	return (
 		<footer class={`ft ft-${variant}`}>
 			<div class="wrap ft-in">
-				<div>
-					<p class="ft-name">{name}</p>
-					{tagline && <p class="ft-tag">{tagline}</p>}
-				</div>
-				<ul class="ft-links">
-					{whatsapp && (
-						<li>
-							<a href={waLink(whatsapp, name)} target="_blank" rel="noopener">
-								WhatsApp
-							</a>
-						</li>
-					)}
-					{phone && (
-						<li>
-							<a href={telLink(phone)}>{phone}</a>
-						</li>
-					)}
-					{ig && (
-						<li>
-							<a href={`https://instagram.com/${ig}`} target="_blank" rel="noopener">
-								@{ig}
-							</a>
-						</li>
-					)}
-					{address && (
-						<li>
-							<a href={mapsSearch(address)} target="_blank" rel="noopener">
-								{address}
-							</a>
-						</li>
-					)}
-				</ul>
+				<p class="ft-name">{name}</p>
+				{(talk || ig) && (
+					<ul class="ft-links">
+						{talk && <li>{talk}</li>}
+						{ig && (
+							<li>
+								<a href={`https://instagram.com/${ig}`} target="_blank" rel="noopener">
+									@{ig}
+								</a>
+							</li>
+						)}
+					</ul>
+				)}
 			</div>
-			<p class="wrap ft-copy">
-				© {new Date().getFullYear()} {name}
-			</p>
 			{preview && (
-				<p class="hb-ribbon">
-					<a href="https://heroidobairro.com.br">Prévia · não é o site oficial da loja. Feita no Herói do Bairro</a>
+				<p class="wrap ft-note">
+					Prévia · não é o site oficial da loja. Feita no <a href="https://heroidobairro.com.br">Herói do Bairro</a>.
 				</p>
 			)}
 		</footer>
@@ -71,16 +60,15 @@ export default function Footer({ variant = "dark", name, tagline, address, phone
 }
 
 export const css = `
-.ft{padding-top:var(--s8)}
+.ft{padding:var(--s7) 0 var(--s5)}
 .ft-dark{background:var(--text);color:var(--bg)}
-.ft-light{background:var(--surface);color:var(--text);border-top:1px solid var(--line)}
+.ft-light{background:var(--bg);color:var(--text);border-top:1px solid var(--line)}
 .ft-brand{background:var(--primary);color:var(--primary-contrast)}
-.ft-in{display:grid;gap:var(--s6)}
-.ft-name{margin:0;font:var(--h-w) clamp(26px,3.2vw,36px)/1.05 var(--font-heading);letter-spacing:var(--h-tr);text-transform:var(--h-case)}
-.ft-tag{margin:var(--s2) 0 0;opacity:.86}
-.ft-links{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2)}
-.ft-links a{display:inline-flex;min-height:32px;align-items:center;text-decoration:none}
+.ft-in{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--s3) var(--s6)}
+.ft-name{margin:0;font:var(--h-w) clamp(20px,2.2vw,26px)/1.1 var(--font-heading);letter-spacing:var(--h-tr);text-transform:var(--h-case)}
+.ft-links{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5)}
+.ft-links a{display:inline-flex;min-height:44px;align-items:center;text-decoration:none;font-weight:500}
 .ft-links a:hover{text-decoration:underline}
-.ft-copy{margin-top:var(--s7);padding-top:var(--s4);padding-bottom:var(--s5);border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);font-size:14px;opacity:.86}
-@media (min-width:760px){.ft-in{grid-template-columns:1fr auto;align-items:start}.ft-links{justify-items:end;text-align:right}}
+.ft-note{margin-top:var(--s5);padding-top:var(--s3);border-top:1px solid color-mix(in srgb,currentColor 16%,transparent);font-size:13px;opacity:.72}
+.ft-note a{color:inherit}
 `;
