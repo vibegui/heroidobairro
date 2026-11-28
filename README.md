@@ -4,7 +4,7 @@
 
 ### Se torne o herói do seu bairro.
 
-Tem loja na sua rua sem site, sem marca, sumida no Google ou com cliente reclamando sem resposta.<br>
+Tem loja na sua rua sem marca, sem site, com o Instagram parado ou com cliente reclamando sempre da mesma coisa.<br>
 Você sabe usar IA. **Você pode resolver isso, e ganhar dinheiro com isso.**<br>
 A gente te mostra quem precisa, monta a solução com você e te diz quanto cobrar.
 
@@ -33,30 +33,33 @@ O trabalho pesado fica com a IA. **A conversa com o dono, a venda e o mérito fi
 
 ## 🧩 O que você resolve
 
-Cada negócio está num ponto diferente. O Herói do Bairro olha onde ele está e sugere o próximo passo que mais faz diferença.
+Cada negócio precisa de uma coisa diferente. O Herói do Bairro olha onde ele está e sugere o que mais faz diferença.
 
-| Onde o negócio está | O problema | O que você entrega |
-|---|---|---|
-| 🌑 **Não existe na internet** | Ninguém encontra, ninguém lembra o nome | **Identidade visual** e **site** |
-| 🌒 **Tem site, mas ninguém acha** | Some no Google quando alguém procura | **SEO** e perfil do Google arrumado |
-| 🌓 **Aparece, mas não conversa** | Nada novo pra mostrar, cliente esquece | **Blog** e conteúdo do bairro |
-| 🌕 **Tem cliente, mas reclamação sem resposta** | Nota caindo, avaliação ruim no topo | **Respostas às avaliações do Google**, prontas pro dono aprovar |
+| | Vertente | Quando | O que você entrega |
+|:-:|---|---|---|
+| 🎨 | **Identidade visual** | Ninguém lembra o nome, o letreiro foi feito à mão | Logo, cores e tipografia, pronto pra fachada, cardápio e cartão |
+| 🌐 | **Site** | O negócio não existe na internet | Site no ar com endereço, horário, fotos e botão de WhatsApp |
+| 📣 | **Posts para redes sociais** | O perfil está parado ou nem existe | Posts prontos pra semana, com arte e legenda no tom da casa |
+| ⚙️ | **Sistema interno** | Os clientes reclamam sempre da mesma coisa no Google | Um sistema sob medida pro problema: pedidos, agenda, fila, estoque |
+
+O sistema interno nasce do que os clientes já disseram. Se as avaliações reclamam de demora, a solução é um sistema de pedidos. Se reclamam de horário, é uma agenda.
 
 ## 💬 Como é na prática
 
 > 🦸 **Você:** 📍 *localização*
 >
 > 🤖 Achei 23 negócios a até 3 km de você. Três que precisam de um herói:
-> 1. **Padaria Dois Irmãos**: 4,6 ★, 200 avaliações e nenhum site. *Precisa existir na internet.*
-> 2. **Ótica Visconde**: tem site, mas não aparece quando alguém busca "ótica Ipanema". *Precisa de SEO.*
-> 3. **Bistrô da Praça**: 18 avaliações ruins sem resposta, nota caindo. *Precisa responder os clientes.*
+> 1. **Padaria Dois Irmãos**: 4,6 ★, 200 avaliações e nenhum site. *Precisa de um site.*
+> 2. **Ótica Visconde**: Instagram sem post há 8 meses. *Precisa de posts.*
+> 3. **Bistrô da Praça**: 18 das últimas 50 avaliações reclamam de demora e pedido errado no fim de semana. *Precisa de um sistema de pedidos.*
 >
 > Por qual eu começo?
 >
 > 🦸 **Você:** Bistrô.
 >
-> 🤖 Pronto: escrevi uma resposta pra cada uma das 18 avaliações, no tom da casa, e separei as 3 reclamações que mais se repetem (demora no fim de semana, cardápio desatualizado, falta de opção vegana).
-> Sugestão: cobre **R$ 300**. Mensagem pronta pro dono: *"Oi! Vi que o bistrô tem avaliações sem resposta no Google. Já deixei todas respondidas, só falta você aprovar…"*
+> 🤖 Pronto, está no ar e testei um pedido de ponta a ponta 👉 `bistro-da-praca.heroidobairro.com.br`
+> Cardápio com QR na mesa, o pedido cai direto na tela da cozinha e o cliente vê quando fica pronto.
+> Sugestão: cobre **R$ 800**. Mensagem pronta pro dono: *"Oi! Vi que os clientes do bistrô reclamam da demora no fim de semana. Montei um sistema de pedidos pra resolver isso, olha…"*
 >
 > 🦸 **Você:** *vai até o bistrô, mostra no celular, fecha.* 💸
 
@@ -79,7 +82,7 @@ Usa IA todo dia e ainda não ganhou um real com ela. Pra conseguir cliente sozin
 
 ### 🏪 O dono da loja da esquina
 
-Tem cliente fiel e um negócio que funciona, mas sem site, sem marca, sumido na busca ou com avaliação sem resposta. Nunca vai abrir uma IA sozinho: falta tempo, paciência e confiança. Perde cliente todo dia por isso.
+Tem cliente fiel e um negócio que funciona, mas sem marca, sem site, sem post ou com o mesmo problema se repetindo todo dia. Nunca vai abrir uma IA sozinho: falta tempo, paciência e confiança. Perde cliente todo dia por isso.
 
 </td>
 </tr>
@@ -94,7 +97,7 @@ flowchart LR
     A["🦸 Você manda<br/>a localização"] --> B["🔎 Busca em 3 km<br/>(dado aberto)"]
     B --> C["🩺 Diagnóstico<br/>do que falta"]
     C --> D{"🦸 Você decide:<br/>faço?"}
-    D -- "sim" --> E["🛠️ Constrói a solução<br/>(marca, site, SEO,<br/>blog, respostas)"]
+    D -- "sim" --> E["🛠️ Constrói a solução<br/>(marca, site, posts<br/>ou sistema)"]
     E --> F["☁️ Publica na<br/>Cloudflare"]
     F --> G["✅ Confere o<br/>resultado"]
     G --> H["🦸 Você recebe a solução,<br/>preço e mensagem<br/>e vai vender"]
@@ -107,8 +110,8 @@ O agente busca, avalia, constrói, publica e confere o próprio trabalho, mas **
 
 - **Sem scraping.** Os negócios vêm de dado aberto (OpenStreetMap/Overpass) ou da API oficial do Google Places.
 - **Só dado público de negócio.** Nenhum dado pessoal.
-- **Prévia até o dono comprar.** Todo site gerado sai com a faixa *"prévia feita pelo Herói do Bairro"* e `noindex`. Só vira oficial quando o dono compra de você.
-- **Nada em nome do dono sem ele aprovar.** Respostas às avaliações e posts do blog saem como rascunho: quem publica é o dono.
+- **Prévia até o dono comprar.** Todo site e sistema gerado sai com a faixa *"prévia feita pelo Herói do Bairro"* e `noindex`. Só vira oficial quando o dono compra de você.
+- **Nada em nome do dono sem ele aprovar.** Os posts saem prontos, mas quem publica é o dono.
 - **Nada fixo no código.** O lugar pode ser qualquer um: é por isso que, na demo, quem escolhe é o júri.
 
 ## 🚦 Onde estamos
@@ -118,7 +121,7 @@ O agente busca, avalia, constrói, publica e confere o próprio trabalho, mas **
 | ✅ | Número de WhatsApp no ar, com webhook assinado e conversas salvas |
 | ✅ | Admin como MCP App: lista de conversas, histórico e envio de mensagem |
 | 🚧 | Agente: busca em 3 km + diagnóstico |
-| 🚧 | Gerador das soluções (identidade visual, site, SEO, blog, respostas às avaliações) + publicação na Cloudflare + preço e mensagem de venda |
+| 🚧 | Gerador das soluções (identidade visual, site, posts, sistema interno) + publicação na Cloudflare + preço e mensagem de venda |
 | ✅ | Landing em [`public/`](public/index.html), servida pelo próprio Worker |
 | 🚧 | Domínio [heroidobairro.com.br](https://heroidobairro.com.br) apontando pro Worker |
 | 🔭 | **Próximo passo:** o dono posta o problema dele com preço, e qualquer herói com duas horas livres pega. Um marketplace de bicos de IA no bairro. |
