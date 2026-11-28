@@ -93,6 +93,22 @@ test("webhook: with REPLIES, it acks and enqueues; the consumer replies (no wait
 		{ direction: "in", text: "oi" },
 		{ direction: "out", text: "Recebi: oi" },
 	]);
+	expect(DB.raw.prepare("SELECT id, head FROM sent").all()).toEqual([{ id: "msg_out", head: "Recebi: oi" }]); // for quoted replies
+});
+
+test("webhook: a WhatsApp reply carries the quoted message id", async () => {
+	const DB = fakeD1();
+	const jobs: any[] = [];
+	const env = { DB, TYXTER_API_KEY: "tx_sandbox_x", TYXTER_WEBHOOK_SIGNING_SECRET: SECRET, TYXTER_PHONE_NUMBER_ID: "cm_phone", REPLIES: { send: async (j: unknown) => void jobs.push(j) } };
+	globalThis.fetch = mock(async () => new Response("{}")) as any;
+	const ctx = { waitUntil() {}, passThroughOnException() {} };
+	for (const [id, context] of [["a", { reply_to: { message_id: "msg_card2", provider_message_id: "wamid.x" }, forwarded: false, frequently_forwarded: false }], ["b", null]] as const) {
+		const body = JSON.stringify({ type: "message.received", data: { message_id: id, sender: { id: "5521999990000" }, metadata: { name: "Ana" }, content: { type: "text", text: { body: "Esse" } }, context } });
+		const headers = await sign(body);
+		headers.set("tyxter-webhook-id", `evt_${id}`);
+		await app.fetch(new Request("https://x/tyxter/webhook", { method: "POST", headers, body }), env as any, ctx as any);
+	}
+	expect(jobs.map((j) => j.quoted)).toEqual(["msg_card2", null]);
 });
 
 test("waitDispatched: polls until the message leaves the queue, bounded", async () => {

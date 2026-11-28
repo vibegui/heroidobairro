@@ -74,6 +74,26 @@ export function pickedNumber(text: string, found: Business[], asked: boolean, is
 	return parts.length === 1 ? parts[0] : undefined;
 }
 
+/**
+ * A WhatsApp "responder" on one of our cards (caption starts "*2. Padaria X* · 300 m") with just "esse",
+ * "quero esse", "faz essa aí" or an emoji → the card's business, as if it was tapped on the list. Looked up
+ * by name in `found` (an older card still works while its business is on the saved list), else its number.
+ * Anything with more to say ("esse não", "me fala mais") stays as typed.
+ */
+const POINTING = new Set(
+	"esse essa este esta isso ai ae aqui la mesmo quero faz faca fazer pode ser sim bora vai vamos de o a um uma me manda gera gerar cria criar monta montar site desse dessa deste desta pra por favor pf pfv ok blz beleza show top".split(" "),
+);
+
+/** "esse", "quero essa aí", "👍": nothing but pointing at the quoted message. */
+export const pointing = (text: string) => text.length <= 40 && !text.startsWith("[") && norm(text).split(" ").filter(Boolean).every((w) => POINTING.has(w));
+
+export function quotedPick(text: string, quoted: string, found: Business[]): string | undefined {
+	const card = /^\*(\d+)\. (.+?)\*/.exec(quoted.trim());
+	if (!card || !pointing(text)) return;
+	const i = found.findIndex((b) => norm(b.name) === norm(card[2]!));
+	return `[escolheu o negócio ${i >= 0 ? i + 1 : card[1]}: ${card[2]}]`;
+}
+
 /** A nearby Business → the site generator's input: facts only (Google's hours, good review quotes). */
 export function siteInput(b: Business): SiteInput {
 	return {

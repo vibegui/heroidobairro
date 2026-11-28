@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { balance, grant } from "../src/credits.ts";
 import { ensureSchema, type Message } from "../src/db.ts";
-import { loadNearby, pickedNumber, saveNearby, siteInput } from "../src/pick.ts";
+import { loadNearby, pickedNumber, pointing, quotedPick, saveNearby, siteInput } from "../src/pick.ts";
 import type { Business } from "../src/places.ts";
 import { asText, IS_IT, type Outbound, PICK_ONE, PROPOSAL_NEXT, reply, siteReady, type Who } from "../src/reply.ts";
 import { KIT_TIP } from "../src/sales.ts";
@@ -29,6 +29,17 @@ const found: Business[] = [
 	},
 	{ name: "Bar", distanceM: 210 },
 ];
+
+test("quotedPick: \"esse\" as a WhatsApp reply on a card is that card's tap", () => {
+	const card = "*2. Cantinho da Angélica* · 170 m";
+	for (const t of ["Esse", "esse aí", "Quero esse!", "faz essa", "👍", "esse mesmo"]) expect(quotedPick(t, card, found)).toBe("[escolheu o negócio 2: Cantinho da Angélica]");
+	expect(pickedNumber(quotedPick("Esse", card, found)!, found, false)).toBe(2); // the tap path takes it
+	// An older card: found by name on the saved list, not by its number.
+	expect(quotedPick("esse", "*1. Cantinho da Angélica*", found)).toBe("[escolheu o negócio 2: Cantinho da Angélica]");
+	for (const t of ["esse não", "me fala mais desse", "quanto custa?"]) expect(quotedPick(t, card, found)).toBeUndefined();
+	expect(quotedPick("esse", "Achei uns negócios aqui perto 👇", found)).toBeUndefined(); // not a card
+	expect(pointing("[escolheu o negócio 2: X]")).toBe(false);
+});
 
 test("pickedNumber: a tap always, a typed number or name only right after the list", () => {
 	expect(pickedNumber("[escolheu o negócio 2: 2. Cantinho da Angélica]", found, false)).toBe(2);

@@ -75,6 +75,8 @@ export function ensureSchema(db: D1Database) {
 				`CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, service TEXT NOT NULL, op TEXT NOT NULL, units REAL NOT NULL, cost_usd REAL NOT NULL, meta TEXT)`,
 				`CREATE INDEX IF NOT EXISTS usage_service_at ON usage (service, at)`,
 				`CREATE TABLE IF NOT EXISTS brands (key TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)`,
+				// Our WhatsApp sends by Tyxter id, first line only: a "responder" (quote) on a card says which business it was.
+				`CREATE TABLE IF NOT EXISTS sent (id TEXT PRIMARY KEY, contact TEXT NOT NULL, head TEXT NOT NULL, at INTEGER NOT NULL)`,
 			].map((sql) => db.prepare(sql)),
 		)
 		.catch((err) => {
@@ -83,6 +85,17 @@ export function ensureSchema(db: D1Database) {
 		});
 	schemaReady.set(db, ready);
 	return ready;
+}
+
+/** One of our sends (Tyxter message id) → its first line, for quoted replies. Never throws. */
+export async function saveSent(db: D1Database, id: string, contact: string, text: string) {
+	const head = text.split("\n")[0]!.slice(0, 200);
+	await db.prepare(`INSERT OR IGNORE INTO sent (id, contact, head, at) VALUES (?, ?, ?, ?)`).bind(id, contact, head, Date.now()).run().catch((err) => console.error("save sent failed", String(err)));
+}
+
+export async function sentHead(db: D1Database, id: string, contact: string): Promise<string | undefined> {
+	const { results } = await db.prepare(`SELECT head FROM sent WHERE id = ? AND contact = ?`).bind(id, contact).all<{ head: string }>();
+	return results[0]?.head;
 }
 
 /** True the first time an id is seen, false on a redelivery. */
