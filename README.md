@@ -1,3 +1,5 @@
+<p align="center"><a href="https://www.heroidobairro.com.br/video"><img src="docs/img/video.webp" alt="▶ Assista ao vídeo do Herói do Bairro" width="100%"></a><br><sub>▶ <a href="https://www.heroidobairro.com.br/video"><b>Assista ao vídeo</b></a> (42 s)</sub></p>
+
 <p align="center"><img src="docs/img/banner.webp" alt="Herói do Bairro: seu bairro precisa de você." width="100%"></p>
 
 <div align="center">
