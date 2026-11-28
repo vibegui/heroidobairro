@@ -4,4 +4,6 @@ TYXTER_WEBHOOK_SIGNING_SECRET=whsec_...
 # openssl rand -hex 32
 MCP_AUTH_TOKEN=
 # Without it the agent just echoes.
-ANTHROPIC_API_KEY=
+OPENROUTER_API_KEY=
+# Optional, defaults to anthropic/claude-opus-5.5
+# OPENROUTER_MODEL=
