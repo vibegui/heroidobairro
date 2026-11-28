@@ -44,15 +44,26 @@ export async function tyxter<T = unknown>(
 	return json as T;
 }
 
+let senderCache = "";
+/** The sending number: TYXTER_PHONE_NUMBER_ID, or else the project's first active number (cached per isolate). */
+export async function senderId(env: Parameters<typeof tyxter>[0] & { TYXTER_PHONE_NUMBER_ID?: string }): Promise<string> {
+	if (env.TYXTER_PHONE_NUMBER_ID) return env.TYXTER_PHONE_NUMBER_ID;
+	if (senderCache) return senderCache;
+	const { data } = await tyxter<{ data: { id: string; status: string }[] }>(env, "GET", "/v1/phone-numbers");
+	senderCache = data.find((n) => n.status === "active")?.id ?? "";
+	if (!senderCache) throw new TyxterError(0, "no_active_number", "no active phone number in this Tyxter project");
+	return senderCache;
+}
+
 /** Free-form text: only valid inside the 24h window opened by an inbound message. */
-export const sendText = (
-	env: Parameters<typeof tyxter>[0] & { TYXTER_PHONE_NUMBER_ID: string },
+export const sendText = async (
+	env: Parameters<typeof tyxter>[0] & { TYXTER_PHONE_NUMBER_ID?: string },
 	to: string,
 	text: string,
 ) =>
 	tyxter<{ id: string }>(env, "POST", "/v1/messages", {
 		channel: "whatsapp",
-		sender: { type: "whatsapp_phone_number", id: env.TYXTER_PHONE_NUMBER_ID },
+		sender: { type: "whatsapp_phone_number", id: await senderId(env) },
 		recipient: { type: "phone_e164", id: to },
 		message: { type: "text", text: { body: text } },
 	});

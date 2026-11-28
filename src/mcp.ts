@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import { type Env, ensureSchema, getConversation, listConversations, saveMessage } from "./db.ts";
-import { sendText, toE164 } from "./tyxter.ts";
+import { sendText, toE164, tyxter } from "./tyxter.ts";
 
 const UI = "ui://heroidobairro/admin";
 const MCP_APP_MIME = "text/html;profile=mcp-app";
@@ -51,6 +51,26 @@ function server(env: Env) {
 				return ok({ ok: true, id: sent.id });
 			} catch (err) {
 				return { ...ok({ ok: false, error: String(err) }), isError: true };
+			}
+		},
+	);
+
+	s.registerTool(
+		"tyxter",
+		{
+			description:
+				"Call the Tyxter API (https://tyxter.com/docs/openapi.json) with this project's key, e.g. GET /v1/phone-numbers, GET /v1/phone-numbers/orders/{id}, GET /v1/webhook-endpoints. Writes (POST/PATCH/DELETE) act on the real WhatsApp number: use them only when asked.",
+			inputSchema: {
+				method: z.enum(["GET", "POST", "PATCH", "DELETE"]),
+				path: z.string().regex(/^\/v1\//),
+				body: z.record(z.string(), z.unknown()).optional(),
+			},
+		},
+		async ({ method, path, body }) => {
+			try {
+				return ok({ ok: true, result: await tyxter(env, method, path, body) });
+			} catch (err: any) {
+				return { ...ok({ ok: false, status: err?.status, code: err?.code, error: String(err?.message ?? err) }), isError: true };
 			}
 		},
 	);

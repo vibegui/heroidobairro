@@ -66,5 +66,5 @@ test("webhook: verify, store, reply, dedupe", async () => {
 		);
 	expect((await mcp()).status).toBe(401);
 	const list = (await (await mcp("t0k")).json()) as any;
-	expect(list.result.tools.map((t: any) => t.name).sort()).toEqual(["get_conversation", "list_conversations", "send_message"]);
+	expect(list.result.tools.map((t: any) => t.name).sort()).toEqual(["get_conversation", "list_conversations", "send_message", "tyxter"]);
 });

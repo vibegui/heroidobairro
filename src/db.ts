@@ -2,7 +2,7 @@ export interface Env {
 	DB: D1Database;
 	TYXTER_API_KEY?: string;
 	TYXTER_WEBHOOK_SIGNING_SECRET?: string;
-	TYXTER_PHONE_NUMBER_ID: string;
+	TYXTER_PHONE_NUMBER_ID?: string;
 	TYXTER_API_BASE_URL?: string;
 	MCP_AUTH_TOKEN?: string;
 	OPENROUTER_API_KEY?: string;

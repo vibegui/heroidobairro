@@ -8,7 +8,8 @@
 	// Landing and static site: edit public/ (index.html), deploy with `bun run deploy`.
 	"assets": { "directory": "./public" },
 	"vars": {
-		"TYXTER_PHONE_NUMBER_ID": "cmtqa5qpm004d01pqk8ghtds6",
+		// Empty = the Tyxter project's first active number (src/tyxter.ts senderId).
+		"TYXTER_PHONE_NUMBER_ID": "",
 		"TYXTER_API_BASE_URL": "https://api.tyxter.com"
 	},
 	"d1_databases": [
