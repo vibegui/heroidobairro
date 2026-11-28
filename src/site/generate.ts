@@ -23,7 +23,7 @@ export interface SiteInput extends Omit<Business, "distanceM"> {
 	hours?: ({ days: string; time: string } | string)[];
 	photos?: string[];
 	/** Real review quotes only. */
-	quotes?: { text: string; author?: string; date?: string }[];
+	quotes?: { text: string; author?: string; date?: string; rating?: number; photo?: string; uri?: string }[];
 	/** Free text from the hero or the owner: what they sell, prices, story. */
 	info?: string;
 	// ---- The shop's own brand (src/brand.ts reads it from the Instagram and the facade).
@@ -173,7 +173,7 @@ const FACTS: Record<Name, (f: Facts) => Record<string, unknown> | null> = {
 	Hero: (f) => ({ name: f.name, photo: f.photos[0], whatsapp: f.whatsapp, phone: f.phone, mapsUrl: f.mapsUrl, rating: f.rating, reviews: f.reviews, address: f.address, hours: f.hours }),
 	Services: () => ({}),
 	About: (f) => ({ photo: f.photos[1] }),
-	Gallery: (f) => (f.photos.length >= 5 ? { photos: f.photos.slice(2, 8).map((src) => ({ src, alt: f.name })) } : null),
+	Gallery: (f) => (f.photos.length >= 5 ? { photos: f.photos.slice(2, 10).map((src) => ({ src, alt: f.name })) } : null),
 	Reviews: (f) => (trusted(f.rating, f.reviews) || f.quotes?.length ? { rating: f.rating, reviews: f.reviews, mapsUrl: f.mapsUrl, quotes: f.quotes } : null),
 	LocationHours: (f) =>
 		f.address || f.hours || f.mapsUrl // a phone alone already lives in the header, the CTA and the bar
@@ -231,6 +231,8 @@ export function assemble(input: SiteInput, draft: Draft): Page {
 	}
 	const heroAt = body.findIndex((b) => b.__resolveType === type("Hero"));
 	const hero = heroAt >= 0 ? body.splice(heroAt, 1)[0]! : build("Hero")!;
+	// With a photo the first screen is a banner (Valls: "split" read empty); "card" is a banner too.
+	if (hero.photo && hero.variant !== "card") hero.variant = "photo";
 	const sections = [build("Header", first("Header"))!, hero, ...body, build("Footer", first("Footer"))!];
 
 	const seo = draft.seo ?? {};
@@ -274,11 +276,11 @@ type Kind = {
 };
 // Variant sets shared by kinds with the same shape of page.
 const V_FOOD: Partial<Record<Name, string>>[] = [
-	{ Header: "simple", Hero: "photo", Services: "menu", About: "split", Gallery: "mosaic", Reviews: "score", Cta: "band", LocationHours: "map", Footer: "dark" },
+	{ Header: "simple", Hero: "photo", Services: "menu", About: "split", Gallery: "grid", Reviews: "score", Cta: "band", LocationHours: "map", Footer: "dark" },
 	{ Header: "bar", Hero: "card", Services: "cards", About: "centered", Gallery: "strip", Reviews: "cards", Cta: "split", LocationHours: "banner", Footer: "brand" },
 ];
 const V_SHOP: Partial<Record<Name, string>>[] = [
-	{ Header: "simple", Hero: "split", Services: "list", About: "split", Gallery: "mosaic", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
+	{ Header: "simple", Hero: "split", Services: "list", About: "split", Gallery: "grid", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
 	{ Header: "centered", Hero: "photo", Services: "menu", About: "centered", Gallery: "grid", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "light" },
 ];
 const V_TRADE: Partial<Record<Name, string>>[] = [
@@ -353,7 +355,7 @@ const KINDS: Kind[] = [
 		],
 		v: [
 			{ Header: "simple", Hero: "photo", Services: "menu", About: "centered", Gallery: "strip", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
-			{ Header: "bar", Hero: "card", Services: "menu", About: "split", Gallery: "mosaic", Reviews: "spotlight", Cta: "split", LocationHours: "banner", Footer: "brand" },
+			{ Header: "bar", Hero: "card", Services: "menu", About: "split", Gallery: "grid", Reviews: "spotlight", Cta: "split", LocationHours: "banner", Footer: "brand" },
 		],
 		title: () => "Cerveja gelada e petisco na calçada",
 		services: () => list(["Chope e cerveja", "Gelada, no copo americano."], ["Petiscos", "Pastel, bolinho e porção pra dividir."], ["Jogo na TV", "Os jogos do campeonato, com som."]),

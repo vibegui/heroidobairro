@@ -1,7 +1,7 @@
 // The hero picks one of the nearby businesses → its site. The list shown is kept per contact (D1
 // `nearby`), so a tap ("[escolheu o negócio 2: …]"), a typed number or the name maps back to the
 // full Business (photos, phone, hours, reviews), which becomes the site's input.
-import type { Business } from "./places.ts";
+import { type Business, type PlacesEnv, placeForSite, type ReviewSample } from "./places.ts";
 import type { SiteInput } from "./site/generate.ts";
 
 export async function saveNearby(db: D1Database, contact: string, found: Business[]) {
@@ -88,6 +88,20 @@ export function siteInput(b: Business): SiteInput {
 		photoUrl: b.photoUrl,
 		photos: b.photos,
 		hours: b.openingHours,
-		quotes: b.reviewSamples?.filter((r) => r.rating >= 4 && r.text.trim()).map((r) => ({ text: r.text.trim() })),
+		placeId: b.placeId,
+		quotes: quotesOf(b.reviewSamples),
 	};
+}
+
+/** Good reviews only (4★+), with what Google shows publicly: author, avatar, profile link, when. */
+export const quotesOf = (reviews: ReviewSample[] = []) =>
+	reviews
+		.filter((r) => r.rating >= 4 && r.text.trim())
+		.map((r) => ({ text: r.text.trim(), author: r.author, date: r.when, rating: r.rating, photo: r.authorPhoto, uri: r.authorUri }));
+
+/** The picked business with the site's photos (up to 10, banner first) and reviews; as it was if Google fails. */
+export async function withSitePhotos(env: PlacesEnv, b: Business): Promise<Business> {
+	const p = await placeForSite(env, b).catch((err) => console.error("site photos failed", String(err)));
+	if (!p) return b;
+	return { ...b, placeId: p.placeId ?? b.placeId, ...(p.photos.length && { photos: p.photos, photoUrl: p.photos[0] }), ...(p.reviewSamples.length && { reviewSamples: p.reviewSamples }) };
 }

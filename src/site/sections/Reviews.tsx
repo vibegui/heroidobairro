@@ -11,6 +11,15 @@ export interface Quote {
 	author?: string;
 	/** @title Quando (ex.: "há 2 semanas", "março de 2026") */
 	date?: string;
+	/** @title Nota (1 a 5) */
+	rating?: number;
+	/**
+	 * @title Foto do autor
+	 * @format image-uri
+	 */
+	photo?: string;
+	/** @title Perfil do autor no Google */
+	uri?: string;
 }
 
 export interface Props {
@@ -29,6 +38,13 @@ export interface Props {
 }
 
 const fmt = (n: number) => n.toFixed(1).replace(".", ",");
+const initials = (name = "") =>
+	name
+		.split(/\s+/)
+		.filter(Boolean)
+		.slice(0, 2)
+		.map((w) => w[0]!.toUpperCase())
+		.join("") || "★";
 
 /** Five stars, filled to the rating (own SVG, currentColor). */
 const Stars = ({ rating }: { rating: number }) => {
@@ -44,7 +60,7 @@ const Stars = ({ rating }: { rating: number }) => {
 		</>
 	);
 	return (
-		<span class="rv-stars" role="img" aria-label={`${fmt(rating)} de 5 estrelas`}>
+		<span class="rv-stars" role="img" aria-label={`${Number.isInteger(rating) ? rating : fmt(rating)} de 5 estrelas`}>
 			<span class="rv-stars-bg">{row}</span>
 			<span class="rv-stars-fg" style={`width:${pct}%`}>
 				{row}
@@ -80,15 +96,44 @@ export default function Reviews({ variant = "cards", title = "Avaliações", rat
 			</p>
 		</div>
 	) : null;
+	// A Google review as Maps shows it: avatar (initials under it, if the photo is missing or fails), name, stars, when;
+	// long text clamped with a no-JS "ler mais" (details/summary), then "ver no Google".
 	const item = (q: Quote) => (
 		<li>
-			<blockquote>{q.text}</blockquote>
-			{(q.author || q.date) && (
+			{(q.author || q.rating) && (
+				<div class="rv-who">
+					<span class="rv-av" aria-hidden="true">
+						{initials(q.author)}
+						{q.photo && <img src={q.photo} alt="" loading="lazy" width="40" height="40" referrerpolicy="no-referrer" />}
+					</span>
+					<span class="rv-meta">
+						{q.author && (q.uri ? <a href={q.uri} target="_blank" rel="noopener nofollow"><b>{q.author}</b></a> : <b>{q.author}</b>)}
+						<span class="rv-line">
+							{q.rating ? <Stars rating={q.rating} /> : null}
+							{q.date && <time>{q.date}</time>}
+						</span>
+					</span>
+				</div>
+			)}
+			{q.text.length > 220 ? (
+				<details class="rv-more">
+					<summary>
+						<blockquote>{q.text}</blockquote>
+						<span class="rv-lm">ler mais</span>
+					</summary>
+				</details>
+			) : (
+				<blockquote>{q.text}</blockquote>
+			)}
+			{!q.author && q.date && (
 				<cite>
-					{q.author}
-					{q.author && q.date ? " · " : ""}
-					{q.date && <time>{q.date}</time>}
+					<time>{q.date}</time>
 				</cite>
+			)}
+			{q.author && mapsUrl && (
+				<a class="rv-g" href={mapsUrl} target="_blank" rel="noopener">
+					ver no Google
+				</a>
 			)}
 		</li>
 	);
@@ -148,6 +193,19 @@ export const css = `
 .rv blockquote::after{content:close-quote}
 .rv cite,.rv figcaption{display:block;margin-top:var(--s3);font:normal 500 15px var(--font-body);color:var(--muted)}
 .rv cite time{font-weight:400}
+.rv-who{display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s3)}
+.rv-av{position:relative;flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;overflow:hidden;background:var(--line);color:var(--text);font:600 15px var(--font-body)}
+.rv-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.rv-meta{display:grid;gap:2px;font:normal 500 15px var(--font-body)}
+.rv-meta a{color:inherit;text-decoration:none}
+.rv-line{display:flex;align-items:center;gap:var(--s2);color:var(--muted);font-weight:400}
+.rv-line .rv-stars{transform:scale(.8);transform-origin:left center;margin-right:-18px}
+.rv-more summary{list-style:none;cursor:pointer}
+.rv-more summary::-webkit-details-marker{display:none}
+.rv-more:not([open]) blockquote{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.rv-more[open] .rv-lm{display:none}
+.rv-lm,.rv-g{display:block;width:fit-content;margin-top:var(--s2);font:normal 600 14px var(--font-body);color:var(--text);text-decoration:underline}
+.rv-g{font-weight:400;color:var(--muted)}
 .rv-score{display:grid;justify-items:start;gap:var(--s2);margin-top:var(--s4)}
 .rv-num{font:var(--h-w) clamp(56px,7vw,88px)/.9 var(--font-heading);letter-spacing:var(--h-tr);color:var(--text)}
 .rv-stars{position:relative;display:inline-block;width:98px;height:18px;color:var(--accent)}
