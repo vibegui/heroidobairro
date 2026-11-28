@@ -222,6 +222,7 @@ a{color:inherit}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 h1,h2,h3{margin:0;font-family:var(--font-heading);font-weight:var(--h-w);line-height:var(--h-lh);letter-spacing:var(--h-tr);text-wrap:balance}
 h1,h2{text-transform:var(--h-case)}
+@media (max-width:480px){h1,h2{hyphens:auto;overflow-wrap:break-word}}
 p,li,blockquote{text-wrap:pretty}
 .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
 .sec{padding:var(--sec-y) 0}

@@ -83,7 +83,7 @@ export default function Hero(p: Props) {
 
 export const css = `
 .hero{position:relative;overflow:hidden;isolation:isolate}
-.hero h1{font-size:var(--h1);max-width:14ch}
+.hero h1{font-size:var(--h1);max-width:14ch;overflow-wrap:break-word;hyphens:auto}
 .hero .lead{max-width:40ch}
 .hero .actions{margin-top:calc(var(--space)*4)}
 .hero-facts{list-style:none;display:flex;flex-wrap:wrap;gap:var(--space) calc(var(--space)*3);margin:calc(var(--space)*2.5) 0 0;padding:0;font-size:15px}
@@ -113,7 +113,8 @@ export const css = `
 .hero-card .hero-copy{max-width:600px;padding:calc(var(--space)*4);border-radius:var(--card-r);background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
 .hero-card h1{font-size:calc(var(--h1)*.66)}
 @media (min-width:860px){
-.hero-split .hero-in{grid-template-columns:1.05fr .95fr;gap:calc(var(--space)*8)}
+.hero-split .hero-in{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:calc(var(--space)*8)}
+.hero-split h1{font-size:min(var(--h1),6.6vw)}
 .hero-split .hero-img{aspect-ratio:4/5;max-height:660px}
 .hero-card{padding-bottom:calc(var(--space)*8)}
 .hero-card .hero-copy{padding:calc(var(--space)*6)}

@@ -149,7 +149,7 @@ export const PERSONALITIES = {
 .p-classico .hero-centered .btn-main{background:var(--primary);color:var(--primary-contrast)}
 .p-classico .hero-centered .eyebrow{color:var(--primary)}
 .p-classico .ct-band{background:var(--primary)}
-.p-classico .chip-rating{background:var(--surface);border:1px solid var(--line)}
+.p-classico .chip-rating{background:var(--surface);color:var(--text);border:1px solid var(--line)}
 `,
 	},
 	moderno: {
@@ -219,6 +219,9 @@ export const PERSONALITIES = {
 .p-delicado .hero-centered{background:radial-gradient(60% 70% at 50% 0%,color-mix(in srgb,var(--accent) 55%,transparent),transparent 70%),var(--bg);color:var(--text)}
 .p-delicado .hero-centered .eyebrow{color:var(--primary)}
 .p-delicado .hero-centered .btn-main{background:var(--primary);color:var(--primary-contrast)}
+.p-delicado .sv-cards li{padding:calc(var(--space)*3) 0 0;background:none;border:0;border-top:1px solid var(--text);border-radius:0}
+.p-delicado .sv-num{font:italic 500 22px var(--font-heading)}
+.p-delicado .sv-cards .sv-price{background:none;color:var(--primary);padding:0;font:italic 600 21px var(--font-heading)}
 .p-delicado .sv-list .sv-price,.p-delicado .sv-menu .sv-price{font:italic 600 22px var(--font-heading)}
 .p-delicado .ct-band{background:color-mix(in srgb,var(--accent) 45%,var(--bg));color:var(--text)}
 .p-delicado .ct-band .btn-main{background:var(--primary);color:var(--primary-contrast)}

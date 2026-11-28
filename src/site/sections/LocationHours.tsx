@@ -68,7 +68,7 @@ export default function LocationHours({ variant = "map", title = "Como chegar", 
 			)}
 			{whatsapp && (
 				<a href={waLink(whatsapp)} target="_blank" rel="noopener">
-					<WhatsIcon /> WhatsApp
+					<WhatsIcon /> {phone ? "WhatsApp" : `WhatsApp ${whatsapp}`}
 				</a>
 			)}
 		</>
@@ -168,6 +168,8 @@ export const css = `
 .lh-card p{margin:0}
 .lh-card>a{margin-top:auto;padding-top:var(--space);font-weight:600;color:var(--primary);min-height:44px;display:inline-flex;align-items:center}
 .lh-card.lh-contact{flex-direction:column;flex-wrap:nowrap}
+.lh-card.lh-contact>a{margin-top:0;padding-top:0;font:var(--h-w) 20px/1.25 var(--font-heading);color:var(--text)}
+.lh-card.lh-contact>a:last-of-type:not(:first-of-type){margin-top:auto;color:var(--primary);font:600 16px var(--font-body)}
 .lh-card a svg{display:none}
 .lh-v-banner .lh-wrap{position:relative;display:grid;gap:calc(var(--space)*3)}
 .lh-v-banner .lh-info{padding:calc(var(--space)*4);border-radius:var(--card-r);background:var(--surface);border:var(--card-bd)}
