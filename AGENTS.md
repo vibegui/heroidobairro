@@ -5,7 +5,7 @@ One Cloudflare Worker (Hono + D1). Inbound WhatsApp via Tyxter, admin as an MCP 
 
 ## Map
 - `src/index.ts` — routes: `GET /`, `GET /health`, `POST /tyxter/webhook`, `/mcp` (token-gated)
-- `src/reply.ts` — **the agent**: `reply(env, text, history)`. Claude (`claude-opus-5-5`, effort low) via `@anthropic-ai/sdk`; echoes when `ANTHROPIC_API_KEY` is unset.
+- `src/reply.ts` — **the agent**: `reply(env, text, history)`. OpenRouter chat completions (default `anthropic/claude-opus-5.5`, override with `OPENROUTER_MODEL`), plain `fetch`; echoes when `OPENROUTER_API_KEY` is unset.
 - `src/tyxter.ts` — Tyxter client (`sendText`, `markRead`), signature verify, E.164 fix
 - `src/db.ts` — D1 schema (`ensureSchema`, `CREATE TABLE IF NOT EXISTS`) + queries
 - `src/mcp.ts` — MCP server (stateless Streamable HTTP): `list_conversations`, `get_conversation`, `send_message`, and the `ui://heroidobairro/admin` HTML (hand-rolled MCP Apps postMessage bridge)
@@ -24,7 +24,7 @@ bun run check && bun test        # both must stay green
 bunx wrangler d1 create builders-day-2026          # paste database_id into wrangler.jsonc
 bunx wrangler secret put TYXTER_API_KEY
 bunx wrangler secret put MCP_AUTH_TOKEN             # openssl rand -hex 32
-bunx wrangler secret put ANTHROPIC_API_KEY
+bunx wrangler secret put OPENROUTER_API_KEY
 bun run deploy
 TYXTER_API_KEY=... bun run tyxter:setup https://builders-day-2026.<sub>.workers.dev
 bunx wrangler secret put TYXTER_WEBHOOK_SIGNING_SECRET   # value printed once by the step above
