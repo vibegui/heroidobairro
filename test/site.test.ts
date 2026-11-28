@@ -4,6 +4,7 @@ import { assemble, generateAndPublish, generatePage, type SiteInput, slugify, te
 import { FIXTURES } from "../src/site/fixtures.ts";
 import { openStatus } from "../src/site/hours.ts";
 import { labPage, VARIANTS as LAB_VARIANTS } from "../src/site/lab.ts";
+import { ogFacts, ogHtml } from "../src/site/og.ts";
 import { normalizeTheme, type Page, renderPage, SECTIONS } from "../src/site/render.ts";
 
 const realFetch = globalThis.fetch;
@@ -292,5 +293,43 @@ test("template copy: no rhetorical questions, exclamations or em dashes", () => 
 	for (const category of ["Bar", "Padaria", "Restaurante", "Salão de beleza", "Oficina", "Papelaria"]) {
 		const text = JSON.stringify(template({ name: "Loja Teste", category, neighborhood: "Méier", address: "Rua A, 1", whatsapp: "21999998888" } as SiteInput).sections);
 		expect(text).not.toMatch(/[?!—~→]/);
+	}
+});
+
+test("og card: own preview image, from the page block, served from R2", async () => {
+	const store = new Map<string, { body: any; customMetadata?: Record<string, string> }>();
+	const SITES = {
+		head: async (k: string) => (store.has(k) ? {} : null),
+		put: async (k: string, body: any, o: any) => void store.set(k, { body, customMetadata: o?.customMetadata }),
+		get: async (k: string) => {
+			const o = store.get(k);
+			return o && { body: o.body, customMetadata: o.customMetadata, httpEtag: '"e"', json: async () => JSON.parse(o.body) };
+		},
+	} as any;
+	const env = { DB: {} as any, SITES };
+	const site = await generateAndPublish(env, { ...padaria, photos: ["https://lh3.googleusercontent.com/p/1"] });
+	const html = String(store.get(`sites/${site.slug}/index.html`)!.body);
+	expect(html).toContain(`<meta property="og:image" content="https://${site.slug}.heroidobairro.com.br/og.jpg">`);
+	expect(html).toContain('<meta property="og:image:width" content="1200">');
+	expect(html).not.toContain('og:image" content="https://lh3'); // the Places URL expires
+
+	const page = JSON.parse(store.get(`sites/${site.slug}/pages-home.json`)!.body) as Page;
+	const facts = ogFacts(page, "padaria-dois-irmaos.heroidobairro.com.br");
+	expect(facts).toMatchObject({ name: "Padaria Dois Irmãos", rating: 4.6, reviews: 212, photo: "https://lh3.googleusercontent.com/p/1" });
+	expect(facts.tagline).toContain("Tijuca");
+	const card = ogHtml({ ...facts, name: 'Bar <do> "Zé"' }, page.theme);
+	expect(card).toContain("Bar &lt;do&gt; &quot;Zé&quot;");
+	expect(card).toContain("4,6");
+	expect(card).toContain("212 avaliações no Google");
+	expect(card).toContain("padaria-dois-irmaos.heroidobairro.com.br");
+	expect(ogHtml({ ...facts, rating: undefined, photo: undefined }, page.theme)).not.toContain("avaliações");
+
+	// No card yet and no BROWSER: 404; once stored, both URLs serve it.
+	expect((await app.fetch(new Request(`https://${site.slug}.heroidobairro.com.br/og.jpg`), env)).status).toBe(404);
+	store.set(`sites/${site.slug}/og.jpg`, { body: new Uint8Array([0xff, 0xd8, 0xff]) });
+	for (const url of [`https://${site.slug}.heroidobairro.com.br/og.jpg`, `https://x.workers.dev/s/${site.slug}/og.jpg`]) {
+		const res = await app.fetch(new Request(url), env);
+		expect(res.status).toBe(200);
+		expect(res.headers.get("content-type")).toBe("image/jpeg");
 	}
 });

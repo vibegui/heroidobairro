@@ -11,6 +11,7 @@ import { nearbyLeads } from "./leads.ts";
 import { buildProposal } from "./proposal.ts";
 import { latestDeal, listDeals, salesKit, suggestedPrice } from "./sales.ts";
 import { generateAndPublish, SITE_DOMAIN, siteKey } from "./site/generate.ts";
+import { publishOg } from "./site/og.ts";
 import { senderId, sendText, toE164, tyxter } from "./tyxter.ts";
 
 const UI = "ui://heroidobairro/admin";
@@ -164,7 +165,9 @@ function server(env: Env, origin: string) {
 		async ({ business, slug, contact }) => {
 			try {
 				const input = await withBrand(env, business, business);
-				return ok({ ok: true, ...(await generateAndPublish(env, input, { slug, origin, contact: contact && toE164(contact) })) });
+				const site = await generateAndPublish(env, input, { slug, origin, contact: contact && toE164(contact) });
+				const og = await publishOg(env, site.slug);
+				return ok({ ok: true, ...site, og_image: og ? `${site.url}/og.jpg` : null });
 			} catch (err) {
 				return { ...ok({ ok: false, error: String(err) }), isError: true };
 			}

@@ -193,7 +193,7 @@ ${seo.noIndexing ? '<meta name="robots" content="noindex,nofollow">\n' : ""}<met
 <meta property="og:type" content="website">
 <meta property="og:title" content="${esc(seo.title)}">
 <meta property="og:description" content="${esc(seo.description)}">
-${seo.image ? `<meta property="og:image" content="${esc(seo.image)}">\n<meta name="twitter:card" content="summary_large_image">\n` : ""}<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(favicon(page.name, t.primary, t.primaryContrast!))}">
+${seo.image ? `<meta property="og:image" content="${esc(seo.image)}">\n${seo.image.endsWith("/og.jpg") ? `<meta property="og:image:type" content="image/jpeg">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="${esc(page.name)}">\n` : ""}<meta name="twitter:card" content="summary_large_image">\n` : ""}<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(favicon(page.name, t.primary, t.primaryContrast!))}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="${esc(fonts)}">

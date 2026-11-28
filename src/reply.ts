@@ -8,6 +8,7 @@ import { type Instagram, raioXWithInstagram } from "./raiox.ts";
 import { proposalPrep, sendProposal } from "./proposal.ts";
 import { afterSite, KIT_TIP } from "./sales.ts";
 import { generateAndPublish } from "./site/generate.ts";
+import { publishOg } from "./site/og.ts";
 import type { ListRow } from "./tyxter.ts";
 
 export { DEFAULT_MODEL } from "./llm.ts";
@@ -237,6 +238,7 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 	if (confirm) await send({ text: confirm });
 	const r = await site;
 	if (r.ok) {
+		const og = publishOg(env, r.slug); // the link preview card, while the photo URL is fresh (never rejects)
 		const left = who.charge ? await balance(env.DB, who.contact).catch(() => null) : null;
 		const deal = await afterSite(env, who.contact, b, r);
 		await send({ text: siteReady(b.name, who.origin ? r.preview_url : r.url) + (left === null ? "" : `\n\nUsou 1 crédito (saldo: ${left}).`) + (deal ? PROPOSAL_NEXT : "") });
@@ -246,6 +248,7 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 				console.error("proposal after site failed", { slug: r.slug, err: String(err) });
 				await send({ text: "Não deu pra montar a proposta agora 😕 Manda *proposta* daqui a pouco que eu tento de novo." });
 			});
+		await og;
 	} else if (r.err instanceof NoCredits) {
 		await send({ text: r.err.message }); // spent in between (another pick at the same time)
 	} else {
