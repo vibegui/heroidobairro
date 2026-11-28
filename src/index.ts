@@ -102,16 +102,47 @@ app.get("/video", (c) =>
 	c.html(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Herói do Bairro: o clipe</title><meta name="theme-color" content="#ffc116">
 <meta property="og:title" content="Herói do Bairro: o clipe"><meta property="og:image" content="https://${SITE_DOMAIN}/media/heroi-poster.jpg">
-<style>html,body{margin:0;background:#ffc116;color:#433700;color-scheme:light;font:600 16px/1.4 system-ui,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:24px 16px 40px}h1{font:900 clamp(28px,6vw,56px)/1 system-ui,sans-serif;text-transform:uppercase;margin:0 0 16px;letter-spacing:-.5px}
-video{display:block;width:100%;aspect-ratio:16/9;background:#052e13;border-radius:16px;box-shadow:0 12px 40px #43370033}
-a.cta{display:inline-flex;gap:8px;align-items:center;margin-top:20px;background:#fff;color:#433700;text-decoration:none;padding:12px 20px;border-radius:99px;font-weight:800}
-p{margin:16px 0 0}</style></head><body><main>
-<h1>Seu bairro precisa de você.</h1>
-<video controls playsinline preload="metadata" poster="/media/heroi-poster.jpg" src="/media/heroi-clipe.mp4"></video>
-<p>Feito em um dia no Builders Day Rio 2026, com IA do roteiro à música.</p>
-<a class="cta" href="https://wa.me/5521923696556?text=Oi!%20Quero%20ser%20her%C3%B3i%20do%20meu%20bairro">Começar no WhatsApp</a>
-</main></body></html>`),
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"MEDIO VINTAGE";src:url("/assets/fonts/medio-vintage.woff2") format("woff2");font-display:swap}
+:root{--y:#ffc116;--ink:#433700;--forest:#07401a;--band:#1a7948;--display:"MEDIO VINTAGE","Archivo Black",Impact,sans-serif;--ui:"Inter",system-ui,sans-serif}
+html,body{margin:0;background:var(--y);color:var(--ink);color-scheme:light;font:500 17px/1.45 var(--ui)}
+.top{position:relative;overflow:clip;isolation:isolate;min-height:100svh}
+.raio{position:absolute;left:50%;top:-60vw;width:280vw;max-width:none;transform:translateX(-40%);z-index:-1;pointer-events:none;opacity:.9}
+nav{max-width:1200px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:18px clamp(16px,5vw,48px)}
+.logo{display:flex;align-items:flex-start;gap:8px;text-decoration:none;color:var(--ink)}
+.logo img{width:44px;height:auto}
+.logo span{display:flex;flex-direction:column;line-height:1;font-family:"Bricolage Grotesque",var(--ui)}
+.logo b{font-weight:800;font-size:28px;letter-spacing:-.03em}.logo small{font-weight:700;font-size:13px}
+nav a.home{font-weight:600;color:var(--ink);text-decoration:none}nav a.home:hover{text-decoration:underline;text-underline-offset:4px}
+main{max-width:1100px;margin:0 auto;padding:clamp(8px,3vh,32px) 16px 56px;text-align:center}
+h1{margin:0 0 14px;font:400 clamp(52px,10vw,132px)/.82 var(--display);letter-spacing:-.05em}
+h1 span{display:block}
+.lead{margin:0 auto 28px;max-width:620px;font-size:clamp(17px,2vw,22px)}
+.player{position:relative;border-radius:22px;overflow:hidden;background:var(--forest);box-shadow:0 10px 0 rgba(67,55,0,.18),0 30px 60px rgba(67,55,0,.25);border:3px solid var(--ink)}
+video{display:block;width:100%;aspect-ratio:16/9;background:var(--forest)}
+.cta{display:inline-flex;align-items:center;gap:12px;margin-top:32px;background:#fff;color:var(--ink);border-radius:9999px;padding:16px 28px;font:600 18px/1 var(--ui);text-decoration:none;transition:transform .15s,box-shadow .15s}
+.cta:hover{transform:translateY(-2px);box-shadow:0 8px 0 rgba(67,55,0,.18)}
+.cta img{width:22px}
+.band{background:var(--forest);color:var(--y);font:400 clamp(22px,3vw,30px)/1 var(--display);letter-spacing:.02em;padding:14px 0;transform:rotate(-2deg);margin:48px -20px 0;white-space:nowrap;overflow:hidden}
+.band span{display:inline-block;padding-left:100%;animation:mq 22s linear infinite}
+@keyframes mq{to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){.band span{animation:none;padding-left:16px}}
+footer{padding:28px 16px 40px;text-align:center;font-size:14px}
+</style></head><body><div class="top">
+<img class="raio" src="/assets/raio-hero.svg" alt="" aria-hidden="true">
+<nav><a class="logo" href="/" aria-label="Herói do Bairro"><img src="/assets/logo-capivara.svg" width="53" height="51" alt=""><span><b>herói</b><small>do bairro</small></span></a><a class="home" href="/">Conhecer o projeto →</a></nav>
+<main>
+<h1><span>Seu bairro</span><span>precisa de você.</span></h1>
+<p class="lead">O clipe do Herói do Bairro: um jovem, um celular e a padaria do Seu Zé. Feito em um dia, com IA do roteiro à música.</p>
+<div class="player"><video controls playsinline preload="metadata" poster="/media/heroi-poster.jpg" src="/media/heroi-clipe.mp4"></video></div>
+<a class="cta" href="https://wa.me/5521923696556?text=Quero%20ser%20her%C3%B3i%20do%20meu%20bairro!"><img src="/assets/icon-whatsapp.svg" alt="">Começar no WhatsApp</a>
+</main>
+<div class="band" aria-hidden="true"><span>SEU BAIRRO PRECISA DE VOCÊ • TEM LOJA NA SUA RUA QUE NINGUÉM ACHA • SEU BAIRRO PRECISA DE VOCÊ • TEM LOJA NA SUA RUA QUE NINGUÉM ACHA •</span></div>
+<footer>Feito em um dia no Builders Day Rio 2026 · <a href="/timeline" style="color:inherit">como foi o dia</a></footer>
+</div></body></html>`),
 );
 
 // GET / and /og.jpg on the main hosts: the landing in public/ (the Worker runs first on both, see
