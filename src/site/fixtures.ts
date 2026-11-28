@@ -87,9 +87,9 @@ const brisa: Page = {
 			variant: "mosaic",
 			title: "Fotos",
 			photos: [
-				{ src: "/assets/img/cf-1.webp", alt: "Mesa do Brisa de Copa no calçadão" },
-				{ src: "/assets/img/cf-3.webp", alt: "Atendimento no salão" },
-				{ src: "/assets/img/cf-4.webp", alt: "Fim de tarde na orla" },
+				{ src: "/assets/lab/brisa-vongole.webp", alt: "Spaghetti alle vongole com vinho branco, de frente pro mar" },
+				{ src: "/assets/lab/brisa-salao.webp", alt: "Mesas do Brisa de Copa no calçadão" },
+				{ src: "/assets/img/cf-2.webp", alt: "Fachada do Brisa de Copa na orla" },
 			],
 		}),
 		s("Cta", { variant: "band", title: "Reserve sua mesa pro pôr do sol", text: "A gente responde pelo WhatsApp.", name: "Brisa de Copa", whatsapp: "(21) 99812-4455", phone: "(21) 2547-1188", ctaLabel: "Reservar no WhatsApp" }),
