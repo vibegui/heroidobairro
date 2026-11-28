@@ -49,7 +49,7 @@ app.post("/tyxter/webhook", async (c) => {
 async function respond(env: Env, contact: string, text: string, messageId: string) {
 	try {
 		await markRead(env, messageId).catch(() => {}); // cosmetic
-		const answer = await reply(text, await getConversation(env.DB, contact, 30));
+		const answer = await reply(env, text, await getConversation(env.DB, contact, 30));
 		if (!answer) return;
 		await sendText(env, contact, answer);
 		await saveMessage(env.DB, contact, "out", answer);

@@ -5,6 +5,7 @@ export interface Env {
 	TYXTER_PHONE_NUMBER_ID: string;
 	TYXTER_API_BASE_URL?: string;
 	MCP_AUTH_TOKEN?: string;
+	ANTHROPIC_API_KEY?: string;
 }
 
 export interface Message {
