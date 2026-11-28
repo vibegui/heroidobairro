@@ -4,7 +4,7 @@ import { generateAndPublish, generatePage, type SiteInput, slugify, template } f
 import { FIXTURES } from "../src/site/fixtures.ts";
 import { openStatus } from "../src/site/hours.ts";
 import { labPage, VARIANTS as LAB_VARIANTS } from "../src/site/lab.ts";
-import { type Page, renderPage, SECTIONS } from "../src/site/render.ts";
+import { normalizeTheme, type Page, renderPage, SECTIONS } from "../src/site/render.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -187,9 +187,48 @@ test("publish + serve: R2 keys, unique slug, subdomain and /s/<slug>", async () 
 	expect((await app.fetch(new Request("https://www.heroidobairro.com.br/health"), env)).status).toBe(200);
 });
 
-test("template picks a look by category", () => {
-	expect(template({ name: "Barbearia do Zé", category: "Barbearia" }).theme?.fontHeading).toBe("Playfair Display");
-	expect(template({ name: "Auto Center Silva", category: "Oficina" }).theme?.fontHeading).toBe("Space Grotesk");
+test("template picks a personality by category, stable per name, varied across names", () => {
+	const look = (name: string, category: string) => template({ name, category }).theme!;
+	expect(["delicado", "noturno", "editorial"]).toContain(look("Barbearia do Zé", "Barbearia").personality!);
+	expect(["moderno", "feira"]).toContain(look("Auto Center Silva", "Oficina").personality!);
+	expect(look("Padaria Estrela", "Padaria")).toEqual(look("Padaria Estrela", "Padaria"));
+	const padarias = ["Padaria Estrela", "Padaria Lamego", "Panificadora Ideal", "Pão de Ouro", "Padaria Real", "Padaria Nova"].map((n) => look(n, "Padaria").personality);
+	expect(new Set(padarias).size).toBeGreaterThan(1);
+});
+
+test("personality: paper/ink/fonts from the personality, brand colors forced readable", async () => {
+	const t = normalizeTheme({ personality: "editorial", primary: "#fff3a0", fontHeading: "Comic Sans", fontBody: "Karla", background: "#ff00ff" });
+	expect(t.personality).toBe("editorial");
+	expect(t.fontHeading).toBe("Instrument Serif"); // not in its list → its default
+	expect(t.fontBody).toBe("Inter");
+	expect(t.background).not.toBe("#ff00ff"); // the personality owns the paper
+	expect(t.radius).toBe(0);
+	const lum = (h: string) => Number.parseInt(h.slice(1, 3), 16) + Number.parseInt(h.slice(3, 5), 16) + Number.parseInt(h.slice(5, 7), 16);
+	expect(lum(t.primary)).toBeLessThan(lum("#fff3a0")); // pale yellow pushed darker so it reads on the paper
+	const dark = normalizeTheme({ personality: "noturno", primary: "#101010" });
+	expect(lum(dark.primary)).toBeGreaterThan(lum("#101010")); // too dark on a dark paper → lighter
+	const html = await renderPage({ ...FIXTURES.zeca.page });
+	expect(html).toContain('class="p-boteco has-mbar"');
+	expect(html).toContain("family=Alfa+Slab+One&");
+	expect(html).toContain("--h-w:400"); // single-weight font never faux-bold
+	expect(html).toContain(".p-boteco .hd::after");
+	expect(html).not.toContain(".p-noturno"); // only its own CSS ships
+	// Legacy theme (no personality) still renders as before.
+	expect(normalizeTheme({ primary: "#123456" }).personality).toBeUndefined();
+});
+
+test("edge cases: weak rating hidden, minimal store, landline only", async () => {
+	const weak = await renderPage(FIXTURES.oficina.page);
+	expect(weak).not.toContain("3,6");
+	expect(weak).not.toContain('id="avaliacoes"');
+	const min = FIXTURES.minima.page;
+	expect(min.sections.map((s) => s.__resolveType.split("/").pop())).toEqual(["Header.tsx", "Hero.tsx", "Services.tsx", "About.tsx", "Cta.tsx", "Footer.tsx"]);
+	const html = await renderPage(min);
+	expect(html).toContain("tel:+552122334455");
+	expect(html).not.toContain("wa.me");
+	expect(html).toMatch(/class="mbar-main"[^>]*>.*Ligar/);
+	expect(html).not.toContain('<img class="hero-bg"'); // no photo → no photo hero
+	expect(html).not.toContain("WhatsApp"); // copy talks about calling
 });
 
 test("open now: PT-BR day ranges and times, overnight spans, next opening", () => {
@@ -202,7 +241,12 @@ test("open now: PT-BR day ranges and times, overnight spans, next opening", () =
 	expect(openStatus(hours, at(0, 10))).toMatchObject({ open: true, label: "Aberto agora · fecha às 20h" });
 	expect(openStatus(hours, at(0, 5, 30))).toMatchObject({ open: false, label: "Fechado agora · abre às 6h" });
 	expect(openStatus(hours, at(-2, 21))).toMatchObject({ open: false, label: "Fechado agora · abre seg às 6h" }); // Saturday night → Monday
-	expect(openStatus([{ days: "Sexta e sábado", time: "12h à 0h" }], new Date(2026, 11, 5, 23, 30))).toMatchObject({ open: true, label: "Aberto agora · fecha às 0h" });
+	expect(openStatus([{ days: "Sexta e sábado", time: "12h à 0h" }], new Date(2026, 11, 5, 23, 30))).toMatchObject({ open: true, label: "Aberto agora · fecha à meia-noite" });
+	// Saturday 1h30, still Friday's night: "17h às 2h".
+	expect(openStatus([{ days: "Sexta e sábado", time: "17h às 2h" }], new Date(2026, 11, 5, 1, 30))).toMatchObject({ open: true, label: "Aberto agora · fecha às 2h" });
+	expect(openStatus([{ days: "Todos os dias", time: "18h à 1h" }], at(0, 23))).toMatchObject({ open: true, label: "Aberto agora · fecha à 1h" });
+	expect(openStatus([{ days: "Todos os dias", time: "Aberto 24h" }], at(0, 3))).toMatchObject({ open: true, label: "Aberto 24 horas" });
+	expect(openStatus([{ days: "Seg a Sex", time: "7h às 12h" }], at(0, 9))).toMatchObject({ label: "Aberto agora · fecha ao meio-dia" });
 	expect(openStatus([{ days: "segunda-feira", time: "07:00–20:00" }], at(0, 19, 59))!.open).toBe(true);
 	expect(openStatus([{ days: "Seg a Sex", time: "9h às 12h, 14h às 18h" }], at(0, 13))).toMatchObject({ open: false, label: "Fechado agora · abre às 14h" });
 	expect(openStatus([{ days: "Feriados", time: "sob consulta" }], at(0, 10))).toBeNull();
@@ -210,7 +254,7 @@ test("open now: PT-BR day ranges and times, overnight spans, next opening", () =
 
 test("render: phone bar, JSON-LD and the open-now script only with hours", async () => {
 	const html = await renderPage(FIXTURES.lamego.page);
-	expect(html).toContain('<body class="has-mbar">');
+	expect(html).toContain('<body class="p-classico has-mbar">');
 	expect(html).toContain('class="mbar-main"');
 	expect(html).toContain('"@type":"Bakery"');
 	expect(html).toContain('"aggregateRating":{"@type":"AggregateRating","ratingValue":4.6,"reviewCount":212');

@@ -6,7 +6,7 @@ import { mcpAuthorized } from "../auth.ts";
 import type { Env } from "../db.ts";
 import { FIXTURES, type FixtureName } from "./fixtures.ts";
 import { type Page, renderPage } from "./render.ts";
-import { THEMES, type ThemeName } from "./themes.ts";
+import { PERSONALITIES, type PersonalityName } from "./personality.ts";
 
 export const VARIANTS: Record<string, string[]> = {
 	Header: ["simple", "centered", "bar"],
@@ -32,22 +32,40 @@ lab.use("*", async (c, next) => {
 
 const fixtureOf = (name?: string) => FIXTURES[(name && name in FIXTURES ? name : "brisa") as FixtureName];
 
-/** A fixture page with a theme preset applied; `only` keeps one section type, `variant` overrides its layout. */
-export function labPage(fixture?: string, theme?: string, only?: string, variant?: string): Page {
+/**
+ * A fixture page, optionally in another personality (keeps the store's brand colors, drops its
+ * fonts so the personality's own apply); `only` keeps one section type, `variant` overrides its layout.
+ */
+export function labPage(fixture?: string, personality?: string, only?: string, variant?: string): Page {
 	const f = fixtureOf(fixture);
-	const preset = THEMES[(theme && theme in THEMES ? theme : f.theme) as ThemeName];
+	const theme = personality && personality in PERSONALITIES ? { primary: f.page.theme?.primary, accent: f.page.theme?.accent, personality: personality as PersonalityName } : f.page.theme;
 	let sections = f.page.sections;
 	if (only) {
 		const type = `site/sections/${only}.tsx`;
 		sections = sections.filter((s) => s.__resolveType === type).map((s) => (variant ? { ...s, variant } : s));
 	}
-	return { ...f.page, theme: preset.theme, sections };
+	return { ...f.page, theme, sections };
 }
 
 // One rendered page (full, or one section in one variant): what the iframes load.
 lab.get("/render", async (c) => {
 	const q = c.req.query();
 	return c.html(await renderPage(labPage(q.loja, q.tema, q.secao, q.variante)));
+});
+
+// Every store's first screen side by side, to check that sites really look different.
+lab.get("/grade", (c) => {
+	const token = c.req.query("token");
+	const tq = token ? `&token=${encodeURIComponent(token)}` : "";
+	const cells = Object.entries(FIXTURES)
+		.map(
+			([k, f]) =>
+				`<figure><div class="g"><iframe loading="lazy" src="/lab/componentes/render?loja=${k}&secao=Hero${tq}"></iframe></div><div class="m"><iframe loading="lazy" src="/lab/componentes/render?loja=${k}&secao=Hero${tq}"></iframe></div><figcaption>${f.label}</figcaption></figure>`,
+		)
+		.join("");
+	return c.html(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Heros · Herói do Bairro</title>
+<style>body{margin:0;padding:24px;background:#ecebe7;font:13px/1.4 ui-sans-serif,system-ui,sans-serif;color:#222}h1{font-size:16px;margin:0 0 16px}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:28px}figure{margin:0;position:relative}.g{height:350px;overflow:hidden;border-radius:6px;background:#fff;outline:1px solid #d6d3cc}.g iframe{width:1440px;height:900px;border:0;transform:scale(.3889);transform-origin:0 0}.m{position:absolute;right:-6px;top:120px;width:117px;height:253px;overflow:hidden;border-radius:12px;outline:4px solid #111;background:#fff}.m iframe{width:390px;height:844px;border:0;transform:scale(.3);transform-origin:0 0}figcaption{margin-top:8px;color:#555}</style></head>
+<body><h1>Primeira dobra de cada loja (desktop 1440 e celular 390)</h1><main>${cells}</main></body></html>`);
 });
 
 lab.get("/", (c) => {
@@ -86,7 +104,8 @@ iframe{display:block;border:0;width:100%}
 <header>
 <h1>Biblioteca de componentes</h1>
 <label>Loja <select id="loja">${opts(FIXTURES)}</select></label>
-<label>Tema <select id="tema"><option value="">da loja</option>${opts(THEMES)}</select></label>
+<label>Personalidade <select id="tema"><option value="">da loja</option>${opts(PERSONALITIES)}</select></label>
+<a href="/lab/componentes/grade${tokenQs ? `?${tokenQs.slice(1)}` : ""}">Ver todos os heros</a>
 <label>Ver <select id="secao"><option value="">página inteira</option>${Object.keys(VARIANTS).map((s) => `<option>${s}</option>`).join("")}</select></label>
 <label>Tela <select id="tela"><option value="both">desktop + celular</option><option value="d">desktop</option><option value="m">celular</option></select></label>
 </header>
