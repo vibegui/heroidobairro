@@ -282,6 +282,9 @@ html:not(.js) .faixa .track{animation-play-state:running}
    .mf- (manifesto), .fq- (perguntas), .fim- (fechamento), .rod- (rodapé).
    Fotos em /assets/img.
    ====================================================================== */
+/* regra-escudo: se algum bloco acima deixar uma "}" sobrando, o parser
+   descarta esta regra (e não o :root logo abaixo) */
+.sx-guard{}
 :root{
   --butter:#fef0ac;
   --forest:#07401a;
@@ -365,27 +368,28 @@ html.js .mp-store{opacity:0;translate:0 16px;transition:opacity .6s 1.6s,transla
 html.js .mp.on .mp-store{opacity:1;translate:0 0}
 
 /* ===================== SERVIÇOS (.sv-) =====================
-   Lista grande; a linha sob o mouse (ou no meio da tela, no celular)
-   desliza e mostra a prévia flutuante, sempre na mesma moldura. */
+   Só os nomes, grandes. A prévia fica num lugar fixo à direita (palco
+   .sv-stage, montado pelo JS a partir das prévias de cada linha) e troca
+   com crossfade. Abaixo de 900px, a prévia abre embaixo da linha ativa. */
 .sv{background:var(--pomar-yellow);color:var(--pomar-ink);padding:var(--sec-pad) 0}
 .sv h2{font-size:clamp(52px,6vw,100px);max-width:14ch}
-.sv-list{list-style:none;margin:clamp(28px,4.5vh,52px) 0 0;padding:0;border-top:1.5px solid var(--pomar-ink)}
-.sv-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px) auto;align-items:center;gap:clamp(16px,3vw,40px);padding:clamp(14px,2.2vh,24px) 0;border-bottom:1.5px solid var(--pomar-ink);cursor:default}
-.sv-row h3{font-size:clamp(40px,5vw,82px);white-space:nowrap;transition:translate .4s cubic-bezier(.2,.8,.2,1),color .3s}
-.sv-row p{margin:0;font:400 15.5px/1.5 var(--ui)}
-.sv-price{justify-self:end;background:var(--forest);color:var(--lime);font:500 14px/1 var(--ui);padding:11px 16px;border-radius:999px;white-space:nowrap}
-.sv-price b{font:400 22px/1 var(--display);letter-spacing:-.03em;margin-left:4px}
+.sv-body{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:clamp(32px,5vw,80px);align-items:center;margin-top:clamp(28px,4.5vh,52px)}
+.sv-list{list-style:none;margin:0;padding:0;border-top:1.5px solid var(--pomar-ink)}
+.sv-row{border-bottom:1.5px solid var(--pomar-ink);cursor:default}
+.sv-row h3{font-size:clamp(40px,5.2vw,84px);padding:clamp(14px,2.2vh,24px) 0;transition:translate .4s cubic-bezier(.2,.8,.2,1),color .3s}
 .sv-row.is-on h3{translate:14px 0;color:var(--forest)}
-.sv-note{margin:16px 0 0;font:400 14.5px/1.4 var(--ui)}
-/* prévia: moldura única */
-.sv-mock{position:absolute;left:var(--mx,58%);top:50%;z-index:4;width:220px;translate:-50% -50%;rotate:-4deg;pointer-events:none;opacity:0;scale:.92;transition:opacity .3s,scale .4s cubic-bezier(.2,.8,.2,1),left .25s cubic-bezier(.2,.8,.2,1)}
-.sv-row.is-on .sv-mock{opacity:1;scale:1}
+.sv-mock{display:none}
+.sv-row:focus{outline:none}
+.sv-row:focus-visible h3{outline:2px solid var(--forest);outline-offset:4px}
+.sv-stage{position:relative;display:grid;justify-items:center;align-items:center}
+.sv-stage .pv{grid-area:1/1;width:min(340px,100%);opacity:0;translate:0 10px;transition:opacity .4s,translate .5s cubic-bezier(.2,.8,.2,1);rotate:-2deg}
+.sv-stage .pv.is-on{opacity:1;translate:0 0}
 .pv{background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 1px 0 rgba(0,0,0,.08),0 22px 40px -22px rgba(40,30,0,.55);color:#1d1d1b;font-family:var(--ui)}
 .pv-img{position:relative;aspect-ratio:4/3;overflow:hidden}
 .pv-img img{display:block;width:100%;height:100%;object-fit:cover}
-.pv-bd{padding:12px 14px 14px;height:96px;display:flex;flex-direction:column;justify-content:space-between}
-.pv-bd b{display:block;font:700 14px/1.2 var(--ui)}
-.pv-bd span{display:block;font:400 11.5px/1.35 var(--ui);color:#6b6b66;margin-top:3px}
+.pv-bd{padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.pv-bd b{display:block;font:700 15px/1.25 var(--ui)}
+.pv-bd span{display:block;font:400 12.5px/1.4 var(--ui);color:#6b6b66;margin-top:4px}
 .pv-bd em{display:block;font:600 11.5px/1 var(--ui);font-style:normal;text-align:center;padding:9px;border-radius:4px;background:#1a7948;color:#fff}
 .pv-stamp{position:absolute;left:37%;top:58%;translate:-50% -50%;width:28%;aspect-ratio:1;border-radius:50%;border:2px solid #6b2a17;color:#6b2a17;display:grid;place-items:center;text-align:center;font:400 13px/.85 var(--display);letter-spacing:-.03em;mix-blend-mode:multiply}
 .pv-stamp small{display:block;font:600 5px/1 var(--ui);letter-spacing:.18em;margin-top:3px}
@@ -398,17 +402,20 @@ html.js .mp.on .mp-store{opacity:1;translate:0 0}
 .pv-ag span{padding:7px 8px;border-radius:3px;background:#eeeee9;color:#8a8a85;font-weight:500}
 .pv-ag span.bk{background:var(--forest);color:#fff}
 
-/* ===================== MANIFESTO (.mf-) ===================== */
-.mf{position:relative;color:#f3efe2;min-height:min(960px,100svh);display:flex;align-items:center;isolation:isolate;background:#1d1d1b}
-.mf-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% 35%;z-index:-2}
-.mf::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(10,12,8,.78) 0%,rgba(10,12,8,.55) 34%,rgba(10,12,8,0) 62%)}
-.mf .sx-in{width:100%}
-.mf h2{font-size:clamp(60px,7.4vw,124px);color:#f3efe2;max-width:10ch}
-.mf-line{margin:clamp(20px,3vh,32px) 0 0;font:500 clamp(19px,1.5vw,22px)/1.45 var(--ui);color:rgba(243,239,226,.85);max-width:34ch}
-.mf-small{margin:clamp(40px,7vh,72px) 0 0;font:400 15px/1.5 var(--ui);color:rgba(243,239,226,.6);max-width:40ch}
+/* ===================== MANIFESTO · banner (.mf-) =====================
+   Um banner entre seções, sobre o fundo Forest das Perguntas. */
+.mf{background:var(--forest);padding:72px 0 0}
+.mf-banner{position:relative;height:clamp(360px,30vw,440px);border-radius:6px;overflow:hidden;display:flex;align-items:center;isolation:isolate;color:#f3efe2}
+.mf-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:80% 30%;z-index:-2}
+.mf-banner::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(8,10,6,.78) 0%,rgba(8,10,6,.5) 38%,rgba(8,10,6,0) 64%)}
+.mf-copy{padding:0 clamp(28px,4vw,64px)}
+.mf h2{font-size:clamp(40px,4.4vw,72px);line-height:.96;color:#f3efe2}
+.mf h2 span{display:block}
+.mf-line{margin:clamp(14px,2vh,22px) 0 0;font:500 18px/1.45 var(--ui);color:rgba(243,239,226,.8)}
 
 /* ===================== PERGUNTAS (.fq-) ===================== */
-.fq{background:var(--forest);color:#f3efe2;padding:var(--sec-pad) 0 calc(var(--sec-pad) + 3.5vw + 40px)}
+.fq{background:var(--forest);color:#f3efe2;padding:72px 0 calc(var(--sec-pad) + 3.5vw + 40px)}
+.mf + .fq{margin-top:-1px}
 /* corte diagonal embaixo, na linha central da faixa Lime (mesma técnica do topo: -2deg → tan(2°)×50vw) */
 .fq{clip-path:polygon(0 0,100% 0,100% calc(100% - 1.746vw),0 calc(100% + 1.746vw));position:relative;z-index:1}
 .fq-grid{display:grid;grid-template-columns:.85fr 1.15fr;gap:clamp(40px,6vw,100px);align-items:start}
@@ -453,15 +460,27 @@ html.js .mp.on .mp-store{opacity:1;translate:0 0}
 /* ===================== RESPONSIVO ===================== */
 @media (max-width:900px){
   .fq-grid{grid-template-columns:1fr}
+  .sv-body{grid-template-columns:1fr}
+  .sv-stage{display:none}
+  .sv-row h3{font-size:clamp(34px,9vw,60px)}
+  .sv-mock{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s cubic-bezier(.2,.8,.2,1)}
+  .sv-mock > .pv{overflow:hidden;min-height:0;width:min(320px,100%);margin:0;box-shadow:none;border:1px solid rgba(67,55,0,.18)}
+  .sv-row.is-on .sv-mock{grid-template-rows:1fr}
+  .sv-row.is-on .sv-mock > .pv{margin:0 0 18px}
   html.js .cf{height:auto}
-  .cf-pin,html.js .cf-pin{display:block;position:static;height:auto;min-height:0}
-  .cf-text{padding:64px 16px 24px}
+  .cf-pin,html.js .cf-pin{display:grid;grid-template-columns:minmax(0,1fr);position:static;height:auto;min-height:0;padding:64px 0 72px}
+  .cf-text,.cf-steps,.cf-media,.cf-frame{display:contents}
+  .cf h2{order:-1;padding:0 16px;margin-bottom:24px}
+  .cf-step{margin:0 16px;cursor:default}
+  .cf-step:nth-child(1){order:1}.cf-step:nth-child(2){order:3}.cf-step:nth-child(3){order:5}.cf-step:nth-child(4){order:7}
+  .cf-pic:nth-child(1){order:2}.cf-pic:nth-child(2){order:4}.cf-pic:nth-child(3){order:6}.cf-pic:nth-child(4){order:8}
+  .cf-pic,html:not(.js) .cf-pic:not(:first-child){margin:0 8px 8px}
+  .cf-step:first-child{border-top:1px solid rgba(243,239,226,.22)}
+  .cf-cta{order:9;padding:24px 16px 0;margin:0}
   html.js .cf-step p,.cf-step p{display:block}
   .cf-step b{color:var(--lime)}
   .cf-step h3{color:#f3efe2}
   .cf-step .bar{display:none}
-  .cf-media{padding:0 8px 8px}
-  .cf-frame{display:grid;gap:8px;background:none;min-height:0}
   .cf-pic,html:not(.js) .cf-pic:not(:first-child){position:relative;display:block;opacity:1;height:60svh;min-height:320px;border-radius:6px;overflow:hidden}
   .cf-pic img{scale:1}
   .mp{min-height:0;display:block}
@@ -469,21 +488,21 @@ html.js .mp.on .mp-store{opacity:1;translate:0 0}
   .mp-store{left:16px;top:20px;width:220px}
   .mp-store img{height:96px}
   .mp-wrap{padding:0 16px 64px;margin-top:-80px}
-  .sv-row{grid-template-columns:1fr auto;gap:8px 16px}
-  .sv-row h3{white-space:normal;font-size:clamp(34px,9vw,52px)}
-  .sv-row p{grid-column:1/-1;grid-row:2}
-  .sv-mock{position:static;grid-column:1/-1;width:200px;translate:none;rotate:-2deg;display:none;margin:6px 0 4px;transition:none}
-  .sv-row.is-on .sv-mock{display:block}
   .sv-phone::before{top:18px;width:68px;height:20px;margin-left:-34px}
   .sv-s .sv-top,.s-post .hd{padding-top:48px}
   .fq h2{position:static}
+  .fq{padding-bottom:120px}
   .fq-item p{padding-right:0}
   .fim h2{font-size:clamp(48px,12.5vw,72px)}
-  .mf{min-height:0;display:block;padding-top:60svh;background:#14150f}
-  .mf-bg{height:60svh;object-position:78% 30%}
-  .mf::after{height:60svh;background:linear-gradient(180deg,rgba(20,21,15,0) 55%,#14150f 100%)}
-  .mf .sx-in{position:relative;margin-top:-90px;padding-bottom:72px}
-  .mf h2{font-size:clamp(40px,11vw,64px);max-width:none}
+  .mf{padding-top:56px}
+  .fq{padding-top:56px}
+  .mf-banner{height:300px;align-items:flex-end}
+  .mf-bg{object-position:78% 30%}
+  .mf-banner::after{background:linear-gradient(180deg,rgba(8,10,6,0) 30%,rgba(8,10,6,.8) 100%)}
+  .mf-copy{padding:0 20px 22px}
+  .mf h2{font-size:clamp(30px,8.4vw,44px)}
+  .mf h2 span{display:inline}
+  .mf-line{font-size:15.5px}
   .rod .sx-in{grid-template-columns:1fr}
   .rod nav{flex-wrap:wrap;gap:16px 22px}
 }
@@ -615,35 +634,40 @@ html.js .mp.on .mp-store{opacity:1;translate:0 0}
 <section class="sx sv" id="servicos">
   <div class="sx-in">
     <h2 class="rv">O que você pode oferecer pra&nbsp;loja</h2>
+    <div class="sv-body">
     <ul class="sv-list">
-      <li class="sv-row rv">
-        <h3>Site</h3><p>Endereço, horário, fotos, cardápio e botão de&nbsp;WhatsApp.</p><span class="sv-price">a partir de <b>R$&nbsp;150</b></span>
+      <li class="sv-row rv is-on" tabindex="0">
+        <h3>Site</h3>
         <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-img"><img src="/assets/img/padaria.webp" alt="" loading="lazy"></div><div class="pv-bd"><div><b>Padaria Lamego</b><span>Méier · aberta até 20h</span></div><em>Pedir pelo WhatsApp</em></div></div></div>
       </li>
-      <li class="sv-row rv">
-        <h3>Logo e cores</h3><p>Pra loja que só tem a placa da&nbsp;fachada.</p><span class="sv-price">a partir de <b>R$&nbsp;100</b></span>
+      <li class="sv-row rv" tabindex="0">
+        <h3>Logo e cores</h3>
         <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-img"><img src="/assets/img/sacola.webp" alt="" loading="lazy"><span class="pv-stamp"><span>LAMEGO<small>PADARIA</small></span></span></div><div class="pv-bd"><div><b>Identidade Lamego</b><span>Logo, cores, sacola e toldo</span></div><div class="pv-sw"><i style="background:#6b2a17"></i><i style="background:#e8c48a"></i><i style="background:#f3ece0;outline:1px solid #e3e3df"></i><i style="background:#1d1d1b"></i></div></div></div></div>
       </li>
-      <li class="sv-row rv">
-        <h3>Posts da semana</h3><p>Imagens e legendas prontas pro Instagram da&nbsp;loja.</p><span class="sv-price">a partir de <b>R$&nbsp;150</b></span>
+      <li class="sv-row rv" tabindex="0">
+        <h3>Posts da semana</h3>
         <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-img"><img src="/assets/img/paochapa.webp" alt="" loading="lazy"></div><div class="pv-bd"><div><b>padarialamego</b><span>Pão na chapa e cafezinho saindo agora.</span></div><span>128 curtidas · próximo post qui, 7h</span></div></div></div>
       </li>
-      <li class="sv-row rv">
-        <h3>Sistema simples</h3><p>Agenda pro salão, pedidos pra lanchonete. A gente vê do que os clientes reclamam no Google e faz o que&nbsp;resolve.</p><span class="sv-price">a partir de <b>R$&nbsp;300</b></span>
+      <li class="sv-row rv" tabindex="0">
+        <h3>Sistema simples</h3>
         <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-ag"><div>09:00<span>Livre</span></div><div>10:00<span class="bk">Marina · corte</span></div><div>11:00<span>Livre</span></div><div>14:00<span class="bk">Rose · coloração</span></div><div>15:00<span>Livre</span></div></div><div class="pv-bd"><div><b>Agenda · Salão da Cida</b><span>Cliente marca sozinha pelo link</span></div><span>Sábado · 2 horários livres</span></div></div></div>
       </li>
     </ul>
-    <p class="sv-note rv">Preços sugeridos. O valor final você combina com o&nbsp;dono.</p>
+    <div class="sv-stage" aria-hidden="true"></div>
+    </div>
   </div>
 </section>
 
-<!-- ============ MANIFESTO · PRA QUEM É (.mf-) ============ -->
+<!-- ============ MANIFESTO · banner (.mf-) ============ -->
 <section class="sx mf" id="sobre">
-  <img class="mf-bg" src="/assets/img/jovem-wide.webp" width="1920" height="1280" alt="Jovem sorrindo com o celular na mão numa rua de comércio do bairro" loading="lazy" decoding="async">
   <div class="sx-in">
-    <h2 class="rv">Não precisa saber&nbsp;programar.</h2>
-    <p class="mf-line rv">Você conhece o bairro. A parte técnica é com a&nbsp;gente.</p>
-    <p class="mf-small rv">Loja que não está no Google só vende pra quem passa na&nbsp;porta.</p>
+    <div class="mf-banner rv">
+      <img class="mf-bg" src="/assets/img/jovem-wide.webp" width="1920" height="1280" alt="Jovem sorrindo com o celular na mão no calçadão de Copacabana" loading="lazy" decoding="async">
+      <div class="mf-copy">
+        <h2><span>Você conhece o bairro.</span> <span>A gente faz o&nbsp;resto.</span></h2>
+        <p class="mf-line">Sem programar, sem computador. Só o&nbsp;celular.</p>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -722,19 +746,18 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
     scrollTo({ top: y, behavior: "smooth" }); }));
 })();
 
-// Serviços: a linha sob o mouse (ou no meio da tela, sem hover) mostra a prévia.
+// Serviços: a prévia fica num palco fixo à direita (cópias das prévias de cada
+// linha); a linha sob o mouse/foco troca a prévia. Abaixo de 900px a prévia abre
+// embaixo da linha ativa (a do centro da tela, em telas sem hover).
 (function(){
-  const rows = [...document.querySelectorAll(".sv-row")];
-  const on = r => rows.forEach(x => x.classList.toggle("is-on", x === r));
-  rows.forEach(r => {
-    r.addEventListener("mouseenter", () => on(r));
-    r.addEventListener("click", () => on(r));
-    // a prévia acompanha o mouse na horizontal, sem sair da linha
-    r.addEventListener("mousemove", e => { const b = r.getBoundingClientRect(); r.style.setProperty("--mx", Math.min(b.width - 120, Math.max(120, e.clientX - b.left)) + "px"); });
-  });
-  const list = document.querySelector(".sv-list"); if (list) list.addEventListener("mouseleave", () => on(null));
+  const rows = [...document.querySelectorAll(".sv-row")], stage = document.querySelector(".sv-stage");
+  if (!rows.length) return;
+  const cards = rows.map(r => { const pv = r.querySelector(".sv-mock .pv"); if (!pv || !stage) return null; const c = pv.cloneNode(true); stage.appendChild(c); return c; });
+  const on = r => rows.forEach((x, i) => { const a = x === r; x.classList.toggle("is-on", a); if (cards[i]) cards[i].classList.toggle("is-on", a); });
+  rows.forEach(r => { r.addEventListener("mouseenter", () => on(r)); r.addEventListener("focus", () => on(r)); r.addEventListener("click", () => on(r)); });
+  on(rows[0]);
   if (document.documentElement.classList.contains("js") && matchMedia("(hover:none)").matches) {
-    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) on(e.target); }), { rootMargin: "-45% 0px -45% 0px" });
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) on(e.target); }), { rootMargin: "-40% 0px -50% 0px" });
     rows.forEach(r => io.observe(r));
   }
 })();
@@ -848,6 +871,7 @@ else {
 })();
 </script>
 </body>
+
 
 
 
