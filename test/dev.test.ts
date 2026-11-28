@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import app from "../src/index.ts";
+import { fakeD1 } from "./helpers.ts";
 
 const env = { DB: {} as any, TYXTER_PHONE_NUMBER_ID: "cm_phone" };
 const get = (url: string, e: object) => app.fetch(new Request(url), e as any, { waitUntil() {}, passThroughOnException() {} } as any);
@@ -17,7 +18,7 @@ test("dev playground: replies with the whole conversation", async () => {
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({ history: [{ direction: "in", text: "oi" }] }),
 		}),
-		{ ...env, DEV_CHAT: "1" } as any,
+		{ ...env, DB: fakeD1(), DEV_CHAT: "1" } as any,
 	);
 	expect(await res.json()).toMatchObject({ messages: [{ text: "Recebi: oi" }], model: "eco (sem OPENROUTER_API_KEY)" });
 });

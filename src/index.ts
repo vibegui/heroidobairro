@@ -161,7 +161,7 @@ async function respond(env: Env, contact: string, text: string, messageId: strin
 			prev = sent?.id ?? "";
 			sends++;
 			await saveMessage(env.DB, contact, "out", asText(m));
-		});
+		}, { contact, charge: true });
 		console.log("reply done", { sends, ms: Date.now() - started, waitedMs: waited });
 	} catch (err) {
 		console.error("reply failed", { contact, err: String(err) });

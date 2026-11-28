@@ -19,6 +19,7 @@ export interface Business {
 	reviewSamples?: { rating: number; text: string; when?: string }[]; // up to 5, Google's "most relevant"
 	phone?: string;
 	hasHours?: boolean;
+	openingHours?: string[]; // Google's weekdayDescriptions, e.g. "segunda-feira: 07:00–20:00" (for the site)
 }
 
 const RADIUS_M = 1500;
@@ -112,6 +113,7 @@ async function searchGoogle(key: string, latitude: number, longitude: number): P
 				.map((r: any) => ({ rating: r.rating, text: r.text.text, when: r.relativePublishTimeDescription })),
 			phone: p.nationalPhoneNumber,
 			hasHours: !!p.regularOpeningHours,
+			openingHours: p.regularOpeningHours?.weekdayDescriptions,
 		}));
 	// Photos only for the top POOL: the media endpoint with skipHttpRedirect returns a
 	// googleusercontent URL that is safe to hand to WhatsApp (no key in it). Then the PICK
