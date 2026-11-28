@@ -115,13 +115,13 @@ export const css = `
 .hero-split{background:var(--tint);padding:var(--s7) 0}
 .hero-split .hero-in{display:grid;gap:var(--s6);align-items:center}
 .hero-img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--img-r)}
-.hero-centered{background:var(--primary);color:var(--primary-contrast);padding:var(--s9) 0 var(--s8)}
+.hero-centered{background:var(--primary);color:var(--primary-contrast);padding:var(--s8) 0 var(--s7)}
 .hero-centered .btn-main{background:var(--primary-contrast);color:var(--primary)}
 .hero-centered .btn-ghost{color:var(--primary-contrast)}
-.hero-minimal{padding:var(--s9) 0 var(--s8);border-bottom:1px solid var(--line)}
+.hero-minimal{padding:var(--s8) 0 var(--s7);border-bottom:1px solid var(--line)}
 .hero-minimal h1{font-size:calc(var(--h1)*1.08)}
 @media (min-width:860px){
-.hero-photo,.hero-card{display:flex;align-items:flex-end;min-height:min(calc(100svh - 61px),840px);color:var(--on-photo)}
+.hero-photo,.hero-card{display:flex;align-items:flex-end;min-height:min(calc(100svh - 61px),960px);color:var(--on-photo)}
 .hero-photo .hero-bg,.hero-card .hero-bg{position:absolute;inset:0;height:100%;z-index:-2}
 .hero-photo::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,color-mix(in srgb,var(--scrim) 92%,transparent) 0%,color-mix(in srgb,var(--scrim) 60%,transparent) 34%,transparent 64%),linear-gradient(0deg,color-mix(in srgb,var(--scrim) 50%,transparent),transparent 40%)}
 .hero-photo .hero-in,.hero-card .hero-in{width:100%;padding-block:var(--s8) var(--s7)}
