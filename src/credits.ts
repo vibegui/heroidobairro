@@ -42,13 +42,13 @@ export class NoCredits extends Error {
 }
 
 /** Spends 1 credit, atomically (one statement checks the balance and inserts). Throws NoCredits at 0. */
-export async function spend(db: D1Database, contact: string, ref: string) {
+export async function spend(db: D1Database, contact: string, ref: string, reason: "site_generated" | "admin" = "site_generated") {
 	const r = await db
 		.prepare(
 			`INSERT INTO credits (contact, delta, reason, ref, at)
-			 SELECT ?1, -1, 'site_generated', ?2, ?3 WHERE (SELECT COALESCE(SUM(delta), 0) FROM credits WHERE contact = ?1) >= 1`,
+			 SELECT ?1, -1, ?4, ?2, ?3 WHERE (SELECT COALESCE(SUM(delta), 0) FROM credits WHERE contact = ?1) >= 1`,
 		)
-		.bind(contact, ref, Date.now())
+		.bind(contact, ref, Date.now(), reason)
 		.run();
 	if (!r.meta.changes) throw new NoCredits();
 }

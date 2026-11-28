@@ -64,6 +64,8 @@ export function ensureSchema(db: D1Database) {
 				// The businesses last shown to a contact (src/pick.ts), so "2" maps back to the full Business.
 				`CREATE TABLE IF NOT EXISTS nearby (contact TEXT PRIMARY KEY, businesses TEXT NOT NULL, at INTEGER NOT NULL)`,
 				// Sales pipeline per hero+business (src/sales.ts); data = the Business JSON (facts for the kit).
+				// Edits per site (src/site/edit.ts): FREE_EDITS included, +5 per credit. No row = none used.
+				`CREATE TABLE IF NOT EXISTS site_edits (slug TEXT PRIMARY KEY, used INTEGER NOT NULL DEFAULT 0, allowed INTEGER NOT NULL)`,
 				`CREATE TABLE IF NOT EXISTS deals (id INTEGER PRIMARY KEY AUTOINCREMENT, contact TEXT NOT NULL, business TEXT NOT NULL, slug TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('site_pronto','abordado','objecao','fechado','perdido')), price INTEGER, notes TEXT, data TEXT, updated_at INTEGER NOT NULL, UNIQUE (contact, slug))`,
 				`CREATE INDEX IF NOT EXISTS deals_updated ON deals (updated_at)`,
 				// The shop's brand read in the raio-x (src/brand.ts): colors, logo and posts for its site.

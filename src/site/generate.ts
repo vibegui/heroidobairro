@@ -526,7 +526,7 @@ const PERSONAS = PERSONALITY_NAMES.map((n) => {
 	return `- ${n} (${p.label}): ${p.fits}. Fontes de título: ${p.heading.join(", ")}. Corpo: ${p.body.join(", ")}.`;
 }).join("\n");
 
-const SYSTEM = `Você monta o site de um pequeno negócio de bairro no Brasil a partir de uma biblioteca de seções prontas.
+export const SYSTEM = `Você monta o site de um pequeno negócio de bairro no Brasil a partir de uma biblioteca de seções prontas.
 Seu trabalho: escolher a personalidade visual e as cores, as seções e variantes, e escrever o texto. Devolva SÓ um objeto JSON, sem markdown:
 {"theme":{"personality":"<${PERSONALITY_NAMES.join("|")}>","primary":"#rrggbb","accent":"#rrggbb","fontHeading":"(uma da lista da personalidade)","fontBody":"(uma da lista da personalidade)"},
  "seo":{"title":"até 60 caracteres","description":"até 155 caracteres"},
@@ -639,10 +639,10 @@ export const slugify = (s: string) =>
 		.slice(0, 48)
 		.replace(/-+$/, "") || "site";
 
-export const siteKey = (slug: string, file: "pages-home.json" | "index.html") => `sites/${slug}/${file}`;
+export const siteKey = (slug: string, file: "pages-home.json" | "index.html" | "input.json") => `sites/${slug}/${file}`;
 
 /** Absolute base URL of a site: its subdomain, or `<origin>/s/<slug>` off the main domain (dev, workers.dev). */
-const siteBase = (slug: string, origin?: string) =>
+export const siteBase = (slug: string, origin?: string) =>
 	origin && !new URL(origin).hostname.endsWith(SITE_DOMAIN) ? `${origin}/s/${slug}` : `https://${slug}.${SITE_DOMAIN}`;
 
 /**
@@ -668,6 +668,8 @@ export async function generateAndPublish(env: Env, input: SiteInput, opts: { slu
 		await Promise.all([
 			env.SITES.put(siteKey(slug, "pages-home.json"), JSON.stringify(page, null, 2), { httpMetadata: { contentType: "application/json" }, ...meta }),
 			env.SITES.put(siteKey(slug, "index.html"), await renderPage(page), { httpMetadata: { contentType: "text/html; charset=utf-8" }, ...meta }),
+			// The facts the page was built from: edit.ts re-assembles from them, so an edit can't invent a phone or a review.
+			env.SITES.put(siteKey(slug, "input.json"), JSON.stringify(input), { httpMetadata: { contentType: "application/json" } }),
 		]);
 	} catch (err) {
 		if (opts.contact) await grant(env.DB, opts.contact, 1, "refund", slug);

@@ -3,20 +3,22 @@
 // keyword commands, then the EXISTING implementations run (pick → site, sales.ts, proposal.ts, credits.ts,
 // search by name). Exact shortcuts (a list tap, "saldo", "comprar 10", "kit", a CEP, "2" right after the list)
 // skip it. No key, an error, a timeout or bad JSON → null, and the old flow answers as before.
-import { balance, creditsCommand, isCreditsCommand, isPackage } from "./credits.ts";
+import { balance, creditsCommand, isCreditsCommand, isPackage, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
 import { loadNearby, pickedNumber, tapped } from "./pick.ts";
 import { cepIn } from "./places.ts";
 import { isProposalCommand, proposalCommand } from "./proposal.ts";
 import { coordinates, IS_IT, PICK_ONE, reply, type Send, type Who } from "./reply.ts";
-import { latestDeal, parseCommand, salesCommand } from "./sales.ts";
+import { type Deal, latestDeal, listDeals, parseCommand, salesCommand } from "./sales.ts";
+import { editSite, editsLeft, unlockEdits, undoSite, useEdit } from "./site/edit.ts";
+import { siteBase, slugify } from "./site/generate.ts";
 
 /** Fast and cheap; override with OPENROUTER_ROUTER_MODEL. */
 export const ROUTER_MODEL = "anthropic/claude-haiku-5.5";
 export const ROUTER_TIMEOUT_MS = 4000;
 
-const ACTIONS = ["make_site", "kit", "proposal", "buy", "balance", "search_name", "search_nearby_again", "objection", "closed", "lost", "chat"] as const;
+const ACTIONS = ["make_site", "kit", "proposal", "buy", "balance", "search_name", "search_nearby_again", "objection", "closed", "lost", "edit_site", "undo_site", "unlock_edits", "chat"] as const;
 export interface Intent {
 	action: (typeof ACTIONS)[number];
 	business_index?: number;
@@ -25,10 +27,11 @@ export interface Intent {
 	package?: string;
 	price?: number;
 	said?: string;
+	feedback?: string;
 }
 
 const PROMPT = `Você classifica a mensagem de um usuário de WhatsApp do Herói do Bairro (ele escolhe um comércio do bairro, a gente gera o site dele, e ele vende o site pro dono). Responda SÓ um objeto JSON:
-{"action": "...", "business_index"?: n, "query"?: "...", "type"?: true, "package"?: "5"|"10"|"50"|"100", "price"?: n, "said"?: "..."}
+{"action": "...", "business_index"?: n, "query"?: "...", "type"?: true, "package"?: "5"|"10"|"50"|"100", "price"?: n, "said"?: "...", "feedback"?: "..."}
 Ações:
 - make_site: quer que a gente FAÇA o site de um negócio ("faz o 2", "faz o mais1 café tb", "quero a padaria", "pode fazer esse"). Se ele está na ÚLTIMA LISTA: business_index = número dele na lista. Se não está: sem business_index, query = o nome (+ bairro/cidade se disse).
 - search_name: quer só procurar/ver um negócio pelo nome (query = nome + bairro/cidade se disse), ou um tipo de negócio ("padarias no Leblon": query = "padaria, Leblon", type = true).
@@ -40,7 +43,10 @@ Ações:
 - objection: conta o que o DONO respondeu ("ele disse que já tem instagram"). said = o que o dono disse.
 - closed: fechou a venda. price = valor em reais se disse.
 - lost: o dono não quis / perdeu a venda.
-- chat: qualquer outra coisa (oi, dúvidas, endereço, bairro, CEP, localização, conversa, pedido de ajuste no site).
+- edit_site: quer MUDAR o site que a gente já fez (cor, texto, título, tirar/pôr seção, cardápio, "tá difícil de ler", "deixa mais moderno"). feedback = o pedido, com as palavras dele. query = o nome do negócio só se ele disse qual.
+- unlock_edits: aceita usar 1 crédito pra liberar mais edições do site (responde que sim à nossa oferta).
+- undo_site: quer desfazer a última mudança no site ("desfaz", "volta como tava").
+- chat: qualquer outra coisa (oi, dúvidas, endereço, bairro, CEP, localização, conversa).
 Na dúvida, chat.`;
 
 const clip = (s: string, n = 300) => (s.length > n ? `${s.slice(0, n)}…` : s);
@@ -91,6 +97,10 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 	if (tapped(text) || isCreditsCommand(text) || parseCommand(text) || isProposalCommand(text) || cepIn(text) || coordinates(text) || pickedNumber(text, found, asked)) return false;
 
 	const deal = await latestDeal(env.DB, who.contact);
+	if (lastOut?.text.startsWith(EDITS_OFFER) && YES.test(text)) {
+		const offered = (await listDeals(env.DB, who.contact)).find((d) => lastOut.text.includes(`*${d.business}*`)) ?? deal;
+		if (offered) return unlock(env, offered, history, send, who);
+	}
 	const intent = await route(env, text, { history: history.slice(-9, -1), found, deal, credits: who.charge ? await balance(env.DB, who.contact) : undefined });
 	if (!intent) return false;
 	const say = async (t: string | string[] | null) => {
@@ -128,7 +138,69 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 		case "balance":
 			if (!who.charge) return false;
 			return say(await creditsCommand(env, who.contact, "saldo"));
+		case "edit_site":
+		case "undo_site":
+		case "unlock_edits": {
+			const want = intent.query?.trim() && slugify(intent.query);
+			const named = want ? (await listDeals(env.DB, who.contact)).find((d) => want.includes(slugify(d.business)) || slugify(d.business).includes(want)) : undefined;
+			const site = named ?? deal;
+			if (!site) return say("Ainda não fiz nenhum site pra você. Me manda sua localização que eu te mostro uns negócios aqui perto.");
+			if (intent.action === "unlock_edits") return unlock(env, site, history, send, who);
+			return siteEdit(env, site, intent.action === "undo_site" ? null : intent.feedback?.trim() || text, send, who);
+		}
 		default:
 			return false; // chat: reply() as today
 	}
+}
+
+// ---- editing the site from the chat (src/site/edit.ts). 5 edits included per site; undo is free.
+export const EDITS_OFFER = "As edições inclusas desse site";
+const YES = /^\s*(sim|s|quero|pode|bora|ok|claro|libera|manda)\b/i;
+const FAILED = "Não consegui mudar dessa vez, o site continua como tava. Me fala de outro jeito?";
+
+/** feedback null = undo. `who.charge` false (playground): no quota. */
+async function siteEdit(env: Env, site: Deal, feedback: string | null, send: Send, who: Who): Promise<boolean> {
+	const say = (text: string) => send({ text });
+	const link = siteBase(site.slug, who.origin);
+	try {
+		if (feedback === null) {
+			await say((await undoSite(env, site.slug)) ? `Voltei como tava: ${link}` : `Não tem mudança pra desfazer no site da *${site.business}*.`);
+			return true;
+		}
+		const left = who.charge ? await editsLeft(env.DB, site.slug) : Infinity;
+		if (left <= 0) {
+			await say(`${EDITS_OFFER} (*${site.business}*) acabaram. Quer usar 1 crédito pra liberar mais 5?`);
+			return true;
+		}
+		await say(`Ajustando o site da *${site.business}*…`);
+		const r = await editSite(env, site.slug, feedback);
+		if (!r.changed) {
+			await say(FAILED);
+			return true;
+		}
+		if (who.charge) await useEdit(env.DB, site.slug);
+		const hint = left - 1 === 2 ? "\n\nAh, ainda dá pra ajustar mais 2 vezes nesse site." : "";
+		await say(`Pronto, atualizei: ${link}\n${r.changes}\n\nNão gostou? É só dizer "desfaz".${hint}`);
+	} catch (err) {
+		console.error("site edit failed", { slug: site.slug, err: String(err) });
+		await say(FAILED);
+	}
+	return true;
+}
+
+/** "sim" to the offer: 1 credit → 5 more edits, then the edit that was asked right before the offer. */
+async function unlock(env: Env, site: Deal, history: Message[], send: Send, who: Who): Promise<boolean> {
+	if (!who.charge) return false;
+	try {
+		await unlockEdits(env.DB, who.contact, site.slug);
+	} catch (err) {
+		if (!(err instanceof NoCredits)) throw err;
+		await send({ text: `Você tá sem créditos. Pacotes:\n${PACKAGE_LIST}` });
+		return true;
+	}
+	await send({ text: `Liberei mais 5 edições no site da *${site.business}* (1 crédito).` });
+	const rev = [...history].reverse();
+	const at = rev.findIndex((m) => m.direction === "out" && m.text.startsWith(EDITS_OFFER));
+	const asked = at >= 0 ? rev.slice(at + 1).find((m) => m.direction === "in") : undefined;
+	return asked ? siteEdit(env, site, asked.text, send, who) : true;
 }
