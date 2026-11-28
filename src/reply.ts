@@ -1,7 +1,7 @@
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
 import { locationText } from "./location.ts";
-import { type Business, caption, cepIn, formatDistance, geocodeText, searchNearby } from "./places.ts";
+import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, searchNearby } from "./places.ts";
 import { raioX } from "./raiox.ts";
 import type { ListRow } from "./tyxter.ts";
 
@@ -24,7 +24,7 @@ Primeiro passo, sempre: antes de falar de qualquer negócio, peça a localizaç�
 - Se ele preferir não mandar, aceite o CEP, o endereço ou o bairro e a cidade digitados: o sistema tenta achar o lugar e, quando acha, você recebe "[localização digitada: …]".
 - Só diga que vai procurar negócios quando receber "[localização enviada: …]" ou "[localização digitada: …]". Se a pessoa digitou algo e não veio esse marcador, o sistema não achou o lugar: diga isso e peça o CEP ou a localização pelo 📎. Nunca diga "vou procurar" sem o marcador, porque nenhuma busca acontece.
 - A localização chega como uma mensagem "[localização enviada: bairro, cidade, UF · rua · lat, lng]" (ou "[localização digitada: …]", quando a pessoa digitou CEP, endereço ou bairro e o sistema achou o lugar). Responda só com uma ou duas frases: celebre onde a pessoa está, pelo nome do bairro, e diga que vai procurar alguns negócios ali perto. Ex.: "Que legal, você está na Tijuca! 🎉 Vou procurar alguns negócios aí por perto 🔎". Sem pergunta e sem listar nada: o sistema manda a lista logo em seguida. Nunca repita as coordenadas. Se vier "[localização enviada, mas não deu pra ler as coordenadas]", peça o bairro e a cidade por texto.
-- A lista aparece no histórico como mensagens suas ("*1. Nome* · 180 m"), seguida de "Agora vou explorar oportunidades para essas empresas" e do raio-x de cada negócio (🎨 identidade visual, 🌐 site, 📸 Instagram, ⭐ avaliações, 👉 oportunidade). Depois vem "Qual desses você quer ajudar?".
+- Os negócios aparecem no histórico como mensagens suas: primeiro "Achei uns negócios aqui perto…", depois uma mensagem por negócio (até 3), com foto, o título ("*1. Nome* · 180 m") e o raio-x dele (🎨 identidade visual, 🌐 site, 📸 Instagram, ⭐ avaliações, 👉 oportunidade). Depois vem "Qual desses você quer ajudar?".
 - A escolha chega como "[escolheu o negócio 3: 3. KiSucos]" (toque na lista do WhatsApp), ou digitada pelo número ou nome. Quando a pessoa escolher, confirme o negócio e a oportunidade do raio-x dele em uma ou duas frases, e diga que o próximo passo é montar a solução, que vem já já. Se ela escrever antes do raio-x chegar, diga que você está estudando esses negócios e já volta.
 - Nunca invente oportunidades, nem nomes, notas ou dados de negócios que não estejam no histórico.
 
@@ -49,7 +49,9 @@ export function asText(m: Outbound): string {
 	return m.text;
 }
 
-export const SEARCHING_DONE = "Agora vou explorar oportunidades para essas empresas. 🔍";
+export const SEARCHING_DONE = "Achei uns negócios aqui perto! Vou ver as oportunidades de cada um 🔍";
+/** What conversations from before the merged cards have in their history instead. */
+const SEARCHED_BEFORE = "Agora vou explorar oportunidades para essas empresas. 🔍";
 export const PICK_ONE = "Qual desses você quer ajudar? 👇";
 export const PICK_BUTTON = "Escolher negócio";
 
@@ -75,13 +77,14 @@ export type Send = (m: Outbound) => Promise<void>;
 /**
  * THE agent. Given the inbound text and the conversation so far (oldest first,
  * including this message), send the replies through `send`, in order (none = silent).
- * A location (see location.ts) also runs the nearby search and the raio-x of each business.
+ * A location (see location.ts) also runs the nearby search and the raio-x of each business,
+ * one message per business: photo + title + raio-x.
  */
 export async function reply(env: Env, text: string, history: Message[], send: Send): Promise<void> {
 	let at = coordinates(text);
 	// Typed instead of shared: a CEP at any time; an address or neighbourhood only while
 	// we're still waiting for the first location (later, "3" or "a padaria" aren't places).
-	const waiting = !history.some((m) => (m.direction === "in" && coordinates(m.text)) || (m.direction === "out" && m.text === SEARCHING_DONE));
+	const waiting = !history.some((m) => (m.direction === "in" && coordinates(m.text)) || (m.direction === "out" && (m.text === SEARCHING_DONE || m.text === SEARCHED_BEFORE)));
 	if (!at && (cepIn(text) || waiting)) {
 		const typed = await geocodeText(env, text);
 		if (typed) {
@@ -111,13 +114,14 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 	if (!found) return send({ text: "Opa, a busca de negócios falhou agora. Me manda a localização de novo daqui a pouco?" });
 	if (!found.length) return send({ text: "Não achei comércio pertinho daí. Quer mandar outra localização?" });
 
-	// Raio-x of all 5 starts now, in parallel, while the list is being sent; they go out in list order.
+	// Raio-x of all of them starts now, in parallel; each goes out as one card (photo +
+	// title + raio-x) as soon as it and the ones before it are ready, in order.
 	const raios = found.map((b, i) => raioX(env, b, i));
-	for (const [i, b] of found.entries()) {
-		await send(b.photoUrl ? { image: b.photoUrl, caption: caption(b, i) } : { text: caption(b, i) });
-	}
 	await send({ text: SEARCHING_DONE });
-	for (const r of raios) await send({ text: await r });
+	for (const [i, b] of found.entries()) {
+		const raio = await raios[i];
+		await send(b.photoUrl ? { image: b.photoUrl, caption: card(b, i, raio, CAPTION_MAX) } : { text: card(b, i, raio, Infinity) });
+	}
 	await send(pickList(found));
 }
 

@@ -22,7 +22,8 @@ export interface Business {
 }
 
 const RADIUS_M = 1500;
-const PICK = 5;
+const POOL = 5; // candidates we fetch photos for
+const PICK = 3; // shown: the ones with a photo first (Valls), in rank order
 
 // Places Table A types for the neighbourhood trade (bakeries, salons, repair shops…).
 const GOOGLE_TYPES = [
@@ -44,12 +45,16 @@ export async function searchNearby(
 			console.error("google places failed, trying OpenStreetMap", { err: String(err) });
 		}
 	}
-	return rank(await searchOsm(latitude, longitude));
+	return rank(await searchOsm(latitude, longitude)).slice(0, PICK);
 }
 
 /** The hero's best shot: places without a website first, then the closest. */
 const rank = <T extends Business>(list: T[]) =>
-	[...list].sort((a, b) => Number(!!a.website) - Number(!!b.website) || a.distanceM - b.distanceM).slice(0, PICK);
+	[...list].sort((a, b) => Number(!!a.website) - Number(!!b.website) || a.distanceM - b.distanceM);
+
+/** PICK of the ranked candidates, the ones with a photo first (stable: rank order otherwise). */
+export const preferPhotos = <T extends Business>(ranked: T[]) =>
+	[...ranked].sort((a, b) => Number(!a.photoUrl) - Number(!b.photoUrl)).slice(0, PICK);
 
 type PlacePhoto = { name?: string; authorAttributions?: { displayName?: string }[] };
 const norm = (s = "") => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -108,17 +113,18 @@ async function searchGoogle(key: string, latitude: number, longitude: number): P
 			phone: p.nationalPhoneNumber,
 			hasHours: !!p.regularOpeningHours,
 		}));
-	// Photos only for the ones we'll show: the media endpoint with skipHttpRedirect
-	// returns a googleusercontent URL that is safe to hand to WhatsApp (no key in it).
-	const picked = rank(all);
+	// Photos only for the top POOL: the media endpoint with skipHttpRedirect returns a
+	// googleusercontent URL that is safe to hand to WhatsApp (no key in it). Then the PICK
+	// shown are the ones whose photo came back, so every card can be an image.
+	const pool = rank(all).slice(0, POOL);
 	await Promise.all(
-		picked.map(async (b) => {
+		pool.map(async (b) => {
 			const urls = await Promise.all(b.photoNames.map((name) => photoUri(key, name)));
 			b.photos = urls.filter((u): u is string => !!u);
 			b.photoUrl = b.photos[0];
 		}),
 	);
-	return picked.map(({ photoNames: _, ...b }) => b);
+	return preferPhotos(pool).map(({ photoNames: _, ...b }) => b);
 }
 
 async function photoUri(key: string, name: string): Promise<string | undefined> {
@@ -204,13 +210,25 @@ export function distance(lat1: number, lon1: number, lat2: number, lon2: number)
 
 export const formatDistance = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
 
-/** WhatsApp caption for one business. */
-export function caption(b: Business, i: number): string {
-	const lines = [`*${i + 1}. ${b.name}* · ${formatDistance(b.distanceM)}`];
-	const meta = [b.category, b.rating ? `⭐ ${b.rating.toFixed(1).replace(".", ",")}${b.reviews ? ` (${b.reviews})` : ""}` : undefined];
-	if (meta.some(Boolean)) lines.push(meta.filter(Boolean).join(" · "));
-	if (!b.website) lines.push("🌐 ainda sem site");
-	return lines.join("\n");
+/** WhatsApp limit for an image caption. */
+export const CAPTION_MAX = 1024;
+
+/**
+ * One business as one WhatsApp message: title (name · distance, category) and its raio-x
+ * (identity, site, Instagram, reviews, opportunity). The raio-x's own title line is
+ * replaced by ours. Cut to fit a caption: the longest sections lose bullets from the
+ * end first; the opportunity is never cut.
+ */
+export function card(b: Business, i: number, raio: string, max = CAPTION_MAX): string {
+	const head = [`*${i + 1}. ${b.name}* · ${formatDistance(b.distanceM)}`, b.category].filter(Boolean).join("\n");
+	const blocks = [[head], ...raio.split("\n\n").slice(1).map((s) => s.split("\n"))];
+	const text = () => blocks.map((x) => x.join("\n")).join("\n\n");
+	while (text().length > max) {
+		const cuttable = blocks.slice(1, -1).filter((x) => x.length > 2); // keep each heading + 1 bullet
+		if (!cuttable.length) return `${text().slice(0, max - 1)}…`;
+		cuttable.reduce((a, x) => (x.join("").length > a.join("").length ? x : a)).pop();
+	}
+	return text();
 }
 
 // What counts as "a place someone typed" in a Places text search: geography, not a business.
