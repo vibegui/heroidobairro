@@ -1,0 +1,173 @@
+// Nearby local businesses for the hero to help. Google Places (New) when
+// GOOGLE_PLACES_API_KEY is set (photos, rating, website); OpenStreetMap
+// (Overpass) otherwise, so dev works without a key (no photos, no ratings).
+
+export interface Business {
+	name: string;
+	category?: string;
+	distanceM: number;
+	rating?: number;
+	reviews?: number;
+	website?: string;
+	photoUrl?: string; // public image URL, no API key in it
+	mapsUrl?: string;
+}
+
+const RADIUS_M = 1500;
+const PICK = 5;
+
+// Places Table A types for the neighbourhood trade (bakeries, salons, repair shops…).
+const GOOGLE_TYPES = [
+	"bakery", "cafe", "coffee_shop", "restaurant", "pizza_restaurant", "snack_bar", "sandwich_shop", "acai_shop",
+	"juice_shop", "ice_cream_shop", "confectionery", "butcher_shop", "beauty_salon", "hair_salon", "barber_shop",
+	"nail_salon", "car_repair", "grocery_store", "convenience_store", "market", "pet_store", "florist", "laundry",
+	"tailor", "hardware_store", "clothing_store", "shoe_store", "book_store", "gift_shop", "bicycle_store",
+];
+
+export async function searchNearby(
+	env: { GOOGLE_PLACES_API_KEY?: string },
+	latitude: number,
+	longitude: number,
+): Promise<Business[]> {
+	const found = env.GOOGLE_PLACES_API_KEY
+		? await searchGoogle(env.GOOGLE_PLACES_API_KEY, latitude, longitude)
+		: await searchOsm(latitude, longitude);
+	return rank(found);
+}
+
+/** The hero's best shot: places without a website first, then the closest. */
+const rank = <T extends Business>(list: T[]) =>
+	[...list].sort((a, b) => Number(!!a.website) - Number(!!b.website) || a.distanceM - b.distanceM).slice(0, PICK);
+
+async function searchGoogle(key: string, latitude: number, longitude: number): Promise<Business[]> {
+	const res = await fetch("https://places.googleapis.com/v1/places:searchNearby", {
+		method: "POST",
+		signal: AbortSignal.timeout(8_000),
+		headers: {
+			"content-type": "application/json",
+			"x-goog-api-key": key,
+			"x-goog-fieldmask":
+				"places.displayName,places.primaryTypeDisplayName,places.location,places.rating,places.userRatingCount,places.websiteUri,places.googleMapsUri,places.photos.name,places.businessStatus",
+		},
+		body: JSON.stringify({
+			includedTypes: GOOGLE_TYPES,
+			maxResultCount: 20,
+			rankPreference: "DISTANCE",
+			languageCode: "pt-BR",
+			regionCode: "BR",
+			locationRestriction: { circle: { center: { latitude, longitude }, radius: RADIUS_M } },
+		}),
+	});
+	if (!res.ok) throw new Error(`places ${res.status}: ${(await res.text()).slice(0, 300)}`);
+	const { places = [] } = (await res.json()) as { places?: any[] };
+
+	const all: (Business & { photoName?: string })[] = places
+		.filter((p) => p.businessStatus === undefined || p.businessStatus === "OPERATIONAL")
+		.map((p) => ({
+			name: p.displayName?.text ?? "?",
+			category: p.primaryTypeDisplayName?.text,
+			distanceM: distance(latitude, longitude, p.location?.latitude, p.location?.longitude),
+			rating: p.rating,
+			reviews: p.userRatingCount,
+			website: p.websiteUri,
+			mapsUrl: p.googleMapsUri,
+			photoName: p.photos?.[0]?.name,
+		}));
+	// Photos only for the ones we'll show: the media endpoint with skipHttpRedirect
+	// returns a googleusercontent URL that is safe to hand to WhatsApp (no key in it).
+	const picked = rank(all);
+	await Promise.all(
+		picked.map(async (b) => {
+			if (!b.photoName) return;
+			try {
+				const r = await fetch(
+					`https://places.googleapis.com/v1/${b.photoName}/media?maxWidthPx=800&skipHttpRedirect=true&key=${encodeURIComponent(key)}`,
+					{ signal: AbortSignal.timeout(5_000) },
+				);
+				if (r.ok) b.photoUrl = ((await r.json()) as { photoUri?: string }).photoUri;
+			} catch {}
+		}),
+	);
+	return picked.map(({ photoName: _, ...b }) => b);
+}
+
+// Overpass: named shops/amenities/crafts around the point, chains (brand tag) out.
+// Public instances are often slow or down, so ask a few at once and take the first answer.
+const OVERPASS = [
+	"https://overpass-api.de/api/interpreter",
+	"https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+	"https://overpass.private.coffee/api/interpreter",
+];
+const OSM_RADIUS_M = 800;
+
+async function searchOsm(latitude: number, longitude: number): Promise<Business[]> {
+	const around = `(around:${OSM_RADIUS_M},${latitude},${longitude})`;
+	const query = `[out:json][timeout:12];(
+		nwr["shop"]["name"][!"brand"]${around};
+		nwr["amenity"~"^(cafe|restaurant|fast_food|ice_cream|bar)$"]["name"][!"brand"]${around};
+		nwr["craft"]["name"]${around};
+	);out center tags 80;`;
+	const ask = async (url: string) => {
+		const res = await fetch(url, {
+			method: "POST",
+			signal: AbortSignal.timeout(15_000),
+			headers: {
+				accept: "application/json",
+				"content-type": "application/x-www-form-urlencoded",
+				"user-agent": "HeroiDoBairro/1.0 (+https://heroidobairro.com.br)",
+			},
+			body: `data=${encodeURIComponent(query)}`,
+		});
+		if (!res.ok) throw new Error(`overpass ${res.status}`);
+		return ((await res.json()) as { elements?: any[] }).elements ?? [];
+	};
+	const elements = await Promise.any(OVERPASS.map(ask));
+	return elements.map((e) => {
+		const t = e.tags ?? {};
+		const lat = e.lat ?? e.center?.lat;
+		const lon = e.lon ?? e.center?.lon;
+		return {
+			name: t.name,
+			category: osmLabel(t.shop ?? t.amenity ?? t.craft),
+			distanceM: distance(latitude, longitude, lat, lon),
+			website: t.website ?? t["contact:website"],
+			mapsUrl: `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`,
+		};
+	});
+}
+
+const OSM_LABELS: Record<string, string> = {
+	bakery: "Padaria", cafe: "Café", restaurant: "Restaurante", fast_food: "Lanchonete", ice_cream: "Sorveteria",
+	bar: "Bar", hairdresser: "Salão de beleza", beauty: "Estética", butcher: "Açougue", convenience: "Mercadinho",
+	supermarket: "Mercado", greengrocer: "Hortifruti", clothes: "Loja de roupas", shoes: "Loja de calçados",
+	pet: "Pet shop", florist: "Floricultura", hardware: "Loja de ferragens", laundry: "Lavanderia", tailor: "Costureira",
+	confectionery: "Doceria", optician: "Ótica", car_repair: "Oficina", bicycle: "Bicicletaria", books: "Livraria",
+	stationery: "Papelaria", gift: "Loja de presentes", mobile_phone: "Loja de celular", kiosk: "Banca",
+	photo: "Estúdio de fotografia", photographer: "Fotógrafo", pastry: "Confeitaria", deli: "Delicatessen",
+	beverages: "Bebidas", alcohol: "Adega", cosmetics: "Cosméticos", jewelry: "Joalheria", furniture: "Móveis",
+	electronics: "Eletrônicos", variety_store: "Loja de variedades", dry_cleaning: "Lavanderia", copyshop: "Copiadora",
+	shoemaker: "Sapateiro", locksmith: "Chaveiro", tattoo: "Estúdio de tatuagem", massage: "Massagem",
+	sports: "Artigos esportivos", toys: "Brinquedos", music: "Loja de música", tobacco: "Tabacaria", nutrition_supplements: "Suplementos",
+};
+
+const osmLabel = (tag?: string) => (tag ? (OSM_LABELS[tag] ?? tag.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())) : undefined);
+
+/** Haversine, meters. */
+export function distance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+	const rad = Math.PI / 180;
+	const a =
+		Math.sin(((lat2 - lat1) * rad) / 2) ** 2 +
+		Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lon2 - lon1) * rad) / 2) ** 2;
+	return Math.round(2 * 6_371_000 * Math.asin(Math.sqrt(a)));
+}
+
+export const formatDistance = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
+
+/** WhatsApp caption for one business. */
+export function caption(b: Business, i: number): string {
+	const lines = [`*${i + 1}. ${b.name}* · ${formatDistance(b.distanceM)}`];
+	const meta = [b.category, b.rating ? `⭐ ${b.rating.toFixed(1).replace(".", ",")}${b.reviews ? ` (${b.reviews})` : ""}` : undefined];
+	if (meta.some(Boolean)) lines.push(meta.filter(Boolean).join(" · "));
+	if (!b.website) lines.push("🌐 ainda sem site");
+	return lines.join("\n");
+}

@@ -2,6 +2,7 @@ import { afterEach, expect, mock, test } from "bun:test";
 import { findLocation, isLocation } from "../src/location.ts";
 import { fakeD1, sign } from "./helpers.ts";
 import app from "../src/index.ts";
+import { SEARCHING_DONE } from "../src/reply.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -32,6 +33,9 @@ test("webhook: location → message read + reverse geocode → agent text", asyn
 		if (u.startsWith("https://nominatim.openstreetmap.org/reverse")) {
 			return Response.json({ address: { suburb: "Tijuca", city: "Rio de Janeiro", state: "Rio de Janeiro", road: "Rua Conde de Bonfim" } });
 		}
+		if (u.includes("overpass")) {
+			return Response.json({ elements: [{ lat: -22.925, lon: -43.2311, tags: { name: "Padaria da Esquina", shop: "bakery" } }] });
+		}
 		return Response.json({ id: "msg_out" });
 	}) as any;
 
@@ -49,6 +53,8 @@ test("webhook: location → message read + reverse geocode → agent text", asyn
 	expect(DB.raw.prepare("SELECT direction, text FROM messages ORDER BY id").all()).toEqual([
 		{ direction: "in", text: loc },
 		{ direction: "out", text: `Recebi: ${loc}` }, // echo: no OPENROUTER_API_KEY
+		{ direction: "out", text: "*1. Padaria da Esquina* · 10 m\nPadaria\n🌐 ainda sem site" }, // OSM: no GOOGLE_PLACES_API_KEY
+		{ direction: "out", text: SEARCHING_DONE },
 	]);
 	expect(urls.some((u) => u.endsWith("/v1/messages/msg_loc"))).toBe(true);
 });

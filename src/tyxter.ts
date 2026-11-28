@@ -68,6 +68,20 @@ export const sendText = async (
 		message: { type: "text", text: { body: text } },
 	});
 
+/** Image by public URL (message.media.link), with an optional caption. Same 24h window rule. */
+export const sendImage = async (
+	env: Parameters<typeof tyxter>[0] & { TYXTER_PHONE_NUMBER_ID?: string },
+	to: string,
+	link: string,
+	caption?: string,
+) =>
+	tyxter<{ id: string }>(env, "POST", "/v1/messages", {
+		channel: "whatsapp",
+		sender: { type: "whatsapp_phone_number", id: await senderId(env) },
+		recipient: { type: "phone_e164", id: to },
+		message: { type: "media", media: { kind: "image", link, ...(caption ? { caption } : {}) } },
+	});
+
 /** Marks read + shows typing indicator (~25s). */
 export const markRead = (env: Parameters<typeof tyxter>[0], messageId: string) =>
 	tyxter(env, "POST", `/v1/messages/${encodeURIComponent(messageId)}/typing`);

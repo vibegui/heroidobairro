@@ -8,6 +8,7 @@ export interface Env {
 	OPENROUTER_API_KEY?: string;
 	OPENROUTER_MODEL?: string;
 	DEV_CHAT?: string;
+	GOOGLE_PLACES_API_KEY?: string;
 }
 
 export interface Message {

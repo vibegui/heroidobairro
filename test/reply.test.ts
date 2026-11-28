@@ -1,6 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import type { Message } from "../src/db.ts";
-import { reply } from "../src/reply.ts";
+import { coordinates, reply, SEARCHING_DONE } from "../src/reply.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -10,8 +10,8 @@ afterEach(() => {
 const env = { DB: {} as any, TYXTER_PHONE_NUMBER_ID: "cm_phone" };
 const msg = (id: number, direction: "in" | "out", text: string): Message => ({ id, contact: "+55", direction, text, at: id });
 
-test("reply: echoes without ANTHROPIC_API_KEY", async () => {
-	expect(await reply(env, "oi", [msg(1, "in", "oi")])).toBe("Recebi: oi");
+test("reply: echoes without OPENROUTER_API_KEY", async () => {
+	expect(await reply(env, "oi", [msg(1, "in", "oi")])).toEqual([{ text: "Recebi: oi" }]);
 });
 
 test("reply: calls OpenRouter with the conversation as turns", async () => {
@@ -25,7 +25,7 @@ test("reply: calls OpenRouter with the conversation as turns", async () => {
 	}) as any;
 
 	const history = [msg(1, "out", "template de boas-vindas"), msg(2, "in", "oi"), msg(3, "out", "Oi!"), msg(4, "in", "quero ajudar"), msg(5, "in", "a padaria")];
-	expect(await reply({ ...env, OPENROUTER_API_KEY: "sk-or-test" }, "a padaria", history)).toBe("Bora! Qual negócio?");
+	expect(await reply({ ...env, OPENROUTER_API_KEY: "sk-or-test" }, "a padaria", history)).toEqual([{ text: "Bora! Qual negócio?" }]);
 	expect(headers?.get("authorization")).toBe("Bearer sk-or-test");
 	expect(sent.model).toBe("anthropic/claude-opus-5.5");
 	expect(sent.messages[0].role).toBe("system");
@@ -45,4 +45,46 @@ test("reply: OPENROUTER_MODEL overrides, HTTP errors throw", async () => {
 	const e = { ...env, OPENROUTER_API_KEY: "k", OPENROUTER_MODEL: "anthropic/claude-sonnet-5.5" };
 	await expect(reply(e, "oi", [msg(1, "in", "oi")])).rejects.toThrow("openrouter 429");
 	expect(model).toBe("anthropic/claude-sonnet-5.5");
+});
+
+test("reply: a location greets, lists 5 nearby businesses (photo when there is one), then says what's next", async () => {
+	const loc = "[localização enviada: Tijuca, Rio de Janeiro · Rua X · -22.92490, -43.23110]";
+	expect(coordinates(loc)).toEqual({ latitude: -22.9249, longitude: -43.2311 });
+	expect(coordinates("oi")).toBeUndefined();
+
+	const place = (i: number, extra: object = {}) => ({
+		displayName: { text: `Negócio ${i}` },
+		primaryTypeDisplayName: { text: "Padaria" },
+		location: { latitude: -22.9249 + i * 0.001, longitude: -43.2311 },
+		rating: 4.5,
+		userRatingCount: 10 * i,
+		photos: [{ name: `places/p${i}/photos/f${i}` }],
+		...extra,
+	});
+	globalThis.fetch = mock(async (url: any, init: any) => {
+		const u = String(url);
+		if (u === "https://places.googleapis.com/v1/places:searchNearby") {
+			expect(new Headers(init.headers).get("x-goog-api-key")).toBe("g-key");
+			// 6 places; #1 has a website, so it drops behind the ones without.
+			return Response.json({ places: [place(1, { websiteUri: "https://x" }), place(2), place(3, { photos: undefined }), place(4), place(5), place(6)] });
+		}
+		if (u.includes("/media?")) return Response.json({ photoUri: `https://lh3.googleusercontent.com/${u.split("/")[5]}` });
+		return Response.json({});
+	}) as any;
+
+	const out = await reply({ ...env, GOOGLE_PLACES_API_KEY: "g-key" }, loc, [msg(1, "in", loc)]);
+	expect(out[0]).toEqual({ text: `Recebi: ${loc}` }); // echo greeting: no OPENROUTER_API_KEY
+	expect(out.at(-1)).toEqual({ text: SEARCHING_DONE });
+	const list = out.slice(1, -1);
+	expect(list.length).toBe(5);
+	expect(list.map((m) => ("image" in m ? m.caption : m.text).split("\n")[0])).toEqual([
+		"*1. Negócio 2* · 220 m",
+		"*2. Negócio 3* · 330 m",
+		"*3. Negócio 4* · 450 m",
+		"*4. Negócio 5* · 560 m",
+		"*5. Negócio 6* · 670 m",
+	]);
+	expect(list[0]).toMatchObject({ image: "https://lh3.googleusercontent.com/p2" });
+	expect("image" in list[1]).toBe(false); // no photo → plain text
+	expect(JSON.stringify(out)).not.toContain("g-key"); // the key never reaches WhatsApp
 });

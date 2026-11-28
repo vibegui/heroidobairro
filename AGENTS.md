@@ -5,9 +5,10 @@ One Cloudflare Worker (Hono + D1). Inbound WhatsApp via Tyxter, admin as an MCP 
 
 ## Map
 - `src/index.ts` — routes: `GET /`, `GET /health`, `POST /tyxter/webhook`, `/mcp` (token-gated)
-- `src/reply.ts` — **the agent**: `reply(env, text, history)`. OpenRouter chat completions (default `anthropic/claude-opus-5.5`, override with `OPENROUTER_MODEL`), plain `fetch`; echoes when `OPENROUTER_API_KEY` is unset.
+- `src/reply.ts` — **the agent**: `reply(env, text, history)` → `Outbound[]` (text or image+caption, sent in order). A location message also runs the nearby search. OpenRouter chat completions (default `anthropic/claude-opus-5.5`, override with `OPENROUTER_MODEL`), plain `fetch`; echoes when `OPENROUTER_API_KEY` is unset.
 - `src/dev.ts` — `/dev` playground: chat with `reply()` in the browser, no WhatsApp. 404 unless `DEV_CHAT=1` and the host is localhost
 - `src/location.ts` — WhatsApp location: Tyxter sends it as `unknown`/`location`; coordinates come from `GET /v1/messages/{id}`, reverse geocoded with Nominatim into `[localização enviada: bairro, cidade · rua · lat, lng]` for the agent
+- `src/places.ts` — nearby businesses for a location: Google Places (New) with `GOOGLE_PLACES_API_KEY` (photo via `skipHttpRedirect`, no key in the URL), else OpenStreetMap Overpass (mirrors raced). 5 picks: no website first, then closest
 - `src/tyxter.ts` — Tyxter client (`sendText`, `markRead`), signature verify, E.164 fix
 - `src/db.ts` — D1 schema (`ensureSchema`, `CREATE TABLE IF NOT EXISTS`) + queries
 - `src/mcp.ts` — MCP server (stateless Streamable HTTP): `list_conversations`, `get_conversation`, `send_message`, and the `ui://heroidobairro/admin` HTML (hand-rolled MCP Apps postMessage bridge)
@@ -27,6 +28,7 @@ bunx wrangler d1 create builders-day-2026          # paste database_id into wran
 bunx wrangler secret put TYXTER_API_KEY
 bunx wrangler secret put MCP_AUTH_TOKEN             # openssl rand -hex 32
 bunx wrangler secret put OPENROUTER_API_KEY
+bunx wrangler secret put GOOGLE_PLACES_API_KEY      # optional: photos + ratings in the nearby search
 bun run deploy
 TYXTER_API_KEY=... bun run tyxter:setup https://builders-day-2026.<sub>.workers.dev
 bunx wrangler secret put TYXTER_WEBHOOK_SIGNING_SECRET   # value printed once by the step above
