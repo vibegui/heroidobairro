@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/img/banner.webp" alt="Herói do Bairro: seu bairro precisa de você. Agente de WhatsApp que transforma quem conhece o bairro no herói do comércio local." width="100%"></p>
+
 <div align="center">
 
 # 🦸 Herói do Bairro
@@ -35,7 +37,15 @@ Você não chega na loja com uma proposta. **Você chega com o site pronto.**
 
 O trabalho pesado fica com a IA. **A conversa com o dono, a venda e o mérito ficam com você.**
 
+<p align="center"><img src="docs/img/como-funciona.webp" alt="Do CEP ao Pix em quatro passos: manda o CEP ou a localização, o agente acha quem precisa, gera a solução pronta e você mostra pro dono e recebe." width="100%"></p>
+
+### O que o herói entrega
+
+<p align="center"><img src="docs/img/entregas.webp" alt="As quatro entregas: identidade visual a partir de R$ 100, site a partir de R$ 150, posts da semana a partir de R$ 150 e sistema simples a partir de R$ 300." width="100%"></p>
+
 ## 💬 Como é na prática
+
+<p align="center"><img src="docs/img/conversa.webp" alt="Três telas do WhatsApp: você manda o CEP, o agente acha a Brisa de Copa sem site e com preços pouco claros, e você fecha e recebe R$ 350 no Pix." width="100%"></p>
 
 > 🦸 **Você:** 📍 *localização*
 >
@@ -48,7 +58,7 @@ O trabalho pesado fica com a IA. **A conversa com o dono, a venda e o mérito fi
 >
 > 🦸 **Você:** *vai até a padaria, mostra no celular, fecha.* 💸
 
-<sub>Exemplo ilustrativo. Cada conversa é gerada na hora, a partir do lugar que você mandar.</sub>
+<sub>Exemplos ilustrativos (negócios, fotos e valores). Cada conversa é gerada na hora, a partir do lugar que você mandar.</sub>
 
 ## 🌱 Por que existe
 
@@ -113,6 +123,8 @@ O agente busca, avalia, constrói, publica e confere o próprio trabalho, mas **
 ---
 
 ## 🧰 Para quem vai mexer no código
+
+<p align="center"><img src="docs/img/arquitetura.webp" alt="Arquitetura: WhatsApp via Tyxter e o admin MCP no deco.chat entram num único Cloudflare Worker (agente, busca e raio-x, gerador de sites, créditos e Pix, com D1, R2 e Assets), que usa Google Places, OpenStreetMap e OpenRouter e serve os sites em slug.heroidobairro.com.br." width="100%"></p>
 
 Um único Cloudflare Worker ([Hono](https://hono.dev) + D1). As mensagens chegam pela [Tyxter](https://tyxter.com), são salvas no D1 e respondidas por `reply()` em [`src/reply.ts`](src/reply.ts), que é onde o agente entra (hoje só devolve a mensagem). O admin é um MCP App servido em `/mcp`.
 
