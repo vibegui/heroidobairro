@@ -83,6 +83,23 @@ Tudo roda num **único Cloudflare Worker**, sem servidor para manter.
 
 ---
 
+## 🛡️ Admin: um MCP App no deco.chat
+
+O painel de operação não é um site à parte: é um **MCP App** servido pelo próprio Worker (`/mcp`), aberto dentro do deco.chat, na sala do time. Conversas do WhatsApp (dá pra responder dali, na janela de 24h), sites gerados, heróis e vendas, pagamentos de créditos e o custo de cada chamada paga. Os prints são do dia da demo, com nomes e telefones de quem testou borrados.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/img/admin-conversas.webp" alt="Admin, aba Conversas: mensagens recebidas e enviadas por hora e a conversa aberta com o agente entregando o site e a proposta"><br><sub><b>Conversas.</b> Volume por hora e cada conversa com o agente.</sub></td>
+<td width="50%"><img src="docs/img/admin-sites.webp" alt="Admin, aba Sites: 17 sites gerados no dia, todos em prévia, e a lista com negócio, herói e endereço"><br><sub><b>Sites.</b> Cada site gerado, de quem e em que estado.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/img/admin-pagamentos.webp" alt="Admin, aba Pagamentos: Pix de créditos pagos, receita e os pacotes à venda"><br><sub><b>Pagamentos.</b> Pix de créditos, receita e os pacotes.</sub></td>
+<td width="50%"><img src="docs/img/admin-status.webp" alt="Admin, aba Status: custo no período por fornecedor (Google Places, OpenRouter, Tyxter, Apify, Firecrawl, Cloudflare) e saldos"><br><sub><b>Status.</b> Quanto custou cada fornecedor, chamada a chamada.</sub></td>
+</tr>
+</table>
+
+---
+
 ## 📦 O que veio pronto (não foi feito no dia)
 
 Todo o código deste repositório foi escrito em 28/11/2026, a partir das 11h ([histórico de commits](https://github.com/vibegui/heroidobairro/commits/main)). Veio de fora:
