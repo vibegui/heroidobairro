@@ -165,10 +165,11 @@ test("/m/<key>/<file> serves brand images from R2, rejects anything else", async
 		get: async (k: string) => (k === `brands/${key}/logo.png` ? { body: pngBytes(logo), httpMetadata: { contentType: "image/png" }, httpEtag: '"e"' } : null),
 	};
 	const env = { DB: fakeD1(), SITES } as any;
-	const ok = await app.request(`https://heroidobairro.com.br/m/${key}/logo.png`, {}, env);
+	const get = (url: string) => app.fetch(new Request(url), env, { waitUntil() {}, passThroughOnException() {} } as any);
+	const ok = await get(`https://heroidobairro.com.br/m/${key}/logo.png`);
 	expect(ok.status).toBe(200);
 	expect(ok.headers.get("content-type")).toBe("image/png");
-	expect((await app.request(`https://padaria.heroidobairro.com.br/m/${key}/logo.png`, {}, env)).status).toBe(200);
-	expect((await app.request(`https://heroidobairro.com.br/m/${key}/../x`, {}, env)).status).toBe(404);
-	expect((await app.request(`https://heroidobairro.com.br/m/nope/logo.png`, {}, env)).status).toBe(404);
+	expect((await get(`https://padaria.heroidobairro.com.br/m/${key}/logo.png`)).status).toBe(200);
+	expect((await get(`https://heroidobairro.com.br/m/${key}/x.gif`)).status).toBe(404);
+	expect((await get(`https://heroidobairro.com.br/m/nope/logo.png`)).status).toBe(404);
 });
