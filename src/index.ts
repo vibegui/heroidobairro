@@ -4,7 +4,7 @@ import { dev } from "./dev.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { handleMcp } from "./mcp.ts";
 import { reply } from "./reply.ts";
-import { inboundText, markRead, sendText, toE164, verifySignature } from "./tyxter.ts";
+import { inboundText, markRead, sendImage, sendText, toE164, verifySignature } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -74,10 +74,12 @@ async function describeLocation(env: Env, data: any): Promise<string> {
 async function respond(env: Env, contact: string, text: string, messageId: string) {
 	try {
 		await markRead(env, messageId).catch(() => {}); // cosmetic
-		const answer = await reply(env, text, await getConversation(env.DB, contact, 30));
-		if (!answer) return;
-		await sendText(env, contact, answer);
-		await saveMessage(env.DB, contact, "out", answer);
+		// In order: WhatsApp shows them as they land. History keeps the caption for images.
+		for (const m of await reply(env, text, await getConversation(env.DB, contact, 30))) {
+			if ("image" in m) await sendImage(env, contact, m.image, m.caption);
+			else await sendText(env, contact, m.text);
+			await saveMessage(env.DB, contact, "out", "image" in m ? m.caption : m.text);
+		}
 	} catch (err) {
 		console.error("reply failed", { contact, err: String(err) });
 	}

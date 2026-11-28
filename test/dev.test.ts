@@ -19,5 +19,5 @@ test("dev playground: replies with the whole conversation", async () => {
 		}),
 		{ ...env, DEV_CHAT: "1" } as any,
 	);
-	expect(await res.json()).toMatchObject({ answer: "Recebi: oi", model: "eco (sem OPENROUTER_API_KEY)" });
+	expect(await res.json()).toMatchObject({ messages: [{ text: "Recebi: oi" }], model: "eco (sem OPENROUTER_API_KEY)" });
 });

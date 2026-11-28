@@ -38,8 +38,8 @@ dev.post("/reply", async (c) => {
 	const label = c.env.OPENROUTER_API_KEY ? model : "eco (sem OPENROUTER_API_KEY)";
 	const started = Date.now();
 	try {
-		const answer = await reply({ ...c.env, OPENROUTER_MODEL: model }, last.text, history);
-		return c.json({ answer, ms: Date.now() - started, model: label });
+		const messages = await reply({ ...c.env, OPENROUTER_MODEL: model }, last.text, history);
+		return c.json({ messages, ms: Date.now() - started, model: label });
 	} catch (err) {
 		return c.json({ error: String(err), ms: Date.now() - started, model: label }, 500);
 	}
@@ -68,6 +68,7 @@ const PAGE = /* html */ `<!doctype html>
 	.typing { align-self: flex-start; color: #667; font-style: italic; font-size: 13px; padding: 4px 10px; }
 	.msg .del { position: absolute; top: 2px; right: 4px; border: 0; background: none; color: #999; cursor: pointer; font-size: 12px; display: none; }
 	.msg:hover .del { display: block; }
+	.msg img { display: block; width: 280px; max-width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; margin: -3px -6px 6px; }
 	code { background: rgba(0,0,0,.06); padding: 0 3px; border-radius: 3px; }
 	form { display: flex; gap: 8px; padding: 10px; background: #f0f0f0; }
 	textarea { flex: 1; resize: none; border: 0; border-radius: 20px; padding: 10px 14px; font: inherit; height: 44px; max-height: 160px; }
@@ -112,7 +113,8 @@ function render(typing) {
 	history.forEach((m, i) => {
 		const el = document.createElement("div");
 		el.className = "msg " + (m.error ? "err" : m.direction);
-		el.innerHTML = (m.error ? esc(m.error) : wa(m.text)) +
+		el.innerHTML = (m.image ? '<img src="' + esc(m.image).replace(/"/g, "&quot;") + '" alt="" loading="lazy">' : "") +
+			(m.error ? esc(m.error) : wa(m.text)) +
 			(m.meta ? '<span class="meta">' + esc(m.meta) + "</span>" : "") +
 			'<button class="del" title="apagar daqui pra baixo">✕</button>';
 		el.querySelector(".del").onclick = () => { history = history.slice(0, i); save(); render(); };
@@ -137,8 +139,12 @@ async function ask() {
 		const data = await res.json();
 		const meta = data.model + " · " + (data.ms / 1000).toFixed(1) + "s";
 		if (data.error) history.push({ error: data.error + "\\n(" + meta + ")" });
-		else if (data.answer == null) history.push({ error: "(sem resposta: reply() devolveu null) " + meta });
-		else history.push({ direction: "out", text: data.answer, meta });
+		else if (!data.messages.length) history.push({ error: "(sem resposta: reply() devolveu []) " + meta });
+		// Images keep their caption as text: the same thing the webhook stores in D1.
+		else data.messages.forEach((m, i) => history.push({
+			direction: "out", text: m.image ? m.caption : m.text, image: m.image,
+			meta: i === data.messages.length - 1 ? meta : undefined,
+		}));
 	} catch (err) {
 		history.push({ error: String(err) });
 	}
