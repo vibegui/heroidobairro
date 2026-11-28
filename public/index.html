@@ -356,69 +356,81 @@ html:not(.js) .cf-step b{color:var(--lime)}
 html:not(.js) .cf-step h3{color:#f3efe2}
 
 /* ===================== MAPA (.mp-) =====================
-   Mapa ao vivo (MapLibre + OpenFreeMap "positron"), carregado só perto da tela.
-   Começa em Copacabana (assets/data/copacabana.json); "Usar minha localização"
-   ou um CEP buscam as lojas sem site no Overpass num raio de 600 m.
-   ?static: imagem fixa, sem JS. */
-.mp{background:#eef0ec;min-height:min(880px,100svh);display:grid}
-.mp-map,.mp-map.maplibregl-map{position:absolute;inset:0;background:#eef0ec}
+   Mapa ao vivo no estilo Apple Maps claro: MapLibre + OpenFreeMap (positron,
+   recolorido em JS), carregado só perto da tela. Começa em Copacabana
+   (assets/data/copacabana.json); "Usar minha localização" ou CEP/bairro buscam
+   as lojas sem site no Overpass num raio de 600 m. ?static: imagem fixa. */
+.mp{--ios:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Inter",ui-sans-serif,sans-serif;--ios-blue:#0a84ff;--ios-red:#ff3b30;--ios-2:#6e6e73;--ios-3:#8e8e93;background:#f2f1ee;min-height:min(900px,100svh);display:grid}
+.mp-map,.mp-map.maplibregl-map{position:absolute;inset:0;background:#f2f1ee}
 .mp-map .mp-static{display:block;width:100%;height:100%;object-fit:cover}
 .mp-map .maplibregl-canvas{outline:none}
-.mp-map .maplibregl-ctrl-attrib{font:400 11px var(--ui);background:rgba(255,255,255,.75)}
-.mp-map .maplibregl-ctrl-group{border-radius:8px;box-shadow:0 1px 3px rgba(60,64,67,.25)}
-.mp-map .maplibregl-cooperative-gesture-screen{font:500 15px var(--ui)}
-/* "você": ponto azul do Google com halo */
-.mp-me{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
-.mp-me::before{content:"";position:absolute;inset:-14px;border-radius:50%;background:rgba(26,115,232,.18);animation:mpHalo 2.4s ease-out infinite}
-@keyframes mpHalo{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.6);opacity:0}}
+/* controles iOS */
+.mp-map .maplibregl-ctrl-group{background:rgba(255,255,255,.78);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.12);overflow:hidden}
+.mp-map .maplibregl-ctrl-group button{width:38px;height:38px}
+.mp-map .maplibregl-ctrl-group button+button{border-top:1px solid rgba(60,60,67,.14)}
+.mp-map .maplibregl-ctrl-attrib{font:400 10.5px var(--ios);color:var(--ios-3);background:rgba(255,255,255,.6);border-radius:8px}
+.mp-map .maplibregl-ctrl-attrib a{color:var(--ios-3)}
+.mp-map .maplibregl-cooperative-gesture-screen{font:500 15px var(--ios)}
+/* você: ponto azul do iOS */
+.mp-me{width:18px;height:18px;border-radius:50%;background:var(--ios-blue);border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+.mp-me::before{content:"";position:absolute;inset:-16px;border-radius:50%;background:rgba(10,132,255,.2);animation:mpHalo 2.6s ease-out infinite;z-index:-1}
+@keyframes mpHalo{0%{transform:scale(.55);opacity:1}100%{transform:scale(1.5);opacity:0}}
+/* pins em destaque: "lugar" do Apple Maps */
+.mp-hot{width:30px;height:30px;border-radius:50%;background:var(--ios-red);border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.22);display:grid;place-items:center;cursor:pointer;transition:transform .25s cubic-bezier(.3,1.5,.5,1),opacity .3s}
+.mp-hot svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mp-hot.is-in{animation:mpPop .45s cubic-bezier(.3,1.5,.5,1) both}
+.mp-hot.is-sel{transform:scale(1.18)}
+@keyframes mpPop{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
 
-/* card da loja: mesma família dos cards do hero */
-.mp-store{position:absolute;z-index:3;left:clamp(16px,calc(50% - 600px),120px);top:clamp(32px,7vh,80px);width:280px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 6px rgba(60,64,67,.12),0 24px 48px -18px rgba(32,33,36,.35);font-family:var(--g);color:var(--g-text);transition:opacity .35s,translate .45s cubic-bezier(.2,.8,.2,1)}
-.mp-store.is-swap{opacity:0;translate:0 8px}
-.mp-store .mp-ph{height:150px;margin:8px 8px 0;border-radius:10px;background:#e8eaed center/cover}
-.mp-store .mp-bd{padding:16px 18px 18px}
-.mp-store h3{margin:0;font:500 18px/1.25 var(--g);text-transform:none;letter-spacing:normal;color:var(--g-text);text-wrap:balance}
-.mp-store .mp-meta{margin-top:3px;font:400 13.5px/1.4 var(--g);color:var(--g-sub)}
-.mp-store ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
-.mp-store li{display:flex;align-items:center;gap:9px;font:500 13.5px/1.3 var(--g);color:var(--g-text)}
-.mp-store li::before{content:"✕";flex:none;width:17px;height:17px;border-radius:50%;background:var(--g-red);color:#fff;display:grid;place-items:center;font:700 10px/1 var(--g)}
-.mp-store a{display:inline-block;margin-top:12px;font:500 13.5px/1 var(--g);color:#1a73e8;text-decoration:none}
-.mp-store a:hover{text-decoration:underline}
-.mp-store small{display:block;margin-top:10px;font:400 11px/1.3 var(--g);color:#9aa0a6}
+/* place card do Apple Maps, ancorado acima do pin */
+.mp-place{position:relative;width:268px;margin-bottom:12px;background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border-radius:18px;padding:8px;box-shadow:0 10px 40px rgba(0,0,0,.16);font-family:var(--ios);color:#1d1d1f;cursor:default;animation:mpSheet .45s cubic-bezier(.2,.9,.3,1) both}
+.mp-place::after{content:"";position:absolute;left:50%;bottom:-7px;width:14px;height:14px;margin-left:-7px;background:inherit;transform:rotate(45deg);border-radius:0 0 3px 0;box-shadow:4px 4px 8px rgba(0,0,0,.05)}
+@keyframes mpSheet{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+.mp-place .ph{height:128px;border-radius:14px;background:#e5e5ea center/cover}
+.mp-place .bd{padding:12px 8px 6px}
+.mp-place h3{margin:0;font:600 17px/1.25 var(--ios);letter-spacing:-.01em;text-transform:none;color:#1d1d1f;text-wrap:balance}
+.mp-place .meta{margin-top:2px;font:400 13px/1.35 var(--ios);color:var(--ios-2)}
+.mp-place .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.mp-place .chip{font:600 12px/1 var(--ios);color:#d70015;background:rgba(255,59,48,.1);padding:6px 9px;border-radius:999px}
+.mp-place .chip.soft{color:var(--ios-2);background:rgba(120,120,128,.12)}
+.mp-place .acts{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:6px;margin-top:12px}
+.mp-place .acts a{display:grid;justify-items:center;gap:3px;padding:8px 4px 7px;border-radius:12px;background:rgba(120,120,128,.12);color:var(--ios-blue);font:600 11.5px/1 var(--ios);text-decoration:none}
+.mp-place .acts a.pri{background:var(--ios-blue);color:#fff}
+.mp-place .acts svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mp-place small{display:block;margin:8px 2px 0;font:400 10.5px var(--ios);color:var(--ios-3);text-align:center}
 
-/* painel: compacto */
+/* painel: sheet do iOS */
 .mp-wrap{position:relative;z-index:2;max-width:1280px;width:100%;margin:0 auto;padding:var(--sec-pad) clamp(16px,4vw,56px);display:flex;align-items:center;justify-content:flex-end;pointer-events:none}
-.mp-card{pointer-events:auto;width:min(400px,100%);background:#fff;border-radius:16px;padding:28px 28px 22px;box-shadow:0 2px 6px rgba(60,64,67,.12),0 24px 48px -20px rgba(32,33,36,.35);color:#202124}
-.mp-card h2{margin:0;font:800 clamp(26px,2.2vw,31px)/1.12 var(--ui);text-transform:none;letter-spacing:-.03em;color:#202124;text-wrap:balance}
-.mp-card h2 .mp-n{font:400 1.75em/.8 var(--display);letter-spacing:-.03em;color:var(--forest);margin-right:.12em;font-variant-numeric:tabular-nums}
-.mp-card p{margin:10px 0 18px;font:400 15px/1.5 var(--ui);color:#5f6368}
-.mp-find{display:grid;gap:10px;margin-bottom:18px}
-.mp-loc{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:12px 16px;border:1px solid #dadce0;border-radius:999px;background:#fff;color:#1a73e8;font:600 15px/1 var(--ui);cursor:pointer;transition:background .2s,border-color .2s}
-.mp-loc:hover{background:#f6f9fe;border-color:#c6dafc}
-.mp-loc svg{width:18px;height:18px;flex:none}
-.mp-cep{display:flex;align-items:center;gap:8px;border-bottom:1px solid #dadce0;padding:2px 2px 2px 4px}
-.mp-cep:focus-within{border-color:#1a73e8}
-.mp-cep input{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:10px 0;font:400 15px var(--ui);color:#202124}
-.mp-cep input::placeholder{color:#80868b}
-.mp-cep button{border:0;background:transparent;color:#1a73e8;font:600 14px var(--ui);cursor:pointer;padding:8px 6px}
+.mp-card{pointer-events:auto;width:min(380px,100%);background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border-radius:22px;padding:24px;box-shadow:0 10px 40px rgba(0,0,0,.12);font-family:var(--ios);color:#1d1d1f}
+.mp-grab{display:none}
+.mp-card h2{margin:0;font:600 clamp(26px,2.1vw,30px)/1.12 var(--ios);text-transform:none;letter-spacing:-.025em;color:#1d1d1f;text-wrap:balance}
+.mp-card h2 .mp-n{color:var(--forest);font-weight:700;font-variant-numeric:tabular-nums}
+.mp-card p{margin:8px 0 18px;font:400 15px/1.45 var(--ios);color:var(--ios-2)}
+.mp-cep{display:flex;align-items:center;gap:8px;background:rgba(118,118,128,.12);border-radius:10px;padding:0 10px}
+.mp-cep svg{width:16px;height:16px;flex:none;fill:none;stroke:var(--ios-3);stroke-width:2.2;stroke-linecap:round}
+.mp-cep input{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:10px 0;font:400 16px var(--ios);color:#1d1d1f}
+.mp-cep input::placeholder{color:var(--ios-3)}
+.mp-cep button{border:0;background:transparent;color:var(--ios-blue);font:600 15px var(--ios);cursor:pointer;padding:6px 2px}
+.mp-loc{display:inline-flex;align-items:center;gap:7px;margin:12px 0 0;padding:4px 0;border:0;background:none;color:var(--ios-blue);font:500 15px/1 var(--ios);cursor:pointer}
+.mp-loc svg{width:17px;height:17px;flex:none;fill:var(--ios-blue)}
+.mp-loc:hover{opacity:.75}
 .mp-st:empty{display:none}
-.mp-st{margin:0 0 14px;font:400 13px/1.45 var(--ui);color:#5f6368}
-.mp-st.is-err{color:#c5221f}
-.mp-card .btn-wa{width:100%;justify-content:center}
-.mp-card small{display:block;margin-top:14px;font:400 11.5px/1.4 var(--ui);color:#9aa0a6}
+.mp-st{margin:12px 0 0;font:400 13px/1.45 var(--ios);color:var(--ios-2)}
+.mp-st.is-err{color:#d70015}
+.mp-card .btn-wa{width:100%;justify-content:center;margin-top:18px;font-family:var(--ios);font-weight:600}
+.mp-card small{display:block;margin-top:12px;font:400 11.5px/1.4 var(--ios);color:var(--ios-3);text-align:center}
 
 @media (max-width:900px){
-  .mp{display:block;min-height:0}
-  .mp-map,.mp-map.maplibregl-map{position:relative;inset:auto;height:440px}
-  .mp-store{left:16px;top:16px;width:230px}
-  .mp-store .mp-ph{display:none}
-  .mp-store small{display:none}
-  .mp-store .mp-bd{padding:12px 14px 14px}
-  .mp-store h3{font-size:16px}
-  .mp-wrap{padding:0 16px 64px;margin-top:-48px}
-  .mp-card{width:100%;padding:24px 20px 18px}
+  .mp{display:block;min-height:0;position:relative}
+  .mp-map,.mp-map.maplibregl-map{position:relative;inset:auto;height:70svh;min-height:420px}
+  .mp-place{width:236px}
+  .mp-place .ph{height:96px}
+  .mp-wrap{padding:0 8px 40px;margin-top:-118px}
+  .mp-card{width:100%;border-radius:22px;padding:10px 20px 20px;background:rgba(255,255,255,.86)}
+  .mp-grab{display:block;width:36px;height:5px;border-radius:3px;background:rgba(60,60,67,.3);margin:0 auto 14px}
+  .mp-card h2{font-size:25px}
 }
-@media (prefers-reduced-motion:reduce){.mp-me::before{animation:none}.mp-store{transition:none}}
+@media (prefers-reduced-motion:reduce){.mp-me::before{animation:none}.mp-place,.mp-hot.is-in{animation:none}}
 
 /* ===================== SERVIÇOS (.sv-) =====================
    Só os nomes, grandes. A prévia fica num lugar fixo à direita (palco
@@ -658,25 +670,14 @@ html:not(.js) .cf-step h3{color:#f3efe2}
 
 <!-- ============ MAPA (.mp-) ============ -->
 <section class="sx mp" id="mapa" aria-label="Lojas sem site perto de você">
-  <div class="mp-map" id="mp-map"><img class="mp-static" src="/assets/img/mapa-copa.webp" width="1440" height="880" alt="Mapa de Copacabana com as lojas sem site num raio de 600 metros" loading="lazy" decoding="async"></div>
-  <article class="mp-store" id="mp-store" aria-live="polite">
-    <div class="mp-ph" id="mp-ph" style="background-image:url('/assets/img/padaria.webp')"></div>
-    <div class="mp-bd">
-      <h3 id="mp-sn">PEK 170</h3>
-      <div class="mp-meta" id="mp-sm">Café · 72 m de você</div>
-      <ul id="mp-si"><li>Sem site</li><li>Sem horário no mapa</li></ul>
-      <a data-wa href="#">Fazer o site dela →</a>
-      <small>Foto ilustrativa.</small>
-    </div>
-  </article>
+  <div class="mp-map" id="mp-map"><img class="mp-static" src="/assets/img/mapa-copa.webp" width="1440" height="880" alt="" loading="lazy" decoding="async"></div>
   <div class="mp-wrap">
     <div class="mp-card rv">
+      <div class="mp-grab" aria-hidden="true"></div>
       <h2><span class="mp-n" id="mp-n">145</span> lojas sem site perto de&nbsp;você</h2>
       <p id="mp-where">Num raio de 600&nbsp;m, em&nbsp;Copacabana.</p>
-      <div class="mp-find">
-        <button class="mp-loc" id="mp-loc" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Usar minha localização</button>
-        <form class="mp-cep" id="mp-cep"><input id="mp-q" type="text" inputmode="text" autocomplete="postal-code" placeholder="ou digite seu CEP ou bairro" aria-label="CEP ou bairro"><button type="submit">Buscar</button></form>
-      </div>
+      <form class="mp-cep" id="mp-cep"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="mp-q" type="text" autocomplete="postal-code" placeholder="CEP ou bairro" aria-label="CEP ou bairro"><button type="submit">Buscar</button></form>
+      <button class="mp-loc" id="mp-loc" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.7 2.3a1 1 0 0 0-1.1-.2L3 9.4a1 1 0 0 0 .1 1.9l7.3 2.3 2.3 7.3a1 1 0 0 0 1.9.1l7.3-17.6a1 1 0 0 0-.2-1.1Z"/></svg>Usar minha localização</button>
       <p class="mp-st" id="mp-st" role="status"></p>
       <a class="btn-wa dark" data-wa href="#"><img src="/assets/icon-whatsapp.svg" width="24" height="24" alt="">Ver as lojas perto de mim</a>
       <small>Dados do OpenStreetMap, sem contar redes e&nbsp;franquias.</small>
@@ -850,8 +851,18 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
     const j = await r.json(); return j[0] ? [parseFloat(j[0].lat), parseFloat(j[0].lon)] : null;
   }
 
-  // ---- UI ----
-  let map = null, shops = [], center = null;
+  // ---- UI (estilo Apple Maps) ----
+  let map = null, shops = [], center = null, me = null, hot = [], place = null, sel = -1;
+  const ICON = {
+    food: '<path d="M7 3v8a2 2 0 0 0 2 2v8M11 3v6M7 7h4M17 3c-1.7 0-3 2-3 5s1 4 3 4v9"/>',
+    cafe: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9ZM17 11h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3"/>',
+    cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
+    bag: '<path d="M5 8h14l-1 13H6L5 8ZM9 8V6a3 3 0 0 1 6 0v2"/>'
+  };
+  const kind = c => /Restaurante|Lanchonete|Bar|Delicatessen/.test(c) ? "food" : /Café|Padaria|Confeitaria|Sorveteria/.test(c) ? "cafe" : /Salão|Beleza|Massagem|Tatuagem|Cosméticos/.test(c) ? "cut" : "bag";
+  const svg = (p, extra = "") => `<svg viewBox="0 0 24 24" aria-hidden="true" ${extra}>${p}</svg>`;
+  const esc = t => String(t).replace(/[&<>"]/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[m]));
+
   function count(to){
     const el = $("mp-n"), from = parseInt(el.textContent, 10) || 0;
     if (reduce) { el.textContent = to; return; }
@@ -859,34 +870,61 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
     const step = now => { const k = Math.min(1, (now - t0) / dur); el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   }
-  function card(s){
-    const box = $("mp-store");
-    const fill = () => {
-      $("mp-ph").style.backgroundImage = `url('${PHOTO(s.c)}')`;
-      $("mp-sn").textContent = s.n;
-      $("mp-sm").textContent = `${s.c} · ${fmtM(s.d)} de você`;
-      const issues = ["Sem site"]; if (!s.h) issues.push("Sem horário no mapa"); else if (!s.p) issues.push("Sem telefone no mapa");
-      $("mp-si").innerHTML = issues.map(i => `<li>${i}</li>`).join("");
-    };
-    if (reduce) return fill();
-    box.classList.add("is-swap"); setTimeout(() => { fill(); box.classList.remove("is-swap"); }, 260);
+
+  // place card ancorado acima do pin
+  function open(i){
+    const s = shops[i]; if (!s || !map) return;
+    sel = i; hot.forEach(h => h._b.classList.toggle("is-sel", h._i === i));
+    if (place) place.remove();
+    const el = document.createElement("div");
+    const chips = ['<span class="chip">Sem site</span>'];
+    if (!s.h) chips.push('<span class="chip soft">Sem horário</span>'); else if (!s.p) chips.push('<span class="chip soft">Sem telefone</span>');
+    const wa = `https://wa.me/${WA.phone}?text=${encodeURIComponent(`${WA.text} Quero começar pela ${s.n}.`)}`;
+    const maps = `https://maps.apple.com/?q=${encodeURIComponent(s.n)}&ll=${s.lat},${s.lon}`;
+    el.innerHTML = `<div class="mp-place" role="dialog" aria-label="${esc(s.n)}">
+      <div class="ph" style="background-image:url('${PHOTO(s.c)}')"></div>
+      <div class="bd"><h3>${esc(s.n)}</h3><div class="meta">${esc(s.c)} · ${fmtM(s.d)}</div>
+      <div class="chips">${chips.join("")}</div>
+      <div class="acts">
+        <a href="${maps}" target="_blank" rel="noopener">${svg('<path d="M3 11 21 3l-8 18-2-8-8-2Z"/>')}Rotas</a>
+        <a href="https://www.google.com/search?q=${encodeURIComponent(s.n + " " + s.c)}" target="_blank" rel="noopener">${svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')}Buscar</a>
+        <a class="pri" href="${wa}" target="_blank" rel="noopener">${svg('<path d="M12 5v14M5 12h14"/>')}Fazer o site</a>
+      </div><small>Foto ilustrativa.</small></div></div>`;
+    place = new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, -18] }).setLngLat([s.lon, s.lat]).addTo(map);
+    el.style.zIndex = 5;
   }
-  function fc(list){ return { type: "FeatureCollection", features: list.map((s, i) => ({ type: "Feature", properties: { i, hot: i < 5 ? 1 : 0 }, geometry: { type: "Point", coordinates: [s.lon, s.lat] } })) }; }
+
+  function fc(list){ return { type: "FeatureCollection", features: list.map((s, i) => ({ type: "Feature", properties: { i }, geometry: { type: "Point", coordinates: [s.lon, s.lat] } })) }; }
+  function pickHot(list){
+    const pri = c => /Restaurante|Café|Padaria|Lanchonete|Bar|Sorveteria|Confeitaria|Salão/.test(c) ? 0 : 1;
+    return list.map((s, i) => [i, s]).sort((a, b) => pri(a[1].c) - pri(b[1].c) || a[1].d - b[1].d).slice(0, 5).map(x => x[0]);
+  }
   function render(list, c, where){
     shops = list; center = c;
     count(list.length);
     $("mp-where").innerHTML = where;
-    if (list[0]) card(list[0]);
     if (!map) return;
     map.getSource("mp-r").setData(circle(c, R));
     me.setLngLat([c[1], c[0]]);
+    hot.forEach(h => h.remove()); hot = []; if (place) { place.remove(); place = null; }
+    const hi = pickHot(list), hs = new Set(hi);
+    const grey = list.map((s, i) => [s, i]).filter(([, i]) => !hs.has(i));
     const src = map.getSource("mp-s");
-    if (reduce) { src.setData(fc(list)); return; }
-    src.setData(fc([])); let k = 0;
-    const tick = () => { k = Math.min(list.length, k + Math.max(3, Math.ceil(list.length / 24))); src.setData(fc(list.slice(0, k))); if (k < list.length) setTimeout(tick, 45); };
-    setTimeout(tick, 350);
+    const data = l => ({ type: "FeatureCollection", features: l.map(([s, i]) => ({ type: "Feature", properties: { i }, geometry: { type: "Point", coordinates: [s.lon, s.lat] } })) });
+    const addHot = () => hi.forEach((i, k) => {
+      const s = list[i], wrap = document.createElement("div"), el = document.createElement("button");
+      el.type = "button"; el.className = "mp-hot"; el.setAttribute("aria-label", s.n);
+      el.innerHTML = svg(ICON[kind(s.c)]); wrap.appendChild(el);
+      if (!reduce) { el.style.animationDelay = (k * 90) + "ms"; el.classList.add("is-in"); }
+      el.addEventListener("click", ev => { ev.stopPropagation(); open(i); });
+      const m = new maplibregl.Marker({ element: wrap }).setLngLat([s.lon, s.lat]).addTo(map); m._i = i; m._b = el; hot.push(m);
+    });
+    if (reduce) { src.setData(data(grey)); addHot(); if (hi.length) open(hi[0]); return; }
+    src.setData(data([])); let k = 0;
+    const tick = () => { k = Math.min(grey.length, k + Math.max(4, Math.ceil(grey.length / 20))); src.setData(data(grey.slice(0, k))); if (k < grey.length) setTimeout(tick, 40); else { addHot(); if (hi.length) setTimeout(() => open(hi[0]), 600); } };
+    setTimeout(tick, 300);
   }
-  function fly(c){ if (!map) return; const z = innerWidth < 900 ? 14.6 : 15.2; reduce ? map.jumpTo({ center: [c[1], c[0]], zoom: z }) : map.flyTo({ center: [c[1], c[0]], zoom: z, duration: 1600, essential: true }); }
+  function fly(c){ if (!map) return; const z = innerWidth < 900 ? 15 : 15.4; reduce ? map.jumpTo({ center: [c[1], c[0]], zoom: z }) : map.flyTo({ center: [c[1], c[0]], zoom: z, duration: 1800, curve: 1.3, essential: true }); }
 
   async function search(c, where){
     st("Procurando lojas…");
@@ -898,7 +936,7 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
   }
 
   $("mp-loc").addEventListener("click", () => {
-    if (!navigator.geolocation) { st("Seu navegador não compartilha localização. Digite o CEP aqui embaixo.", true); return; }
+    if (!navigator.geolocation) { st("Seu navegador não compartilha localização. Digite o CEP aqui em cima.", true); return; }
     st("Pedindo sua localização…");
     navigator.geolocation.getCurrentPosition(p => {
       const c = [p.coords.latitude, p.coords.longitude]; fly(c); search(c, "Num raio de 600&nbsp;m de&nbsp;você.");
@@ -907,43 +945,67 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
   $("mp-cep").addEventListener("submit", async ev => {
     ev.preventDefault(); const v = $("mp-q").value; if (!v.trim()) return;
     st("Procurando o endereço…");
-    try { const g = await geocode(v); fly(g.c); search(g.c, `Num raio de 600&nbsp;m de ${g.label.replace(/</g, "&lt;")}.`); }
+    try { const g = await geocode(v); fly(g.c); search(g.c, `Num raio de 600&nbsp;m de ${esc(g.label)}.`); }
     catch (e) { st("Não achei esse endereço. Tenta o CEP com 8 números ou o nome do bairro.", true); }
   });
 
-  let me = null;
+  // positron recolorido no estilo Apple Maps claro
+  function appleize(){
+    const set = (id, prop, v) => { if (map.getLayer(id)) try { map.setPaintProperty(id, prop, v); } catch (e) {} };
+    const lay = (id, prop, v) => { if (map.getLayer(id)) try { map.setLayoutProperty(id, prop, v); } catch (e) {} };
+    set("background", "background-color", "#f2f1ee");
+    set("park", "fill-color", ["match", ["get", "class"], "conservation", "#f4eedd", "#cfe9c7"]); set("park", "fill-opacity", 1);
+    set("landcover_wood", "fill-color", "#d8ecd0"); set("landcover_wood", "fill-opacity", .9);
+    set("landuse_residential", "fill-color", "#eeede9"); set("landuse_residential", "fill-opacity", 1);
+    set("water", "fill-color", "#b9daf5"); set("waterway", "line-color", "#b9daf5");
+    set("building", "fill-color", "#e8e6e1"); set("building", "fill-outline-color", "#e1dfd9");
+    ["highway_path"].forEach(id => set(id, "line-opacity", 0));
+    set("highway_minor", "line-color", "#ffffff"); set("highway_minor", "line-opacity", 1);
+    ["highway_major_casing", "highway_motorway_casing", "highway_motorway_bridge_casing", "tunnel_motorway_casing"].forEach(id => set(id, "line-color", "#ebe6d6"));
+    ["highway_major_inner", "highway_major_subtle"].forEach(id => set(id, "line-color", "#fff6d5"));
+    ["highway_motorway_inner", "highway_motorway_subtle", "highway_motorway_bridge_inner", "tunnel_motorway_inner"].forEach(id => set(id, "line-color", "#fce9a8"));
+    ["railway", "railway_transit", "railway_service"].forEach(id => set(id, "line-color", "#d9d7d2"));
+    ["railway_dashline", "railway_transit_dashline", "railway_service_dashline"].forEach(id => set(id, "line-color", "#f2f1ee"));
+    ["boundary_3", "boundary_2", "boundary_disputed", "aeroway-taxiway", "aeroway-runway", "aeroway-runway-casing"].forEach(id => lay(id, "visibility", "none"));
+    ["highway-name-path", "highway-name-minor", "highway-name-major", "waterway_line_label", "water_name_line_label", "label_other", "label_village", "label_town", "label_city"].forEach(id => {
+      set(id, "text-color", /water/.test(id) ? "#6c9bc4" : "#8e8e93"); set(id, "text-halo-color", "#ffffff"); set(id, "text-halo-width", 1.6); set(id, "text-halo-blur", .4);
+    });
+    ["highway-shield-non-us", "highway-shield-us-interstate", "road_shield_us"].forEach(id => lay(id, "visibility", "none"));
+  }
+
   function boot(data){
     const c = data.center;
     map = new maplibregl.Map({
       container: "mp-map", style: "https://tiles.openfreemap.org/styles/positron",
-      center: [c[1], c[0]], zoom: innerWidth < 900 ? 14.6 : 15.2, attributionControl: false,
+      center: [c[1], c[0]], zoom: innerWidth < 900 ? 15 : 15.4, attributionControl: false,
       cooperativeGestures: true, dragRotate: false, pitchWithRotate: false,
       locale: { "CooperativeGesturesHandler.WindowsHelpText": "Use Ctrl + rolagem para dar zoom", "CooperativeGesturesHandler.MacHelpText": "Use ⌘ + rolagem para dar zoom", "CooperativeGesturesHandler.MobileHelpText": "Use dois dedos para mover o mapa" }
     });
     map.touchZoomRotate.disableRotation();
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-    const pad = () => map.setPadding(innerWidth >= 900 ? { left: 0, right: Math.min(520, innerWidth * .36), top: 0, bottom: 0 } : { left: 0, right: 0, top: 60, bottom: 40 });
+    const pad = () => map.setPadding(innerWidth >= 900 ? { left: 0, right: Math.min(480, innerWidth * .34), top: 120, bottom: 0 } : { left: 0, right: 0, top: 300, bottom: 120 });
     pad(); addEventListener("resize", pad);
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
     const dot = document.createElement("div"); dot.className = "mp-me";
     me = new maplibregl.Marker({ element: dot }).setLngLat([c[1], c[0]]);
     map.on("load", () => {
+      appleize();
       sec.querySelector(".mp-static")?.remove();
       map.addSource("mp-r", { type: "geojson", data: circle(c, R) });
-      map.addLayer({ id: "mp-r-f", type: "fill", source: "mp-r", paint: { "fill-color": "#1a73e8", "fill-opacity": .07 } });
-      map.addLayer({ id: "mp-r-l", type: "line", source: "mp-r", paint: { "line-color": "#1a73e8", "line-opacity": .45, "line-width": 1.2 } });
-      map.addSource("mp-s", { type: "geojson", data: fc([]) });
-      map.addLayer({ id: "mp-s-g", type: "circle", source: "mp-s", filter: ["==", ["get", "hot"], 0], paint: { "circle-color": "#9aa0a6", "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 3, 16, 5], "circle-opacity": .9 } });
-      map.addLayer({ id: "mp-s-h", type: "circle", source: "mp-s", filter: ["==", ["get", "hot"], 1], paint: { "circle-color": "#ea4335", "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 4.5, 16, 7.5] } });
+      map.addLayer({ id: "mp-r-f", type: "fill", source: "mp-r", paint: { "fill-color": "#0a84ff", "fill-opacity": .06 } });
+      map.addLayer({ id: "mp-r-l", type: "line", source: "mp-r", paint: { "line-color": "#0a84ff", "line-opacity": .2, "line-width": 1 } });
+      map.addSource("mp-s", { type: "geojson", data: fc([]), cluster: true, clusterRadius: 26, clusterMaxZoom: 15 });
+      map.addLayer({ id: "mp-cl-sh", type: "circle", source: "mp-s", filter: ["has", "point_count"], paint: { "circle-color": "#000", "circle-opacity": .14, "circle-blur": .8, "circle-radius": 17, "circle-translate": [0, 2] } });
+      map.addLayer({ id: "mp-cl", type: "circle", source: "mp-s", filter: ["has", "point_count"], paint: { "circle-color": "#8e8e93", "circle-radius": 13, "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
+      map.addLayer({ id: "mp-cl-n", type: "symbol", source: "mp-s", filter: ["has", "point_count"], layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-allow-overlap": true }, paint: { "text-color": "#fff" } });
+      map.addLayer({ id: "mp-pt-sh", type: "circle", source: "mp-s", filter: ["!", ["has", "point_count"]], paint: { "circle-color": "#000", "circle-opacity": .16, "circle-blur": .9, "circle-radius": 9, "circle-translate": [0, 1.5] } });
+      map.addLayer({ id: "mp-pt", type: "circle", source: "mp-s", filter: ["!", ["has", "point_count"]], paint: { "circle-color": "#8e8e93", "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 4, 16, 6], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
       me.addTo(map);
-      ["mp-s-g", "mp-s-h"].forEach(l => {
-        map.on("click", l, e => { const s = shops[e.features[0].properties.i]; if (s) card(s); });
-        map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer");
-        map.on("mouseleave", l, () => map.getCanvas().style.cursor = "");
-      });
+      map.on("click", "mp-pt", e => open(e.features[0].properties.i));
+      map.on("click", "mp-cl", e => { const f = e.features[0]; map.getSource("mp-s").getClusterExpansionZoom(f.properties.cluster_id).then(z => map.easeTo({ center: f.geometry.coordinates, zoom: z + .3, duration: 600 })).catch(() => {}); });
+      ["mp-pt", "mp-cl"].forEach(l => { map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", l, () => map.getCanvas().style.cursor = ""); });
       render(data.shops, c, "Num raio de 600&nbsp;m, em&nbsp;Copacabana.");
-      // atualiza Copacabana ao vivo em segundo plano (o JSON garante o pitch)
-      overpass(c).then(list => { if (list.length && center === c) render(list, c, $("mp-where").innerHTML); }).catch(() => {});
+      overpass(c).then(list => { if (list.length && center === c && list.length !== shops.length) render(list, c, $("mp-where").innerHTML); }).catch(() => {});
     });
   }
 
