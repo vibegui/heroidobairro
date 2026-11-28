@@ -1,0 +1,93 @@
+import { afterEach, expect, mock, test } from "bun:test";
+import { ensureSchema } from "../src/db.ts";
+import { complete } from "../src/llm.ts";
+import { costs, PRICE, track, trackCall } from "../src/usage.ts";
+import { fakeD1 } from "./helpers.ts";
+
+const realFetch = globalThis.fetch;
+afterEach(() => {
+	globalThis.fetch = realFetch;
+});
+
+const rows = (db: any) => db.raw.prepare(`SELECT service, op, units, cost_usd FROM usage ORDER BY id`).all();
+
+test("track: inserts a row; never throws without a DB or on a broken one", async () => {
+	const db = fakeD1();
+	await ensureSchema(db);
+	await track({ DB: db }, "openrouter", "m", 10, 0.5);
+	await trackCall({ DB: db }, "places.photo", 3);
+	expect(rows(db)).toEqual([
+		{ service: "openrouter", op: "m", units: 10, cost_usd: 0.5 },
+		{ service: "places", op: "photo", units: 3, cost_usd: PRICE["places.photo"] * 3 },
+	]);
+	await track({}, "x", "y", 1, 1);
+	await track({ DB: {} as any }, "x", "y", 1, 1);
+});
+
+test("complete: asks OpenRouter for usage and records its cost", async () => {
+	const db = fakeD1();
+	await ensureSchema(db);
+	let sent: any;
+	globalThis.fetch = mock(async (_url: any, init: any) => {
+		sent = JSON.parse(init.body);
+		return Response.json({ choices: [{ message: { content: "oi" } }], usage: { cost: 0.0123, prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } });
+	}) as any;
+	expect(await complete({ DB: db, OPENROUTER_API_KEY: "k", OPENROUTER_MODEL: "x/y" } as any, [{ role: "user", content: "oi" }])).toBe("oi");
+	expect(sent.usage).toEqual({ include: true });
+	expect(rows(db)).toEqual([{ service: "openrouter", op: "x/y", units: 120, cost_usd: 0.0123 }]);
+});
+
+test("costs: per service and op, series in the range, Cloudflare from GraphQL", async () => {
+	const db = fakeD1();
+	await ensureSchema(db);
+	const now = Date.now();
+	const ins = (at: number, service: string, op: string, units: number, cost: number) =>
+		db.raw.prepare(`INSERT INTO usage (at, service, op, units, cost_usd) VALUES (?, ?, ?, ?, ?)`).run(at, service, op, units, cost);
+	ins(now - 60_000, "openrouter", "a", 100, 0.2);
+	ins(now - 2 * 3_600_000, "openrouter", "a", 50, 0.1);
+	ins(now - 60_000, "places", "photo", 2, 0.014);
+	ins(now - 2 * 86_400_000, "openrouter", "a", 999, 9); // outside 1d
+
+	const hour = new Date(now - 3_600_000).toISOString().slice(0, 13) + ":00:00Z";
+	globalThis.fetch = mock(async (url: any, init: any) => {
+		if (String(url).includes("/zones?")) return Response.json({ result: [{ id: "z1" }] });
+		const q = JSON.parse(init.body).query as string;
+		if (q.includes("zones(")) return Response.json({ data: { viewer: { zones: [{ h: [{ count: 10, sum: { edgeResponseBytes: 2e6 } }] }] } } });
+		return Response.json({
+			data: {
+				viewer: {
+					accounts: [
+						{
+							w: [{ sum: { requests: 1e6, errors: 0, cpuTimeUs: 1e9 }, dimensions: { datetimeHour: hour } }],
+							r2: [{ sum: { requests: 1e6 }, dimensions: { actionType: "PutObject" } }, { sum: { requests: 1e6 }, dimensions: { actionType: "GetObject" } }],
+							st: [{ max: { payloadSize: 0, objectCount: 0 } }],
+							d1: [{ sum: { readQueries: 1, writeQueries: 1, rowsRead: 1e6, rowsWritten: 1e6 } }],
+						},
+					],
+				},
+			},
+		});
+	}) as any;
+
+	const c = await costs({ DB: db, CF_ANALYTICS_TOKEN: "t" } as any, "1d");
+	const or = c.byService.find((s) => s.service === "openrouter")!;
+	expect(or.costUsd).toBeCloseTo(0.3);
+	expect(or.series.total).toBeCloseTo(0.3);
+	expect(or.series.buckets.at(-1)).toBeCloseTo(0.2);
+	const cf = c.byService.find((s) => s.service === "cloudflare")!;
+	// 1M requests 0.30 + 1M CPU ms 0.02 + R2 A 4.50 + B 0.36 + D1 read 0.001 + written 1.00
+	expect(cf.costUsd).toBeCloseTo(6.181);
+	expect(cf.series.total).toBeCloseTo(0.32);
+	expect(c.totalUsd).toBeCloseTo(0.314 + 6.181);
+	expect(c.tyxter).toBeNull();
+	expect((c.cloudflare as any).bandwidth).toEqual({ requests: 10, bytes: 2e6 });
+});
+
+test("costs: a GraphQL error is 'sem acesso', the rest still counts", async () => {
+	const db = fakeD1();
+	await ensureSchema(db);
+	globalThis.fetch = mock(async () => Response.json({ errors: [{ message: "not authorized" }] })) as any;
+	const c = await costs({ DB: db, CF_ANALYTICS_TOKEN: "t2" } as any, "7d");
+	expect((c.cloudflare as any).error).toContain("sem acesso");
+	expect(c.totalUsd).toBe(0);
+});

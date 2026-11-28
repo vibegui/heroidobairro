@@ -1,5 +1,6 @@
 // Prospecting list for the heroes: businesses around a point, open ones without a site first.
 // One Places (New) Nearby call, max 20 results. Used by the MCP tool `nearby_leads`.
+import { trackCall } from "./usage.ts";
 import type { Env } from "./db.ts";
 
 export interface Lead {
@@ -30,6 +31,7 @@ const dist = (a: number, b: number, c: number, d: number) => {
 
 export async function nearbyLeads(env: Env, latitude: number, longitude: number, radius = 500): Promise<Lead[]> {
 	if (!env.GOOGLE_PLACES_API_KEY) throw new Error("GOOGLE_PLACES_API_KEY not set");
+	await trackCall(env, "places.leads");
 	const res = await fetch("https://places.googleapis.com/v1/places:searchNearby", {
 		method: "POST",
 		headers: {

@@ -14,3 +14,6 @@ GOOGLE_PLACES_API_KEY=
 ABACATEPAY_API_KEY=
 # Optional: Instagram profile (logo, followers, newest posts) in the raio-x, via Apify.
 APIFY_API_TOKEN=
+
+# Optional: Cloudflare cost in the admin Status tab (Account Analytics + Zone Analytics read)
+CF_ANALYTICS_TOKEN=

@@ -15,6 +15,8 @@ export interface Env {
 	PROMO_CREDITS?: string;
 	/** Instagram profiles in the raio-x (Apify's instagram-profile-scraper); without it, just the handle. */
 	APIFY_API_TOKEN?: string;
+	/** Cloudflare GraphQL Analytics (Account Analytics read + Zone Analytics read): the Cloudflare cost in Status. */
+	CF_ANALYTICS_TOKEN?: string;
 	/** Generated sites (src/site): sites/<slug>/pages-home.json + index.html. */
 	SITES?: R2Bucket;
 	/** Cloudflare Browser Rendering: the proposal PDF (src/proposal.ts). Without it, just the page. */
@@ -62,6 +64,9 @@ export function ensureSchema(db: D1Database) {
 				`CREATE TABLE IF NOT EXISTS deals (id INTEGER PRIMARY KEY AUTOINCREMENT, contact TEXT NOT NULL, business TEXT NOT NULL, slug TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('site_pronto','abordado','objecao','fechado','perdido')), price INTEGER, notes TEXT, data TEXT, updated_at INTEGER NOT NULL, UNIQUE (contact, slug))`,
 				`CREATE INDEX IF NOT EXISTS deals_updated ON deals (updated_at)`,
 				// The shop's brand read in the raio-x (src/brand.ts): colors, logo and posts for its site.
+				// Paid API calls (src/usage.ts track): the cost panel in Status.
+				`CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, service TEXT NOT NULL, op TEXT NOT NULL, units REAL NOT NULL, cost_usd REAL NOT NULL, meta TEXT)`,
+				`CREATE INDEX IF NOT EXISTS usage_service_at ON usage (service, at)`,
 				`CREATE TABLE IF NOT EXISTS brands (key TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)`,
 			].map((sql) => db.prepare(sql)),
 		)

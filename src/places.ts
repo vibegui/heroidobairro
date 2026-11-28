@@ -2,6 +2,8 @@
 // GOOGLE_PLACES_API_KEY is set (photos, rating, website); OpenStreetMap
 // (Overpass) otherwise, so dev works without a key (no photos, no ratings).
 
+import { trackCall } from "./usage.ts";
+
 export interface Business {
 	name: string;
 	category?: string;
@@ -35,13 +37,13 @@ const GOOGLE_TYPES = [
 ];
 
 export async function searchNearby(
-	env: { GOOGLE_PLACES_API_KEY?: string },
+	env: PlacesEnv,
 	latitude: number,
 	longitude: number,
 ): Promise<Business[]> {
 	if (env.GOOGLE_PLACES_API_KEY) {
 		try {
-			return await searchGoogle(env.GOOGLE_PLACES_API_KEY, latitude, longitude);
+			return await searchGoogle(env, latitude, longitude);
 		} catch (err) {
 			console.error("google places failed, trying OpenStreetMap", { err: String(err) });
 		}
@@ -73,6 +75,9 @@ const FIELDS = [
 	"nationalPhoneNumber", "regularOpeningHours.weekdayDescriptions", "types",
 ].map((f) => `places.${f}`).join(",");
 
+/** Places needs its key; DB (optional) records each call's cost (src/usage.ts). */
+type PlacesEnv = { GOOGLE_PLACES_API_KEY?: string; DB?: D1Database };
+
 type GoogleBusiness = Business & { photoNames: string[]; ghost: Ghost };
 
 /** 0 = fine; 1 = doubtful, shown only after the rest; 2 = gone, left out. */
@@ -99,7 +104,9 @@ export function ghostLevel(p: any, now = Date.now()): Ghost {
 /** Gone ones out, doubtful ones last (stable: rank order otherwise). */
 const liveFirst = (list: GoogleBusiness[]) => list.filter((b) => b.ghost < 2).sort((a, b) => a.ghost - b.ghost);
 
-async function placesApi(key: string, method: "searchNearby" | "searchText", body: object): Promise<any[]> {
+async function placesApi(env: PlacesEnv, method: "searchNearby" | "searchText", body: object): Promise<any[]> {
+	const key = env.GOOGLE_PLACES_API_KEY!;
+	await trackCall(env, `places.${method}`);
 	const res = await fetch(`https://places.googleapis.com/v1/places:${method}`, {
 		method: "POST",
 		signal: AbortSignal.timeout(8_000),
@@ -142,10 +149,10 @@ function fromGoogle(p: any, from?: { latitude: number; longitude: number }): Goo
 
 /** Photos as public URLs: the media endpoint with skipHttpRedirect returns a googleusercontent
  *  URL that is safe to hand to WhatsApp (no key in it). */
-async function withPhotos(key: string, list: GoogleBusiness[]): Promise<Business[]> {
+async function withPhotos(env: PlacesEnv, list: GoogleBusiness[]): Promise<Business[]> {
 	await Promise.all(
 		list.map(async (b) => {
-			const urls = await Promise.all(b.photoNames.map((name) => photoUri(key, name)));
+			const urls = await Promise.all(b.photoNames.map((name) => photoUri(env, name)));
 			b.photos = urls.filter((u): u is string => !!u);
 			b.photoUrl = b.photos[0];
 		}),
@@ -153,8 +160,8 @@ async function withPhotos(key: string, list: GoogleBusiness[]): Promise<Business
 	return list.map(({ photoNames: _, ghost: __, ...b }) => b);
 }
 
-async function searchGoogle(key: string, latitude: number, longitude: number): Promise<Business[]> {
-	const places = await placesApi(key, "searchNearby", {
+async function searchGoogle(env: PlacesEnv, latitude: number, longitude: number): Promise<Business[]> {
+	const places = await placesApi(env, "searchNearby", {
 		includedTypes: GOOGLE_TYPES,
 		maxResultCount: 20,
 		rankPreference: "DISTANCE",
@@ -165,7 +172,7 @@ async function searchGoogle(key: string, latitude: number, longitude: number): P
 	// 0 m: pinned to the very point searched, i.e. a listing with no address of its own (Google puts it on
 	// the neighbourhood's centre: "Voluntário da pátria número 1", no photo, no phone). Not a shop to visit.
 	const pool = liveFirst(rank(places.map((p) => fromGoogle(p, { latitude, longitude })).filter((b) => b.distanceM !== 0))).slice(0, POOL);
-	return preferPhotos(await withPhotos(key, pool));
+	return preferPhotos(await withPhotos(env, pool));
 }
 
 /**
@@ -176,13 +183,13 @@ async function searchGoogle(key: string, latitude: number, longitude: number): P
  * ranked like the nearby search. Needs GOOGLE_PLACES_API_KEY ([] without it).
  */
 export async function searchByName(
-	env: { GOOGLE_PLACES_API_KEY?: string },
+	env: PlacesEnv,
 	query: string,
 	near?: { latitude: number; longitude: number },
 	kind: "name" | "type" = "name",
 ): Promise<Business[]> {
 	if (!env.GOOGLE_PLACES_API_KEY) return [];
-	const places = await placesApi(env.GOOGLE_PLACES_API_KEY, "searchText", {
+	const places = await placesApi(env, "searchText", {
 		textQuery: query,
 		pageSize: kind === "type" ? 10 : PICK + 2,
 		...(near ? { locationBias: { circle: { center: near, radius: kind === "type" ? 3_000 : 20_000 } } } : {}),
@@ -197,9 +204,9 @@ export async function searchByName(
 		const place = query.split(",")[1] ?? "";
 		const there = found.filter((p) => sharesWord(place, p.shortFormattedAddress ?? ""));
 		const pool = liveFirst(rank((there.length ? there : found).map((p) => fromGoogle(p, near)))).slice(0, POOL);
-		return preferPhotos(await withPhotos(env.GOOGLE_PLACES_API_KEY, pool));
+		return preferPhotos(await withPhotos(env, pool));
 	}
-	return withPhotos(env.GOOGLE_PLACES_API_KEY, found.slice(0, PICK).map((p) => fromGoogle(p, near)));
+	return withPhotos(env, found.slice(0, PICK).map((p) => fromGoogle(p, near)));
 }
 
 // Words that don't tell one business from another: "Padaria do Zé" is about "ze".
@@ -221,11 +228,11 @@ export function namesMatch(asked: string, found: string): boolean {
  * order, the business itself out, no photos. [] without the key, a category or an address.
  */
 export async function searchCompetitors(
-	env: { GOOGLE_PLACES_API_KEY?: string },
+	env: PlacesEnv,
 	b: { name: string; category?: string; address?: string },
 ): Promise<Business[]> {
 	if (!env.GOOGLE_PLACES_API_KEY || !b.category || !b.address) return [];
-	const places = await placesApi(env.GOOGLE_PLACES_API_KEY, "searchText", { textQuery: `${b.category} perto de ${b.address}`, pageSize: 10 });
+	const places = await placesApi(env, "searchText", { textQuery: `${b.category} perto de ${b.address}`, pageSize: 10 });
 	const key = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 	return places
 		.map((p) => fromGoogle(p))
@@ -233,8 +240,10 @@ export async function searchCompetitors(
 		.map(({ photoNames: _, ghost: __, ...c }) => c);
 }
 
-async function photoUri(key: string, name: string): Promise<string | undefined> {
+async function photoUri(env: PlacesEnv, name: string): Promise<string | undefined> {
+	const key = env.GOOGLE_PLACES_API_KEY!;
 	try {
+		await trackCall(env, "places.photo");
 		const r = await fetch(
 			`https://places.googleapis.com/v1/${name}/media?maxWidthPx=800&skipHttpRedirect=true&key=${encodeURIComponent(key)}`,
 			{ signal: AbortSignal.timeout(5_000) },
@@ -370,7 +379,7 @@ export const cepIn = (text: string) => /\b(\d{2})\.?(\d{3})-?(\d{3})\b/.exec(tex
  * Needs GOOGLE_PLACES_API_KEY; undefined when there's none, nothing geographic, or on failure.
  */
 export async function geocodeText(
-	env: { GOOGLE_PLACES_API_KEY?: string },
+	env: PlacesEnv,
 	text: string,
 ): Promise<{ latitude: number; longitude: number; address: string } | undefined> {
 	if (!env.GOOGLE_PLACES_API_KEY) return;
@@ -378,6 +387,7 @@ export async function geocodeText(
 	const query = cep ? `${cep.slice(0, 5)}-${cep.slice(5)}` : placeIn(text);
 	if (query.length < 3 || query.length > 120) return;
 	try {
+		await trackCall(env, "places.geocode");
 		const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
 			method: "POST",
 			signal: AbortSignal.timeout(5_000),

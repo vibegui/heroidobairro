@@ -142,7 +142,7 @@ const when = (t) => { if (!t) return ""; const d = new Date(t), s = (Date.now() 
   return s < 60 ? "agora" : s < 3600 ? Math.floor(s / 60) + " min" : s < 86400 ? Math.floor(s / 3600) + " h" : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }); };
 const fail = (err) => ($("err").textContent = err.message || String(err));
 const empty = (text) => el("div", "empty", text);
-const RANGES = ["30m", "1h", "1d", "7d", "30d"], COLORS = ["var(--accent)", "var(--warn)"];
+const RANGES = ["30m", "1h", "1d", "7d", "30d"], COLORS = ["var(--accent)", "var(--warn)", "var(--ok)", "var(--bad)", "#8b5cf6", "#0ea5e9", "var(--muted)"];
 let range = "1d";
 const tick = (t) => { const d = new Date(t); return range === "7d" || range === "30d" ? d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
 /** Bar chart over time: one or more {name, series} stacked per bucket, total on top. */
@@ -150,7 +150,7 @@ function chart(label, lines, fmt = String) {
   lines = (Array.isArray(lines) ? lines : [{ series: lines }]).filter((l) => l.series);
   const s0 = lines[0]?.series; if (!s0) return h("div", "chart", h("div", "top", el("span", "", label), el("b", "", "—")));
   const sums = s0.buckets.map((_, i) => lines.reduce((n, l) => n + (l.series.buckets[i] || 0), 0));
-  const max = Math.max(1, ...sums);
+  const max = Math.max(...sums) || 1; // costs are fractions of a dollar
   const cols = s0.buckets.map((_, i) => {
     const c = h("div", "", ...lines.map((l, j) => { const b = el("i"); b.style.height = ((l.series.buckets[i] || 0) / max) * 100 + "%"; b.style.background = COLORS[j]; return b; }));
     c.title = tick(s0.start + i * s0.step) + " · " + lines.map((l) => (l.name ? l.name + " " : "") + fmt(l.series.buckets[i] || 0)).join(" · ");
@@ -268,8 +268,23 @@ async function loadStatus() {
   const hooks = s.webhooks.error ? [row("bad", "Webhook", s.webhooks.error)] : s.webhooks.length ? s.webhooks.map((w) => row(w.status === "active" ? "ok" : "warn", "Webhook · " + w.status, w.url)) : [row("bad", "Webhook", "nenhum endpoint cadastrado")];
   const usd = (n) => n == null ? "sem limite" : "US$ " + Number(n).toFixed(2);
   const or = s.openrouterUsage;
+  const c = s.costs || {}, rate = c.usdBrl || 5.4, money = (v) => "US$ " + (v < 0.01 && v > 0 ? v.toFixed(4) : v.toFixed(2));
+  const num = (v) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  const cf = c.cloudflare, ty = c.tyxter;
+  const costRows = (c.byService || []).flatMap((sv) => sv.ops.map((o) => h("div", "item", h("div", "grow", el("div", "", sv.service + " · " + o.op)), el("span", "muted", num(o.units)), el("span", "num", money(o.costUsd)))));
   $("status").replaceChildren(
-    charts(chart("Sites gerados", s.activity?.sites), chart("Créditos gastos", s.activity?.creditsSpent)),
+    charts(chart("Custo por serviço (US$)", (c.byService || []).map((sv) => ({ name: sv.service, series: sv.series })), money), chart("Sites gerados", s.activity?.sites), chart("Créditos gastos", s.activity?.creditsSpent)),
+    c.error ? h("div", "card", row("bad", "Custos", c.error)) : h("div", "kpis",
+      kpi(money(c.totalUsd || 0), "custo no período"),
+      kpi(brl(Math.round((c.totalUsd || 0) * rate * 100)), "em R$ (US$ 1 = R$ " + rate + ")"),
+      kpi(ty && !ty.error ? brl(Math.round(ty.balanceBrl * 100)) : "—", "saldo Tyxter"),
+      kpi(cf && !cf.error ? num(cf.workers.requests) : "—", "requests Worker")),
+    el("h2", "", "Custo por serviço"),
+    h("div", "card", h("div", "item muted", h("div", "grow", "serviço · operação"), el("span", "", "unidades"), el("span", "num", "custo")), ...(costRows.length ? costRows : [empty("Nenhum custo registrado no período")]),
+      cf?.error ? row("warn", "cloudflare", cf.error) : null,
+      cf && !cf.error ? row(cf.bandwidth?.error ? "warn" : "ok", "cloudflare · banda (zona)", cf.bandwidth?.error ? cf.bandwidth.error : num(cf.bandwidth.requests) + " requests · " + num(cf.bandwidth.bytes / 1e6) + " MB (egress grátis)") : null,
+      ty?.error ? row("warn", "tyxter · saldo", ty.error) : null),
+    el("p", "muted", "OpenRouter é o custo real (usage.cost); Google Places, Apify, Tyxter e AbacatePay são estimados pelo preço de lista por chamada; Cloudflare vem do GraphQL Analytics a preço marginal do Workers Paid (sem franquia nem os US$ 5/mês)."),
     h("div", "kpis",
       h("div", "kpi", el("b", "", or && !or.error ? usd(or.usage) : "—"), el("span", "", "OpenRouter usado")),
       h("div", "kpi", el("b", "", or && !or.error ? usd(or.limit) : "—"), el("span", "", "limite")),

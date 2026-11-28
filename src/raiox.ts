@@ -4,6 +4,7 @@
 // Apify: followers, posts, how recent) and Google reviews (up to 5 samples).
 // Facts are gathered in code; the model only writes the bullets (JSON), the layout is ours.
 
+import { trackCall } from "./usage.ts";
 import type { Env } from "./db.ts";
 import { type ChatMessage, complete } from "./llm.ts";
 import type { Business } from "./places.ts";
@@ -132,6 +133,7 @@ export async function instagramProfile(env: Env, handle: string): Promise<Instag
 			signal: AbortSignal.timeout(25_000),
 		});
 		if (!res.ok) throw new Error(`apify ${res.status}`);
+		await trackCall(env, "apify.instagram"); // run-sync returns only the items, not the run's usageTotalUsd
 		const items = await res.json();
 		const profile = fromApify(Array.isArray(items) ? items[0] : undefined);
 		if (!profile) return;
