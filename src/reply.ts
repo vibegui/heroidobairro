@@ -51,15 +51,17 @@ Como responder:
 - Nada no ar vai pro público sem o "sim" do dono do negócio. Lembre a pessoa disso quando for publicar.
 - Se não souber algo do negócio, pergunte. Não invente endereço, horário, avaliação ou telefone.`;
 
-/** One WhatsApp message to send: text, or an image with a caption. */
+/** One WhatsApp message to send: text, an image with a caption, a list, or a document (the proposal PDF). */
 export type Outbound =
 	| { text: string }
 	| { image: string; caption: string }
+	| { document: string; filename: string; caption?: string }
 	| { list: { body: string; button: string; rows: ListRow[] } };
 
 /** What goes into the history for a message: images keep the caption, lists the question and the options. */
 export function asText(m: Outbound): string {
 	if ("image" in m) return m.caption;
+	if ("document" in m) return `${m.caption ?? m.filename}\n${m.document}`;
 	if ("list" in m) return [m.list.body, ...m.list.rows.map((r) => r.title)].join("\n"); // titles carry the number
 	return m.text;
 }

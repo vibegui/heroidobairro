@@ -191,6 +191,23 @@ export function namesMatch(asked: string, found: string): boolean {
 	return want.some((w) => have.has(w));
 }
 
+/**
+ * Same-category places around a business (the proposal's "quem está perto"), Google's relevance
+ * order, the business itself out, no photos. [] without the key, a category or an address.
+ */
+export async function searchCompetitors(
+	env: { GOOGLE_PLACES_API_KEY?: string },
+	b: { name: string; category?: string; address?: string },
+): Promise<Business[]> {
+	if (!env.GOOGLE_PLACES_API_KEY || !b.category || !b.address) return [];
+	const places = await placesApi(env.GOOGLE_PLACES_API_KEY, "searchText", { textQuery: `${b.category} perto de ${b.address}`, pageSize: 10 });
+	const key = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+	return places
+		.map((p) => fromGoogle(p))
+		.filter((c) => key(c.name) !== key(b.name))
+		.map(({ photoNames: _, ...c }) => c);
+}
+
 async function photoUri(key: string, name: string): Promise<string | undefined> {
 	try {
 		const r = await fetch(

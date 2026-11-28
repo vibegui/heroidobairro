@@ -82,6 +82,21 @@ export const sendImage = async (
 		message: { type: "media", media: { kind: "image", link, ...(caption ? { caption } : {}) } },
 	});
 
+/** Document (a PDF) by public URL; WhatsApp shows `filename`. Same 24h window rule. */
+export const sendDocument = async (
+	env: Parameters<typeof tyxter>[0] & { TYXTER_PHONE_NUMBER_ID?: string },
+	to: string,
+	link: string,
+	filename: string,
+	caption?: string,
+) =>
+	tyxter<{ id: string }>(env, "POST", "/v1/messages", {
+		channel: "whatsapp",
+		sender: { type: "whatsapp_phone_number", id: await senderId(env) },
+		recipient: { type: "phone_e164", id: to },
+		message: { type: "media", media: { kind: "document", link, filename, ...(caption ? { caption } : {}) } },
+	});
+
 /** One option of a WhatsApp list message (Meta limits: title ≤ 24, description ≤ 72, id ≤ 200). */
 export interface ListRow {
 	id: string;
