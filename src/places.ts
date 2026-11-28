@@ -137,28 +137,58 @@ async function searchGoogle(key: string, latitude: number, longitude: number): P
 	});
 	// Photos only for the top POOL; then the PICK shown are the ones whose photo came back,
 	// so every card can be an image.
-	const pool = rank(places.map((p) => fromGoogle(p, { latitude, longitude }))).slice(0, POOL);
+	// 0 m: pinned to the very point searched, i.e. a listing with no address of its own (Google puts it on
+	// the neighbourhood's centre: "Voluntário da pátria número 1", no photo, no phone). Not a shop to visit.
+	const pool = rank(places.map((p) => fromGoogle(p, { latitude, longitude })).filter((b) => b.distanceM !== 0)).slice(0, POOL);
 	return preferPhotos(await withPhotos(key, pool));
 }
 
 /**
- * A business the person named ("Gajos d'Ouro em Ipanema") → up to PICK matches, Google's
- * relevance order, near the person's location when we have it. Businesses only: a street
- * or a neighbourhood isn't a match. Needs GOOGLE_PLACES_API_KEY ([] without it).
+ * A business the person named ("Gajos d'Ouro, Ipanema") or a kind of business in a place
+ * ("padaria, Leblon") → up to PICK, near the person's location when we have it. Businesses only:
+ * a street or a neighbourhood isn't a match. By name, the result must share a word with the name
+ * asked (Google always finds *something*: "Padaria Zxqwerty" came back as any bakery); by type,
+ * ranked like the nearby search. Needs GOOGLE_PLACES_API_KEY ([] without it).
  */
 export async function searchByName(
 	env: { GOOGLE_PLACES_API_KEY?: string },
 	query: string,
 	near?: { latitude: number; longitude: number },
+	kind: "name" | "type" = "name",
 ): Promise<Business[]> {
 	if (!env.GOOGLE_PLACES_API_KEY) return [];
 	const places = await placesApi(env.GOOGLE_PLACES_API_KEY, "searchText", {
 		textQuery: query,
-		pageSize: PICK + 2,
-		...(near ? { locationBias: { circle: { center: near, radius: 20_000 } } } : {}),
+		pageSize: kind === "type" ? 10 : PICK + 2,
+		...(near ? { locationBias: { circle: { center: near, radius: kind === "type" ? 3_000 : 20_000 } } } : {}),
 	});
-	const found = places.filter((p) => !(p.types ?? []).every((t: string) => GEO_TYPES.has(t) || t === "political" || t === "geocode"));
+	const name = query.split(",")[0];
+	const found = places
+		.filter((p) => !(p.types ?? []).every((t: string) => GEO_TYPES.has(t) || t === "political" || t === "geocode"))
+		.filter((p) => kind === "type" || namesMatch(name, p.displayName?.text ?? ""));
+	if (kind === "type") {
+		// "padaria, Leblon, Rio de Janeiro": the ones in the neighbourhood asked (Google mixes in others;
+		// the city doesn't count, every result shares it).
+		const place = query.split(",")[1] ?? "";
+		const there = found.filter((p) => sharesWord(place, p.shortFormattedAddress ?? ""));
+		const pool = rank((there.length ? there : found).map((p) => fromGoogle(p, near))).slice(0, POOL);
+		return preferPhotos(await withPhotos(env.GOOGLE_PLACES_API_KEY, pool));
+	}
 	return withPhotos(env.GOOGLE_PLACES_API_KEY, found.slice(0, PICK).map((p) => fromGoogle(p, near)));
+}
+
+// Words that don't tell one business from another: "Padaria do Zé" is about "ze".
+const KIND_WORDS = new Set(
+	("padaria confeitaria restaurante bar lanchonete loja salao barbearia mercado mercadinho oficina cafe cafeteria pizzaria " +
+		"acougue farmacia academia studio estudio casa do da de dos das e o a os as seu dona sr sra the").split(" "),
+);
+const nameWords = (s: string) => norm(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 2 && !KIND_WORDS.has(w));
+/** The result's name has a distinctive word of the asked name (or the name is all generic words). */
+export function namesMatch(asked: string, found: string): boolean {
+	const want = nameWords(asked);
+	if (!want.length) return true;
+	const have = new Set(nameWords(found));
+	return want.some((w) => have.has(w));
 }
 
 async function photoUri(key: string, name: string): Promise<string | undefined> {
@@ -273,6 +303,22 @@ const GEO_TYPES = new Set([
 	"sublocality_level_1", "sublocality_level_2", "locality", "administrative_area_level_2", "administrative_area_level_3",
 ]);
 
+/** "oi, tô em Botafogo, Rio" → "Botafogo, Rio": greetings and "moro em"-style lead-ins out. */
+export function placeIn(text: string): string {
+	let t = text.trim().replace(/^((oi+|ol[aá]|opa|e a[ií]|eai|salve|bom dia|boa tarde|boa noite|tudo bem\??)[\s,!.]*)+/i, "");
+	const lead = /\b(moro|estou|t[oô]|fico|sou|trabalho)\s+(em|no|na|de|do|da|perto d[oae])\s+/i.exec(t);
+	if (lead) t = t.slice(lead.index + lead[0].length);
+	return t.replace(/^(no |na )?bairro\s+(d[oae]\s+)?/i, "").replace(/[\s.!?]+$/, "");
+}
+
+const GENERIC = new Set(["avenida", "bairro", "cidade", "estado", "brasil", "perto", "aqui", "rua"]);
+const words = (s: string) => norm(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !GENERIC.has(w));
+/** Some word (4+ letters, not generic) of `a` is a word of `b`, ignoring case and accents. */
+export const sharesWord = (a: string, b: string) => {
+	const bw = new Set(words(b));
+	return words(a).some((w) => bw.has(w));
+};
+
 /** A CEP anywhere in the text: "18111160", "18111-160", "18.111-160". */
 export const cepIn = (text: string) => /\b(\d{2})\.?(\d{3})-?(\d{3})\b/.exec(text)?.slice(1).join("");
 
@@ -287,12 +333,7 @@ export async function geocodeText(
 ): Promise<{ latitude: number; longitude: number; address: string } | undefined> {
 	if (!env.GOOGLE_PLACES_API_KEY) return;
 	const cep = cepIn(text);
-	const query = cep
-		? `${cep.slice(0, 5)}-${cep.slice(5)}`
-		: text
-				.trim()
-				.replace(/^(eu\s+)?(moro|estou|t[oô]|fico|sou|trabalho)\s+(em|no|na|de|do|da|perto d[oae])\s+/i, "")
-				.replace(/^(no |na )?bairro\s+(d[oae]\s+)?/i, "");
+	const query = cep ? `${cep.slice(0, 5)}-${cep.slice(5)}` : placeIn(text);
 	if (query.length < 3 || query.length > 120) return;
 	try {
 		const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
@@ -308,6 +349,9 @@ export async function geocodeText(
 		if (!res.ok) throw new Error(`places text ${res.status}: ${(await res.text()).slice(0, 200)}`);
 		const p = ((await res.json()) as { places?: any[] }).places?.[0];
 		if (!p?.location || !(p.types ?? []).some((t: string) => GEO_TYPES.has(t))) return;
+		// Google always answers something: "o que é isso aqui?" comes back as "Rio de Janeiro".
+		// A typed place counts only if a word of it is in the address found.
+		if (!cep && !sharesWord(query, p.formattedAddress ?? "")) return;
 		// "R. das Flôres, 10 - Padre Miguel, Rio de Janeiro - RJ, 21725-294": what the greeting shows back.
 		return { latitude: p.location.latitude, longitude: p.location.longitude, address: (p.formattedAddress ?? "").replace(/, Brasil$/, "") };
 	} catch (err) {
