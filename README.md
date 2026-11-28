@@ -10,10 +10,10 @@ A gente te mostra quem precisa, monta a solução com você e te diz quanto cobr
 
 <br>
 
-[![Quero ser o herói do meu bairro](https://img.shields.io/badge/Quero_ser_o_herói_do_meu_bairro-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://wa.me/5517956941170)
+[![Quero ser o herói do meu bairro](https://img.shields.io/badge/Quero_ser_o_herói_do_meu_bairro-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://wa.me/5521923696556)
 [![heroidobairro.com.br](https://img.shields.io/badge/heroidobairro.com.br-111111?style=for-the-badge)](https://heroidobairro.com.br)
 
-📱 **WhatsApp: [+55 17 95694-1170](https://wa.me/5517956941170?text=Oi!%20Quero%20ser%20her%C3%B3i%20do%20meu%20bairro)**
+📱 **WhatsApp: [+55 21 92369-6556](https://wa.me/5521923696556?text=Oi!%20Quero%20ser%20her%C3%B3i%20do%20meu%20bairro)**
 
 <sub>Feito em um dia no **Builders Day Rio 2026** (1565 × Taicor) · 28 de novembro</sub>
 
@@ -105,7 +105,7 @@ O agente busca, avalia, constrói, publica e confere o próprio trabalho, mas **
 | ✅ | Número de WhatsApp no ar, com webhook assinado e conversas salvas |
 | ✅ | Admin como MCP App: lista de conversas, histórico e envio de mensagem |
 | 🚧 | Agente: busca em 3 km + diagnóstico |
-| 🚧 | Gerador de site + publicação na Cloudflare + preço e mensagem de venda |
+| 🚧 | Gerador de site (seções deco, uma chamada de IA, prévia `noindex` no R2, `<slug>.heroidobairro.com.br`) pronto como MCP `generate_site`; falta ligar no WhatsApp + preço e mensagem de venda |
 | ✅ | Landing em [`public/`](public/index.html), servida pelo próprio Worker |
 | 🚧 | Domínio [heroidobairro.com.br](https://heroidobairro.com.br) apontando pro Worker |
 | 🔭 | **Próximo passo:** o dono posta o problema dele com preço, e qualquer herói com duas horas livres pega. Um marketplace de bicos de IA no bairro. |
@@ -143,6 +143,6 @@ Deploy e secrets estão em [AGENTS.md](AGENTS.md).
 
 ### Quem ainda não ganhou dinheiro com IA: o seu bairro precisa de você.
 
-[![Mandar localização](https://img.shields.io/badge/Mandar_localização-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://wa.me/5517956941170)
+[![Mandar localização](https://img.shields.io/badge/Mandar_localização-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://wa.me/5521923696556)
 
 </div>

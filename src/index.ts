@@ -1,12 +1,41 @@
 import { Hono } from "hono";
+import { mcpAuthorized } from "./auth.ts";
 import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage } from "./db.ts";
+import { dev } from "./dev.ts";
+import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { handleMcp } from "./mcp.ts";
-import { reply } from "./reply.ts";
-import { inboundText, markRead, sendText, toE164, verifySignature } from "./tyxter.ts";
+import { asText, type Outbound, reply } from "./reply.ts";
+import { RESERVED, SITE_DOMAIN, siteKey } from "./site/generate.ts";
+import { inboundText, markRead, sendImage, sendList, sendText, toE164, verifySignature, waitDispatched } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
-// GET / and the rest of the site: static files in public/ (wrangler "assets").
+// Generated sites: <slug>.heroidobairro.com.br (needs the wildcard route), or /s/<slug> on any host.
+const SITE_HOST = new RegExp(`^([a-z0-9-]+)\\.${SITE_DOMAIN.replaceAll(".", "\\.")}$`);
+app.use("*", async (c, next) => {
+	const slug = SITE_HOST.exec(new URL(c.req.url).hostname)?.[1];
+	if (!slug || RESERVED.has(slug)) return next();
+	return c.req.path === "/" ? serveSite(c.env, slug) : notFound();
+});
+app.get("/s/:slug", (c) => serveSite(c.env, c.req.param("slug")));
+
+async function serveSite(env: Env, slug: string) {
+	const obj = /^[a-z0-9-]{1,60}$/.test(slug) ? await env.SITES?.get(siteKey(slug, "index.html")) : null;
+	if (!obj) return notFound();
+	const headers = new Headers({ "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60", etag: obj.httpEtag });
+	if (obj.customMetadata?.preview !== "0") headers.set("x-robots-tag", "noindex, nofollow");
+	return new Response(obj.body, { headers });
+}
+
+const notFound = () =>
+	new Response(
+		`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Site não encontrado</title><body style="margin:0;min-height:100svh;display:grid;place-items:center;background:#fff8e7;color:#111;font:500 18px/1.5 system-ui,sans-serif;text-align:center;padding:24px"><div><h1 style="font-size:40px;margin:0 0 8px">Esse site ainda não existe</h1><p>Quer fazer um pro comércio do seu bairro? <a href="https://${SITE_DOMAIN}">Vire um Herói do Bairro</a>.</p></div></body></html>`,
+		{ status: 404, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex" } },
+	);
+
+// GET / on the main hosts: the landing in public/ (the Worker runs first on "/", see wrangler.jsonc).
+// The rest of public/ is served by wrangler "assets" before the Worker.
+app.get("/", (c) => (c.env.ASSETS ? c.env.ASSETS.fetch(c.req.raw) : c.notFound()));
 
 app.get("/health", (c) =>
 	c.json({
@@ -15,6 +44,9 @@ app.get("/health", (c) =>
 		mcpAuth: !!c.env.MCP_AUTH_TOKEN,
 	}),
 );
+
+// Agent playground for local dev (404 unless DEV_CHAT=1 on localhost).
+app.route("/dev", dev);
 
 // Tyxter: answer 2xx fast (10s deadline, never redirects), at-least-once delivery,
 // 20 consecutive failures disable the endpoint. So: verify, dedupe, ack, work in waitUntil.
@@ -38,42 +70,77 @@ app.post("/tyxter/webhook", async (c) => {
 	}
 
 	const contact = toE164(data.sender.id);
-	const text = inboundText(data.content);
 	const name = typeof data.metadata?.name === "string" ? data.metadata.name : undefined;
+	if (isLocation(data.content)) {
+		// Coordinates need a message read + reverse geocode: do it after the ack.
+		c.executionCtx.waitUntil(
+			describeLocation(c.env, data).then(async (text) => {
+				await saveMessage(c.env.DB, contact, "in", text, name);
+				await respond(c.env, contact, text, data.message_id);
+			}),
+		);
+		return c.text("ok");
+	}
+	const text = inboundText(data.content);
 	await saveMessage(c.env.DB, contact, "in", text, name);
 
 	c.executionCtx.waitUntil(respond(c.env, contact, text, data.message_id));
 	return c.text("ok");
 });
 
+async function describeLocation(env: Env, data: any): Promise<string> {
+	try {
+		const loc = await fetchLocation(env, data.message_id, data);
+		if (loc) return await locationText(loc);
+	} catch (err) {
+		console.error("location read failed", { err: String(err) });
+	}
+	return "[localização enviada, mas não deu pra ler as coordenadas]";
+}
+
 async function respond(env: Env, contact: string, text: string, messageId: string) {
 	try {
 		await markRead(env, messageId).catch(() => {}); // cosmetic
-		const answer = await reply(text, await getConversation(env.DB, contact, 30));
-		if (!answer) return;
-		await sendText(env, contact, answer);
-		await saveMessage(env.DB, contact, "out", answer);
+		// One at a time, as they're ready. Tyxter only enqueues and doesn't keep the order
+		// (a raio-x text overtook the text before it on WhatsApp, not just images), so every
+		// send waits for the previous one to leave the queue. The timing log shows whether
+		// the ~13-message location flow still fits waitUntil's ~30s.
+		// History keeps the caption for images, the question + options for lists.
+		const started = Date.now();
+		let prev = "";
+		let sends = 0;
+		let waited = 0;
+		await reply(env, text, await getConversation(env.DB, contact, 30), async (m) => {
+			if (prev) {
+				const w = Date.now();
+				await waitDispatched(env, prev);
+				waited += Date.now() - w;
+			}
+			const sent = "image" in m ? await sendImage(env, contact, m.image, m.caption) : "list" in m ? await sendPick(env, contact, m) : await sendText(env, contact, m.text);
+			prev = sent?.id ?? "";
+			sends++;
+			await saveMessage(env.DB, contact, "out", asText(m));
+		});
+		console.log("reply done", { sends, ms: Date.now() - started, waitedMs: waited });
 	} catch (err) {
 		console.error("reply failed", { contact, err: String(err) });
 	}
 }
 
-// MCP gate. Token via `Authorization: Bearer`, `x-mcp-auth`, or `?token=` for
-// clients (deco.chat) that only store a URL. Fails closed when unset.
+/** A list, or the same question as plain text if Tyxter/Meta refuse it (the reply then comes typed). */
+async function sendPick(env: Env, contact: string, m: Extract<Outbound, { list: unknown }>) {
+	try {
+		return await sendList(env, contact, m.list.body, m.list.button, m.list.rows);
+	} catch (err) {
+		console.error("list send failed, sending text", { err: String(err) });
+		return sendText(env, contact, `${asText(m)}\n\nMe manda o número 👆`);
+	}
+}
+
+// MCP gate: deco.chat identity JWT (email in ADMIN_EMAILS) or MCP_AUTH_TOKEN. Fails closed.
 app.all("/mcp", async (c) => {
-	const expected = c.env.MCP_AUTH_TOKEN;
-	const got =
-		c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? c.req.header("x-mcp-auth") ?? c.req.query("token");
-	if (!expected || !got || !same(got, expected)) return c.json({ error: "unauthorized" }, 401);
+	if (!(await mcpAuthorized(c.req.raw, c.env))) return c.json({ error: "unauthorized" }, 401);
 	return handleMcp(c.req.raw, c.env);
 });
-
-/** Constant-time string compare. */
-function same(a: string, b: string) {
-	if (a.length !== b.length) return false;
-	let diff = 0;
-	for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-	return diff === 0;
-}
 
 export default app;

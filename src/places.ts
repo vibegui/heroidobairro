@@ -1,0 +1,280 @@
+// Nearby local businesses for the hero to help. Google Places (New) when
+// GOOGLE_PLACES_API_KEY is set (photos, rating, website); OpenStreetMap
+// (Overpass) otherwise, so dev works without a key (no photos, no ratings).
+
+export interface Business {
+	name: string;
+	category?: string;
+	distanceM: number;
+	rating?: number;
+	reviews?: number;
+	website?: string;
+	photoUrl?: string; // public image URL, no API key in it
+	mapsUrl?: string;
+	address?: string; // short, e.g. "R. Visconde de Pirajá, 100 - Ipanema"
+	// For the raio-x (Google only):
+	photos?: string[]; // up to 4 public image URLs; photos[0] === photoUrl
+	ownerPhotos?: number; // how many of the place's photos the business uploaded itself
+	photoCount?: number;
+	reviewSamples?: { rating: number; text: string; when?: string }[]; // up to 5, Google's "most relevant"
+	phone?: string;
+	hasHours?: boolean;
+}
+
+const RADIUS_M = 1500;
+const POOL = 5; // candidates we fetch photos for
+const PICK = 3; // shown: the ones with a photo first (Valls), in rank order
+
+// Places Table A types for the neighbourhood trade (bakeries, salons, repair shops…).
+const GOOGLE_TYPES = [
+	"bakery", "cafe", "coffee_shop", "restaurant", "pizza_restaurant", "snack_bar", "sandwich_shop", "acai_shop",
+	"juice_shop", "ice_cream_shop", "confectionery", "butcher_shop", "beauty_salon", "hair_salon", "barber_shop",
+	"nail_salon", "car_repair", "grocery_store", "convenience_store", "market", "pet_store", "florist", "laundry",
+	"tailor", "hardware_store", "clothing_store", "shoe_store", "book_store", "gift_shop", "bicycle_store",
+];
+
+export async function searchNearby(
+	env: { GOOGLE_PLACES_API_KEY?: string },
+	latitude: number,
+	longitude: number,
+): Promise<Business[]> {
+	if (env.GOOGLE_PLACES_API_KEY) {
+		try {
+			return await searchGoogle(env.GOOGLE_PLACES_API_KEY, latitude, longitude);
+		} catch (err) {
+			console.error("google places failed, trying OpenStreetMap", { err: String(err) });
+		}
+	}
+	return rank(await searchOsm(latitude, longitude)).slice(0, PICK);
+}
+
+/** The hero's best shot: places without a website first, then the closest. */
+const rank = <T extends Business>(list: T[]) =>
+	[...list].sort((a, b) => Number(!!a.website) - Number(!!b.website) || a.distanceM - b.distanceM);
+
+/** PICK of the ranked candidates, the ones with a photo first (stable: rank order otherwise). */
+export const preferPhotos = <T extends Business>(ranked: T[]) =>
+	[...ranked].sort((a, b) => Number(!a.photoUrl) - Number(!b.photoUrl)).slice(0, PICK);
+
+type PlacePhoto = { name?: string; authorAttributions?: { displayName?: string }[] };
+const norm = (s = "") => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/** The business's own photo (author = the place's name: usually the storefront or
+ *  logo) over customer snapshots; else Google's first. */
+export function pickPhoto(photos: PlacePhoto[] | undefined, placeName: string | undefined): string | undefined {
+	const own = placeName && photos?.find((ph) => ph.authorAttributions?.some((a) => norm(a.displayName) === norm(placeName)));
+	return (own || photos?.[0])?.name;
+}
+
+async function searchGoogle(key: string, latitude: number, longitude: number): Promise<Business[]> {
+	const res = await fetch("https://places.googleapis.com/v1/places:searchNearby", {
+		method: "POST",
+		signal: AbortSignal.timeout(8_000),
+		headers: {
+			"content-type": "application/json",
+			"x-goog-api-key": key,
+			"x-goog-fieldmask":
+				"places.displayName,places.primaryTypeDisplayName,places.location,places.rating,places.userRatingCount,places.websiteUri,places.googleMapsUri,places.photos.name,places.photos.authorAttributions,places.businessStatus,places.shortFormattedAddress,places.reviews,places.nationalPhoneNumber,places.regularOpeningHours.weekdayDescriptions",
+		},
+		body: JSON.stringify({
+			includedTypes: GOOGLE_TYPES,
+			maxResultCount: 20,
+			rankPreference: "DISTANCE",
+			languageCode: "pt-BR",
+			regionCode: "BR",
+			locationRestriction: { circle: { center: { latitude, longitude }, radius: RADIUS_M } },
+		}),
+	});
+	if (!res.ok) throw new Error(`places ${res.status}: ${(await res.text()).slice(0, 300)}`);
+	const { places = [] } = (await res.json()) as { places?: any[] };
+
+	const all: (Business & { photoNames: string[] })[] = places
+		.filter((p) => p.businessStatus === undefined || p.businessStatus === "OPERATIONAL")
+		.map((p) => ({
+			name: p.displayName?.text ?? "?",
+			category: p.primaryTypeDisplayName?.text,
+			distanceM: distance(latitude, longitude, p.location?.latitude, p.location?.longitude),
+			rating: p.rating,
+			reviews: p.userRatingCount,
+			website: p.websiteUri,
+			mapsUrl: p.googleMapsUri,
+			address: p.shortFormattedAddress,
+			// The business's own photo first (Gui's #9: storefront/logo over customer snapshots), then the rest.
+			photoNames: [pickPhoto(p.photos, p.displayName?.text), ...(p.photos ?? []).map((f: PlacePhoto) => f.name)]
+				.filter((n, i, all): n is string => !!n && all.indexOf(n) === i)
+				.slice(0, 4),
+			photoCount: p.photos?.length ?? 0,
+			ownerPhotos: (p.photos ?? []).filter((f: PlacePhoto) =>
+				f.authorAttributions?.some((a) => !!p.displayName?.text && norm(a.displayName) === norm(p.displayName.text)),
+			).length,
+			reviewSamples: (p.reviews ?? [])
+				.filter((r: any) => r.text?.text)
+				.map((r: any) => ({ rating: r.rating, text: r.text.text, when: r.relativePublishTimeDescription })),
+			phone: p.nationalPhoneNumber,
+			hasHours: !!p.regularOpeningHours,
+		}));
+	// Photos only for the top POOL: the media endpoint with skipHttpRedirect returns a
+	// googleusercontent URL that is safe to hand to WhatsApp (no key in it). Then the PICK
+	// shown are the ones whose photo came back, so every card can be an image.
+	const pool = rank(all).slice(0, POOL);
+	await Promise.all(
+		pool.map(async (b) => {
+			const urls = await Promise.all(b.photoNames.map((name) => photoUri(key, name)));
+			b.photos = urls.filter((u): u is string => !!u);
+			b.photoUrl = b.photos[0];
+		}),
+	);
+	return preferPhotos(pool).map(({ photoNames: _, ...b }) => b);
+}
+
+async function photoUri(key: string, name: string): Promise<string | undefined> {
+	try {
+		const r = await fetch(
+			`https://places.googleapis.com/v1/${name}/media?maxWidthPx=800&skipHttpRedirect=true&key=${encodeURIComponent(key)}`,
+			{ signal: AbortSignal.timeout(5_000) },
+		);
+		if (r.ok) return ((await r.json()) as { photoUri?: string }).photoUri;
+	} catch {}
+}
+
+
+// Overpass: named shops/amenities/crafts around the point, chains (brand tag) out.
+// Public instances are often slow or down, so ask a few at once and take the first answer.
+const OVERPASS = [
+	"https://overpass-api.de/api/interpreter",
+	"https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+	"https://overpass.private.coffee/api/interpreter",
+];
+const OSM_RADIUS_M = 800;
+
+async function searchOsm(latitude: number, longitude: number): Promise<Business[]> {
+	const around = `(around:${OSM_RADIUS_M},${latitude},${longitude})`;
+	const query = `[out:json][timeout:12];(
+		nwr["shop"]["name"][!"brand"]${around};
+		nwr["amenity"~"^(cafe|restaurant|fast_food|ice_cream|bar)$"]["name"][!"brand"]${around};
+		nwr["craft"]["name"]${around};
+	);out center tags 80;`;
+	const ask = async (url: string) => {
+		const res = await fetch(url, {
+			method: "POST",
+			signal: AbortSignal.timeout(8_000), // it's the fallback: fail fast
+			headers: {
+				accept: "application/json",
+				"content-type": "application/x-www-form-urlencoded",
+				"user-agent": "HeroiDoBairro/1.0 (+https://heroidobairro.com.br)",
+			},
+			body: `data=${encodeURIComponent(query)}`,
+		});
+		if (!res.ok) throw new Error(`overpass ${res.status}`);
+		return ((await res.json()) as { elements?: any[] }).elements ?? [];
+	};
+	const elements = await Promise.any(OVERPASS.map(ask));
+	return elements.map((e) => {
+		const t = e.tags ?? {};
+		const lat = e.lat ?? e.center?.lat;
+		const lon = e.lon ?? e.center?.lon;
+		return {
+			name: t.name,
+			category: osmLabel(t.shop ?? t.amenity ?? t.craft),
+			distanceM: distance(latitude, longitude, lat, lon),
+			website: t.website ?? t["contact:website"],
+			mapsUrl: `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`,
+		};
+	});
+}
+
+const OSM_LABELS: Record<string, string> = {
+	bakery: "Padaria", cafe: "Café", restaurant: "Restaurante", fast_food: "Lanchonete", ice_cream: "Sorveteria",
+	bar: "Bar", hairdresser: "Salão de beleza", beauty: "Estética", butcher: "Açougue", convenience: "Mercadinho",
+	supermarket: "Mercado", greengrocer: "Hortifruti", clothes: "Loja de roupas", shoes: "Loja de calçados",
+	pet: "Pet shop", florist: "Floricultura", hardware: "Loja de ferragens", laundry: "Lavanderia", tailor: "Costureira",
+	confectionery: "Doceria", optician: "Ótica", car_repair: "Oficina", bicycle: "Bicicletaria", books: "Livraria",
+	stationery: "Papelaria", gift: "Loja de presentes", mobile_phone: "Loja de celular", kiosk: "Banca",
+	photo: "Estúdio de fotografia", photographer: "Fotógrafo", pastry: "Confeitaria", deli: "Delicatessen",
+	beverages: "Bebidas", alcohol: "Adega", cosmetics: "Cosméticos", jewelry: "Joalheria", furniture: "Móveis",
+	electronics: "Eletrônicos", variety_store: "Loja de variedades", dry_cleaning: "Lavanderia", copyshop: "Copiadora",
+	shoemaker: "Sapateiro", locksmith: "Chaveiro", tattoo: "Estúdio de tatuagem", massage: "Massagem",
+	sports: "Artigos esportivos", toys: "Brinquedos", music: "Loja de música", tobacco: "Tabacaria", nutrition_supplements: "Suplementos",
+};
+
+const osmLabel = (tag?: string) => (tag ? (OSM_LABELS[tag] ?? tag.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())) : undefined);
+
+/** Haversine, meters. */
+export function distance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+	const rad = Math.PI / 180;
+	const a =
+		Math.sin(((lat2 - lat1) * rad) / 2) ** 2 +
+		Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lon2 - lon1) * rad) / 2) ** 2;
+	return Math.round(2 * 6_371_000 * Math.asin(Math.sqrt(a)));
+}
+
+export const formatDistance = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
+
+/** WhatsApp limit for an image caption. */
+export const CAPTION_MAX = 1024;
+
+/**
+ * One business as one WhatsApp message: title (name · distance, category) and its raio-x
+ * (identity, site, Instagram, reviews, opportunity). The raio-x's own title line is
+ * replaced by ours. Cut to fit a caption: the longest sections lose bullets from the
+ * end first; the opportunity is never cut.
+ */
+export function card(b: Business, i: number, raio: string, max = CAPTION_MAX): string {
+	const head = [`*${i + 1}. ${b.name}* · ${formatDistance(b.distanceM)}`, b.category].filter(Boolean).join("\n");
+	const blocks = [[head], ...raio.split("\n\n").slice(1).map((s) => s.split("\n"))];
+	const text = () => blocks.map((x) => x.join("\n")).join("\n\n");
+	while (text().length > max) {
+		const cuttable = blocks.slice(1, -1).filter((x) => x.length > 2); // keep each heading + 1 bullet
+		if (!cuttable.length) return `${text().slice(0, max - 1)}…`;
+		cuttable.reduce((a, x) => (x.join("").length > a.join("").length ? x : a)).pop();
+	}
+	return text();
+}
+
+// What counts as "a place someone typed" in a Places text search: geography, not a business.
+const GEO_TYPES = new Set([
+	"postal_code", "street_address", "premise", "subpremise", "route", "neighborhood", "sublocality",
+	"sublocality_level_1", "sublocality_level_2", "locality", "administrative_area_level_2", "administrative_area_level_3",
+]);
+
+/** A CEP anywhere in the text: "18111160", "18111-160", "18.111-160". */
+export const cepIn = (text: string) => /\b(\d{2})\.?(\d{3})-?(\d{3})\b/.exec(text)?.slice(1).join("");
+
+/**
+ * A typed CEP, address or neighbourhood → coordinates (Places Text Search, ~350ms).
+ * Only geographic results count: "quero ajudar uma padaria" finds a bakery, not a place.
+ * Needs GOOGLE_PLACES_API_KEY; undefined when there's none, nothing geographic, or on failure.
+ */
+export async function geocodeText(
+	env: { GOOGLE_PLACES_API_KEY?: string },
+	text: string,
+): Promise<{ latitude: number; longitude: number; address: string } | undefined> {
+	if (!env.GOOGLE_PLACES_API_KEY) return;
+	const cep = cepIn(text);
+	const query = cep
+		? `${cep.slice(0, 5)}-${cep.slice(5)}`
+		: text
+				.trim()
+				.replace(/^(eu\s+)?(moro|estou|t[oô]|fico|sou|trabalho)\s+(em|no|na|de|do|da|perto d[oae])\s+/i, "")
+				.replace(/^(no |na )?bairro\s+(d[oae]\s+)?/i, "");
+	if (query.length < 3 || query.length > 120) return;
+	try {
+		const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+			method: "POST",
+			signal: AbortSignal.timeout(5_000),
+			headers: {
+				"content-type": "application/json",
+				"x-goog-api-key": env.GOOGLE_PLACES_API_KEY,
+				"x-goog-fieldmask": "places.location,places.types,places.formattedAddress",
+			},
+			body: JSON.stringify({ textQuery: query, languageCode: "pt-BR", regionCode: "BR", pageSize: 1 }),
+		});
+		if (!res.ok) throw new Error(`places text ${res.status}: ${(await res.text()).slice(0, 200)}`);
+		const p = ((await res.json()) as { places?: any[] }).places?.[0];
+		if (!p?.location || !(p.types ?? []).some((t: string) => GEO_TYPES.has(t))) return;
+		// "R. das Flôres, 10 - Padre Miguel, Rio de Janeiro - RJ, 21725-294": what the greeting shows back.
+		return { latitude: p.location.latitude, longitude: p.location.longitude, address: (p.formattedAddress ?? "").replace(/, Brasil$/, "") };
+	} catch (err) {
+		console.error("geocode failed", { err: String(err) });
+	}
+}

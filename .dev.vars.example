@@ -3,3 +3,12 @@ TYXTER_API_KEY=tx_sandbox_...
 TYXTER_WEBHOOK_SIGNING_SECRET=whsec_...
 # openssl rand -hex 32
 MCP_AUTH_TOKEN=
+# Without it the agent just echoes.
+OPENROUTER_API_KEY=
+# Optional, defaults to anthropic/claude-opus-5.5
+# OPENROUTER_MODEL=
+# Agent playground at http://localhost:8787/dev (never set in production)
+DEV_CHAT=1
+# Nearby businesses with photos/ratings (Places API (New)). Without it: OpenStreetMap, no photos.
+GOOGLE_PLACES_API_KEY=
+ABACATEPAY_API_KEY=

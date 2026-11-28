@@ -1,0 +1,50 @@
+import type { Env } from "./db.ts";
+
+// OpenRouter model id; override with the OPENROUTER_MODEL var without a code change.
+export const DEFAULT_MODEL = "anthropic/claude-opus-5.5";
+const ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
+
+/** OpenAI-style content: text, or text + images by URL (vision). */
+export type ChatMessage = {
+	role: "system" | "user" | "assistant";
+	content: string | ({ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } })[];
+};
+
+/** One OpenRouter chat completion. Runs inside waitUntil (~30s after the ack), so one try with a hard deadline. */
+export async function complete(
+	env: Env,
+	messages: ChatMessage[],
+	{
+		maxTokens = 2048,
+		timeoutMs = 25_000,
+		model,
+		plugins,
+	}: {
+		maxTokens?: number;
+		timeoutMs?: number;
+		model?: string; // default: OPENROUTER_MODEL or DEFAULT_MODEL
+		plugins?: { id: string; [k: string]: unknown }[]; // e.g. [{ id: "web" }]: OpenRouter web search
+	} = {},
+): Promise<string | null> {
+	const res = await fetch(ENDPOINT, {
+		method: "POST",
+		signal: AbortSignal.timeout(timeoutMs),
+		headers: {
+			authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+			"content-type": "application/json",
+			"http-referer": "https://heroidobairro.com.br", // app attribution on openrouter.ai
+			"x-title": "Heroi do Bairro",
+		},
+		body: JSON.stringify({
+			model: model || env.OPENROUTER_MODEL || DEFAULT_MODEL,
+			max_tokens: maxTokens,
+			reasoning: { effort: "low" }, // chat: low latency
+			...(plugins ? { plugins } : {}),
+			messages,
+		}),
+	});
+	if (!res.ok) throw new Error(`openrouter ${res.status}: ${(await res.text()).slice(0, 300)}`);
+
+	const data = (await res.json()) as { choices?: { message?: { content?: string | null } }[] };
+	return data.choices?.[0]?.message?.content?.trim() || null;
+}

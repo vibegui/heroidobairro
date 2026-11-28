@@ -1,0 +1,162 @@
+import { afterEach, expect, mock, test } from "bun:test";
+import type { Message } from "../src/db.ts";
+import { card } from "../src/places.ts";
+import { asText, coordinates, type Outbound, PICK_ONE, pickList, reply, SEARCHING_DONE } from "../src/reply.ts";
+
+const realFetch = globalThis.fetch;
+afterEach(() => {
+	globalThis.fetch = realFetch;
+});
+
+const env = { DB: {} as any, TYXTER_PHONE_NUMBER_ID: "cm_phone" };
+/** reply() with the sends collected. */
+const run = async (...args: Parameters<typeof reply> extends [infer A, infer B, infer C, any] ? [A, B, C] : never) => {
+	const out: Outbound[] = [];
+	await reply(...args, async (m) => void out.push(m));
+	return out;
+};
+const msg = (id: number, direction: "in" | "out", text: string): Message => ({ id, contact: "+55", direction, text, at: id });
+
+test("reply: echoes without OPENROUTER_API_KEY", async () => {
+	expect(await run(env, "oi", [msg(1, "in", "oi")])).toEqual([{ text: "Recebi: oi" }]);
+});
+
+test("reply: calls OpenRouter with the conversation as turns", async () => {
+	let sent: any;
+	let headers: Headers | undefined;
+	globalThis.fetch = mock(async (url: any, init: any) => {
+		expect(String(url)).toBe("https://openrouter.ai/api/v1/chat/completions");
+		headers = new Headers(init.headers);
+		sent = JSON.parse(init.body);
+		return Response.json({ choices: [{ message: { role: "assistant", content: "  Bora! Qual negócio?  " } }] });
+	}) as any;
+
+	const history = [msg(1, "out", "template de boas-vindas"), msg(2, "in", "oi"), msg(3, "out", "Oi!"), msg(4, "in", "quero ajudar"), msg(5, "in", "a padaria")];
+	expect(await run({ ...env, OPENROUTER_API_KEY: "sk-or-test" }, "a padaria", history)).toEqual([{ text: "Bora! Qual negócio?" }]);
+	expect(headers?.get("authorization")).toBe("Bearer sk-or-test");
+	expect(sent.model).toBe("anthropic/claude-opus-5.5");
+	expect(sent.messages[0].role).toBe("system");
+	expect(sent.messages.slice(1)).toEqual([
+		{ role: "user", content: "oi" },
+		{ role: "assistant", content: "Oi!" },
+		{ role: "user", content: "quero ajudar\na padaria" },
+	]);
+});
+
+test("reply: OPENROUTER_MODEL overrides, HTTP errors throw", async () => {
+	let model = "";
+	globalThis.fetch = mock(async (_url: any, init: any) => {
+		model = JSON.parse(init.body).model;
+		return new Response("rate limited", { status: 429 });
+	}) as any;
+	const e = { ...env, OPENROUTER_API_KEY: "k", OPENROUTER_MODEL: "anthropic/claude-sonnet-5.5" };
+	await expect(run(e, "oi", [msg(1, "in", "oi")])).rejects.toThrow("openrouter 429");
+	expect(model).toBe("anthropic/claude-sonnet-5.5");
+});
+
+test("reply: a location greets, then one card per business (photo + title + raio-x): 5 fetched, 3 shown, photos first", async () => {
+	const loc = "[localização enviada: Tijuca, Rio de Janeiro · Rua X · -22.92490, -43.23110]";
+	expect(coordinates(loc)).toEqual({ latitude: -22.9249, longitude: -43.2311 });
+	expect(coordinates("oi")).toBeUndefined();
+
+	const place = (i: number, extra: object = {}) => ({
+		displayName: { text: `Negócio ${i}` },
+		primaryTypeDisplayName: { text: "Padaria" },
+		location: { latitude: -22.9249 + i * 0.001, longitude: -43.2311 },
+		rating: 4.5,
+		userRatingCount: 10 * i,
+		photos: [{ name: `places/p${i}/photos/f${i}` }],
+		...extra,
+	});
+	const media: string[] = [];
+	globalThis.fetch = mock(async (url: any, init: any) => {
+		const u = String(url);
+		if (u === "https://places.googleapis.com/v1/places:searchNearby") {
+			expect(new Headers(init.headers).get("x-goog-api-key")).toBe("g-key");
+			// #1 has a website, so it ranks last and falls out of the 5; #3 has no photo, so it loses its spot.
+			return Response.json({ places: [place(1, { websiteUri: "https://x" }), place(2), place(3, { photos: undefined }), place(4), place(5), place(6)] });
+		}
+		if (u.includes("/media?")) {
+			media.push(u.split("/")[5]);
+			return Response.json({ photoUri: `https://lh3.googleusercontent.com/${u.split("/")[5]}` });
+		}
+		return Response.json({});
+	}) as any;
+
+	const out = await run({ ...env, GOOGLE_PLACES_API_KEY: "g-key" }, loc, [msg(1, "in", loc)]);
+	expect(media.sort()).toEqual(["p2", "p4", "p5", "p6"]); // photos for the top 5 (p3 has none)
+	expect(out[0]).toEqual({ text: `Recebi: ${loc}` }); // echo greeting: no OPENROUTER_API_KEY
+	expect(out[1]).toEqual({ text: SEARCHING_DONE });
+	const cards = out.slice(2, -1);
+	expect(cards.map((m) => ("image" in m ? m.image : ""))).toEqual([
+		"https://lh3.googleusercontent.com/p2",
+		"https://lh3.googleusercontent.com/p4",
+		"https://lh3.googleusercontent.com/p5",
+	]);
+	expect(cards.map((m) => asText(m).split("\n")[0])).toEqual(["*1. Negócio 2* · 220 m", "*2. Negócio 4* · 450 m", "*3. Negócio 5* · 560 m"]);
+	const first = asText(cards[0]);
+	expect(first).toStartWith("*1. Negócio 2* · 220 m\nPadaria\n\n🎨 *Identidade visual*");
+	expect(first).toContain("⭐ *Avaliações*\n- 4,5 (20 avaliações)");
+	expect(first).toContain("👉 *Oportunidade*");
+	expect(out.at(-1)).toEqual({
+		list: {
+			body: PICK_ONE,
+			button: "Escolher negócio",
+			rows: [
+				{ id: "negocio:1", title: "1. Negócio 2", description: "Padaria · 220 m" },
+				{ id: "negocio:2", title: "2. Negócio 4", description: "Padaria · 450 m" },
+				{ id: "negocio:3", title: "3. Negócio 5", description: "Padaria · 560 m" },
+			],
+		},
+	});
+	expect(JSON.stringify(out)).not.toContain("g-key"); // the key never reaches WhatsApp
+});
+
+test("card: fits a WhatsApp caption by trimming the longest sections, never the opportunity", () => {
+	const b = { name: "Padaria", category: "Padaria", distanceM: 120 };
+	const long = (n: number) => Array.from({ length: n }, (_, k) => `- tópico ${k} ${"x".repeat(60)}`).join("\n");
+	const raio = ["*1. Padaria*", `🎨 *Identidade visual*\n${long(3)}`, `🌐 *Site*\n${long(3)}`, `📸 *Instagram*\n${long(2)}`, `⭐ *Avaliações*\n${long(3)}`, "👉 *Oportunidade*\n- *Site*: falta um"].join("\n\n");
+	expect(card(b, 0, raio, Infinity)).toBe(raio.replace("*1. Padaria*", "*1. Padaria* · 120 m\nPadaria"));
+	const cut = card(b, 0, raio, 600);
+	expect(cut.length).toBeLessThanOrEqual(600);
+	expect(cut).toEndWith("👉 *Oportunidade*\n- *Site*: falta um");
+	for (const h of ["🎨 *Identidade visual*\n- tópico 0", "🌐 *Site*\n- tópico 0", "📸 *Instagram*\n- tópico 0", "⭐ *Avaliações*\n- tópico 0"]) expect(cut).toContain(h);
+});
+
+test("pick list: 24-char titles cut with …, history text keeps the options", () => {
+	const m = pickList([{ name: "Restaurante Quintal do Sabor da Tijuca", category: "Restaurante self-service", distanceM: 20 }]);
+	expect(m).toEqual({
+		list: { body: PICK_ONE, button: "Escolher negócio", rows: [{ id: "negocio:1", title: "1. Restaurante Quintal…", description: "Restaurante self-service · 20 m" }] },
+	});
+	expect(asText(m)).toBe(`${PICK_ONE}\n1. Restaurante Quintal…`);
+});
+
+test("reply: a typed CEP runs the same flow as a shared location", async () => {
+	let greetingAsked = "";
+	globalThis.fetch = mock(async (url: any, init: any) => {
+		const u = String(url);
+		if (u.endsWith("places:searchText")) return Response.json({ places: [{ location: { latitude: -23.5366, longitude: -47.4417 }, types: ["postal_code"], formattedAddress: "R. Florêncio Vasques - Vila Vasques, Votorantim - SP, 18111-160, Brasil" }] });
+		if (u.startsWith("https://nominatim")) return Response.json({ address: { suburb: "Vila Vasques", city: "Votorantim", state: "São Paulo", road: "Rua Florêncio Vasques" } });
+		if (u.endsWith("places:searchNearby")) return Response.json({ places: [{ displayName: { text: "Padaria Vasques" }, location: { latitude: -23.537, longitude: -47.4417 } }] });
+		if (u.startsWith("https://openrouter.ai")) {
+			const body = JSON.parse(init.body);
+			if (!body.plugins && body.messages[0].content.startsWith("Você é o assistente")) greetingAsked = body.messages.at(-1).content;
+			return Response.json({ choices: [{ message: { content: "Que legal, você está na Vila Vasques! Vou procurar 🔎" } }] });
+		}
+		return Response.json({});
+	}) as any;
+	const e = { ...env, OPENROUTER_API_KEY: "k", GOOGLE_PLACES_API_KEY: "g" };
+	const out = await run(e, "18111160", [msg(1, "out", "Me manda sua localização"), msg(2, "in", "18111160")]);
+	expect(greetingAsked).toBe("[localização digitada: R. Florêncio Vasques - Vila Vasques, Votorantim - SP, 18111-160 · -23.53660, -47.44170]");
+	expect(out[1]).toEqual({ text: SEARCHING_DONE });
+	expect(asText(out[2]).split("\n")[0]).toBe("*1. Padaria Vasques* · 40 m");
+
+	// After a search, typed text isn't taken as a new place (only a CEP would be).
+	let searched = false;
+	globalThis.fetch = mock(async (url: any) => {
+		if (String(url).includes("places.googleapis.com")) searched = true;
+		return Response.json({ choices: [{ message: { content: "Show!" } }] });
+	}) as any;
+	await run(e, "a padaria", [msg(1, "in", "18111160"), msg(2, "out", SEARCHING_DONE), msg(3, "in", "a padaria")]);
+	expect(searched).toBe(false);
+});

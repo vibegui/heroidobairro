@@ -1,10 +1,155 @@
-import type { Message } from "./db.ts";
+import type { Env, Message } from "./db.ts";
+import { complete } from "./llm.ts";
+import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, searchNearby } from "./places.ts";
+import { raioX } from "./raiox.ts";
+import type { ListRow } from "./tyxter.ts";
+
+export { DEFAULT_MODEL } from "./llm.ts";
+
+// Frozen: anything volatile (dates, names) goes in the messages, so the prefix caches.
+const SYSTEM = `Você é o assistente do Herói do Bairro no WhatsApp (heroidobairro.com.br).
+O herói NÃO é você: o herói é a pessoa que está conversando com você. Ela usa IA pra resolver o problema de um comércio do bairro (padaria, salão, oficina, mercadinho) e chega na loja com a solução pronta. Você é quem dá os superpoderes. Nunca diga "eu sou o Herói do Bairro"; fale do herói sempre como a pessoa ("você vira o herói do seu bairro").
+
+Você ajuda a pessoa a escolher um negócio do bairro, entender o que falta pra ele e montar a solução em uma de 4 vertentes:
+1. Identidade visual: logo, cores e tipografia.
+2. Site: no ar, com endereço, horário, fotos e WhatsApp.
+3. Posts para redes sociais: arte e legenda prontas pra semana.
+4. Sistema interno: nasce do que os clientes reclamam no Google (demora vira sistema de pedidos, horário vira agenda).
+
+Primeira mensagem da conversa: dê boas-vindas e convide a pessoa a virar o herói, no espírito de "Seja bem-vindo! Quer se tornar o herói do seu bairro?". Explique em uma frase o que isso significa e já peça a localização (abaixo). Curto: no máximo 3 parágrafos curtos mais os passos.
+
+Primeiro passo, sempre: antes de falar de qualquer negócio, peça a localização da pessoa.
+- Na primeira resposta da conversa (ou enquanto ainda não tiver a localização), peça pra ele mandar a localização pelo WhatsApp: tocar no 📎 (clipe), escolher "Localização" e enviar a localização atual.
+- Se ele preferir não mandar, aceite o CEP, o endereço ou o bairro e a cidade digitados: o sistema tenta achar o lugar e, quando acha, você recebe "[localização digitada: …]".
+- Só diga que vai procurar negócios quando receber "[localização enviada: …]" ou "[localização digitada: …]". Se a pessoa digitou algo e não veio esse marcador, o sistema não achou o lugar: diga isso e peça o CEP ou a localização pelo 📎. Nunca diga "vou procurar" sem o marcador, porque nenhuma busca acontece.
+- A localização chega como uma mensagem "[localização enviada: bairro, cidade, UF · rua · lat, lng]" (ou "[localização digitada: endereço achado · lat, lng]", quando a pessoa digitou CEP, endereço ou bairro e o sistema achou o lugar).
+- Na localização digitada, a saudação diz o lugar achado, com rua e número se houver, bairro e cidade (sem UF nem CEP), ex.: "Achei a Rua das Flores, 10, em Padre Miguel, Rio de Janeiro! 🎉 Vou procurar alguns negócios aí por perto 🔎". Num CEP: "Achei o CEP 18111-160, na Vila Vasques, em Votorantim! …". E termina com "Se não for aí, me manda o CEP." Endereço sem cidade pode ter caído na cidade errada. Responda só com uma ou duas frases: celebre onde a pessoa está, pelo nome do bairro, e diga que vai procurar alguns negócios ali perto. Ex.: "Que legal, você está na Tijuca! 🎉 Vou procurar alguns negócios aí por perto 🔎". Sem pergunta e sem listar nada: o sistema manda a lista logo em seguida. Nunca repita as coordenadas. Se vier "[localização enviada, mas não deu pra ler as coordenadas]", peça o bairro e a cidade por texto.
+- Os negócios aparecem no histórico como mensagens suas: primeiro "Achei uns negócios aqui perto…", depois uma mensagem por negócio (até 3), com foto, o título ("*1. Nome* · 180 m") e o raio-x dele (🎨 identidade visual, 🌐 site, 📸 Instagram, ⭐ avaliações, 👉 oportunidade). Depois vem "Qual desses você quer ajudar?".
+- A escolha chega como "[escolheu o negócio 3: 3. KiSucos]" (toque na lista do WhatsApp), ou digitada pelo número ou nome. Quando a pessoa escolher, confirme o negócio e a oportunidade do raio-x dele em uma ou duas frases, e diga que o próximo passo é montar a solução, que vem já já. Se ela escrever antes do raio-x chegar, diga que você está estudando esses negócios e já volta.
+- Nunca invente oportunidades, nem nomes, notas ou dados de negócios que não estejam no histórico.
+
+Como responder:
+- Português do Brasil, tom de conversa de WhatsApp: curto, direto, caloroso. Uma ideia por mensagem, no máximo uns 5 parágrafos curtos.
+- Formatação do WhatsApp: *negrito*, _itálico_, listas com "-" ou números. Nada de títulos com #, tabelas ou links em markdown.
+- Faça uma pergunta por vez quando faltar informação (nome do negócio, bairro, o que o dono reclama).
+- Prometa o primeiro passo, nunca renda garantida.
+- Nada no ar vai pro público sem o "sim" do dono do negócio. Lembre a pessoa disso quando for publicar.
+- Se não souber algo do negócio, pergunte. Não invente endereço, horário, avaliação ou telefone.`;
+
+/** One WhatsApp message to send: text, or an image with a caption. */
+export type Outbound =
+	| { text: string }
+	| { image: string; caption: string }
+	| { list: { body: string; button: string; rows: ListRow[] } };
+
+/** What goes into the history for a message: images keep the caption, lists the question and the options. */
+export function asText(m: Outbound): string {
+	if ("image" in m) return m.caption;
+	if ("list" in m) return [m.list.body, ...m.list.rows.map((r) => r.title)].join("\n"); // titles carry the number
+	return m.text;
+}
+
+export const SEARCHING_DONE = "Achei uns negócios aqui perto! Vou ver as oportunidades de cada um 🔍";
+/** What conversations from before the merged cards have in their history instead. */
+const SEARCHED_BEFORE = "Agora vou explorar oportunidades para essas empresas. 🔍";
+export const PICK_ONE = "Qual desses você quer ajudar? 👇";
+export const PICK_BUTTON = "Escolher negócio";
+
+/** The closing question as a WhatsApp list: tap to pick (row id `negocio:<n>`, see tyxter.replyText). */
+export function pickList(found: Business[]): Outbound {
+	const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+	return {
+		list: {
+			body: PICK_ONE,
+			button: PICK_BUTTON,
+			rows: found.map((b, i) => ({
+				id: `negocio:${i + 1}`,
+				title: cut(`${i + 1}. ${b.name}`, 24),
+				description: cut([b.category, formatDistance(b.distanceM)].filter(Boolean).join(" · "), 72),
+			})),
+		},
+	};
+}
+
+/** Delivers one message (WhatsApp send, or the playground's list). Called one at a time, in order. */
+export type Send = (m: Outbound) => Promise<void>;
 
 /**
  * THE agent. Given the inbound text and the conversation so far (oldest first,
- * including this message), return what to send back — or null to stay silent.
- * Placeholder echo; swap in an LLM call here.
+ * including this message), send the replies through `send`, in order (none = silent).
+ * A location (see location.ts) also runs the nearby search and the raio-x of each business,
+ * one message per business: photo + title + raio-x.
  */
-export async function reply(text: string, _history: Message[]): Promise<string | null> {
-	return `Recebi: ${text}`;
+export async function reply(env: Env, text: string, history: Message[], send: Send): Promise<void> {
+	let at = coordinates(text);
+	// Typed instead of shared: a CEP at any time; an address or neighbourhood only while
+	// we're still waiting for the first location (later, "3" or "a padaria" aren't places).
+	const waiting = !history.some((m) => (m.direction === "in" && coordinates(m.text)) || (m.direction === "out" && (m.text === SEARCHING_DONE || m.text === SEARCHED_BEFORE)));
+	if (!at && (cepIn(text) || waiting)) {
+		const typed = await geocodeText(env, text);
+		if (typed) {
+			at = typed;
+			// The agent gets the address Google matched, so the greeting says where it searched
+			// (a street without a city can land in the wrong one; a CEP fixes it).
+			const raw = text;
+			text = `[localização digitada: ${typed.address} · ${typed.latitude.toFixed(5)}, ${typed.longitude.toFixed(5)}]`;
+			const last = history.at(-1);
+			if (last?.direction === "in" && last.text === raw) history = [...history.slice(0, -1), { ...last, text }];
+		}
+	}
+	if (!at) {
+		const answer = await chat(env, text, history);
+		if (answer) await send({ text: answer });
+		return;
+	}
+
+	// The greeting and the search run together; the list goes right after the greeting.
+	const [greeting, found] = await Promise.all([
+		chat(env, text, history),
+		searchNearby(env, at.latitude, at.longitude).catch((err) => {
+			console.error("nearby search failed", { err: String(err) });
+			return null;
+		}),
+	]);
+	if (greeting) await send({ text: greeting });
+	if (!found) return send({ text: "Opa, a busca de negócios falhou agora. Me manda a localização de novo daqui a pouco?" });
+	if (!found.length) return send({ text: "Não achei comércio pertinho daí. Quer mandar outra localização?" });
+
+	// Raio-x of all of them starts now, in parallel; each goes out as one card (photo +
+	// title + raio-x) as soon as it and the ones before it are ready, in order.
+	const raios = found.map((b, i) => raioX(env, b, i));
+	await send({ text: SEARCHING_DONE });
+	for (const [i, b] of found.entries()) {
+		const raio = await raios[i];
+		await send(b.photoUrl ? { image: b.photoUrl, caption: card(b, i, raio, CAPTION_MAX) } : { text: card(b, i, raio, Infinity) });
+	}
+	await send(pickList(found));
+}
+
+/** `[localização enviada: … · -22.92490, -43.23110]` → coordinates (format from location.ts). */
+export function coordinates(text: string): { latitude: number; longitude: number } | undefined {
+	const m = /^\[localização (?:enviada|digitada):.*?(-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?)\]$/s.exec(text.trim());
+	return m ? { latitude: Number(m[1]), longitude: Number(m[2]) } : undefined;
+}
+
+/** One model turn over the conversation. Without OPENROUTER_API_KEY it echoes, so dev and tests run offline. */
+async function chat(env: Env, text: string, history: Message[]): Promise<string | null> {
+	if (!env.OPENROUTER_API_KEY) return `Recebi: ${text}`;
+	return complete(env, [{ role: "system", content: SYSTEM }, ...toTurns(history, text)]);
+}
+
+type Turn = { role: "user" | "assistant"; content: string };
+
+/** D1 rows → chat turns: starts with the user, consecutive same-role rows merged. */
+function toTurns(history: Message[], text: string): Turn[] {
+	const turns: Turn[] = [];
+	for (const m of history) {
+		const role = m.direction === "in" ? "user" : "assistant";
+		const last = turns.at(-1);
+		if (!last && role === "assistant") continue; // e.g. a template we sent first
+		if (last?.role === role) last.content += `\n${m.text}`;
+		else turns.push({ role, content: m.text });
+	}
+	if (turns.at(-1)?.role !== "user") turns.push({ role: "user", content: text });
+	return turns;
 }

@@ -1,31 +1,7 @@
-import { Database } from "bun:sqlite";
 import { afterEach, expect, mock, test } from "bun:test";
 import app from "../src/index.ts";
-import { verifySignature } from "../src/tyxter.ts";
-
-const SECRET = "whsec_test";
-
-/** Just enough of D1 over bun:sqlite for our queries. */
-function fakeD1() {
-	const db = new Database(":memory:");
-	const prepare = (sql: string) => {
-		let args: any[] = [];
-		const stmt = {
-			bind: (...a: any[]) => ((args = a), stmt),
-			run: async () => ({ meta: { changes: db.prepare(sql).run(...args).changes } }),
-			all: async () => ({ results: db.prepare(sql).all(...args) }),
-		};
-		return stmt;
-	};
-	return { prepare, batch: async (stmts: any[]) => Promise.all(stmts.map((s) => s.run())), raw: db } as any;
-}
-
-async function sign(body: string, ts = Math.floor(Date.now() / 1000)) {
-	const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-	const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${ts}.${body}`));
-	const hex = [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
-	return new Headers({ "tyxter-webhook-id": "evt_1", "tyxter-webhook-timestamp": String(ts), "tyxter-webhook-signature": hex });
-}
+import { verifySignature, waitDispatched } from "../src/tyxter.ts";
+import { fakeD1, SECRET, sign } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -90,5 +66,17 @@ test("webhook: verify, store, reply, dedupe", async () => {
 		);
 	expect((await mcp()).status).toBe(401);
 	const list = (await (await mcp("t0k")).json()) as any;
-	expect(list.result.tools.map((t: any) => t.name).sort()).toEqual(["get_conversation", "list_conversations", "send_message"]);
+	expect(list.result.tools.map((t: any) => t.name).sort()).toEqual(["abacatepay", "generate_site", "get_conversation", "get_site", "list_conversations", "payments_overview", "send_message", "status", "tyxter"]);
+});
+
+test("waitDispatched: polls until the message leaves the queue, bounded", async () => {
+	const env = { TYXTER_API_KEY: "tx_sandbox_x" };
+	const seq = ["accepted", "queued", "sent"];
+	let gets = 0;
+	globalThis.fetch = mock(async () => new Response(JSON.stringify({ status: seq[Math.min(gets++, 2)] }))) as any;
+	expect(await waitDispatched(env, "m1", 1000, 1)).toBe("sent");
+	expect(gets).toBe(3);
+
+	globalThis.fetch = mock(async () => new Response(JSON.stringify({ status: "queued" }))) as any;
+	expect(await waitDispatched(env, "m2", 30, 5)).toBe("queued"); // gives up, caller sends anyway
 });

@@ -44,18 +44,105 @@ export async function tyxter<T = unknown>(
 	return json as T;
 }
 
+let senderCache = "";
+/** The sending number: TYXTER_PHONE_NUMBER_ID, or else the project's first active number (cached per isolate). */
+export async function senderId(env: Parameters<typeof tyxter>[0] & { TYXTER_PHONE_NUMBER_ID?: string }): Promise<string> {
+	if (env.TYXTER_PHONE_NUMBER_ID) return env.TYXTER_PHONE_NUMBER_ID;
+	if (senderCache) return senderCache;
+	const { data } = await tyxter<{ data: { id: string; status: string }[] }>(env, "GET", "/v1/phone-numbers");
+	senderCache = data.find((n) => n.status === "active")?.id ?? "";
+	if (!senderCache) throw new TyxterError(0, "no_active_number", "no active phone number in this Tyxter project");
+	return senderCache;
+}
+
 /** Free-form text: only valid inside the 24h window opened by an inbound message. */
-export const sendText = (
-	env: Parameters<typeof tyxter>[0] & { TYXTER_PHONE_NUMBER_ID: string },
+export const sendText = async (
+	env: Parameters<typeof tyxter>[0] & { TYXTER_PHONE_NUMBER_ID?: string },
 	to: string,
 	text: string,
 ) =>
 	tyxter<{ id: string }>(env, "POST", "/v1/messages", {
 		channel: "whatsapp",
-		sender: { type: "whatsapp_phone_number", id: env.TYXTER_PHONE_NUMBER_ID },
+		sender: { type: "whatsapp_phone_number", id: await senderId(env) },
 		recipient: { type: "phone_e164", id: to },
 		message: { type: "text", text: { body: text } },
 	});
+
+/** Image by public URL (message.media.link), with an optional caption. Same 24h window rule. */
+export const sendImage = async (
+	env: Parameters<typeof tyxter>[0] & { TYXTER_PHONE_NUMBER_ID?: string },
+	to: string,
+	link: string,
+	caption?: string,
+) =>
+	tyxter<{ id: string }>(env, "POST", "/v1/messages", {
+		channel: "whatsapp",
+		sender: { type: "whatsapp_phone_number", id: await senderId(env) },
+		recipient: { type: "phone_e164", id: to },
+		message: { type: "media", media: { kind: "image", link, ...(caption ? { caption } : {}) } },
+	});
+
+/** One option of a WhatsApp list message (Meta limits: title ≤ 24, description ≤ 72, id ≤ 200). */
+export interface ListRow {
+	id: string;
+	title: string;
+	description?: string;
+}
+
+/**
+ * Interactive list: a button that opens up to 10 options; the tap comes back as
+ * message.received with content.interactive.list_reply { id, title }. WhatsApp
+ * Cloud API has no polls; this is the closest thing. Same 24h window rule.
+ */
+export const sendList = async (
+	env: Parameters<typeof tyxter>[0] & { TYXTER_PHONE_NUMBER_ID?: string },
+	to: string,
+	body: string,
+	button: string,
+	rows: ListRow[],
+) =>
+	tyxter<{ id: string }>(env, "POST", "/v1/messages", {
+		channel: "whatsapp",
+		sender: { type: "whatsapp_phone_number", id: await senderId(env) },
+		recipient: { type: "phone_e164", id: to },
+		message: {
+			type: "interactive",
+			interactive: {
+				type: "list",
+				body: { text: body.slice(0, 1024) },
+				action: {
+					button: button.slice(0, 20),
+					sections: [{ rows: rows.slice(0, 10).map((r) => ({ id: r.id.slice(0, 200), title: r.title.slice(0, 24), ...(r.description ? { description: r.description.slice(0, 72) } : {}) })) }],
+				},
+			},
+		},
+	});
+
+const PENDING = new Set(["accepted", "queued", "pending", "sending", "processing"]);
+
+/**
+ * POST /v1/messages only enqueues; Tyxter dispatches on its own, and an image
+ * (Meta downloads the link first) can overtake an earlier one. To keep a burst
+ * in order, wait until the previous message left the queue before sending the
+ * next. Bounded: past `timeoutMs` it gives up waiting and the caller moves on.
+ */
+export async function waitDispatched(
+	env: Parameters<typeof tyxter>[0],
+	messageId: string,
+	timeoutMs = 6000,
+	stepMs = 400,
+): Promise<string> {
+	const deadline = Date.now() + timeoutMs;
+	let status = "";
+	while (Date.now() < deadline) {
+		status = await tyxter<{ status?: string }>(env, "GET", `/v1/messages/${encodeURIComponent(messageId)}`)
+			.then((m) => m.status ?? "")
+			.catch(() => "");
+		if (status && !PENDING.has(status)) return status;
+		await new Promise((r) => setTimeout(r, stepMs));
+	}
+	return status || "timeout";
+}
 
 /** Marks read + shows typing indicator (~25s). */
 export const markRead = (env: Parameters<typeof tyxter>[0], messageId: string) =>
@@ -71,6 +158,17 @@ export function toE164(id: string): string {
 	return /^\d{8,15}$/.test(t) ? `+${t}` : t;
 }
 
+/**
+ * A list/button tap as the agent reads it. Our business list uses ids
+ * `negocio:<n>` (reply.ts), so the agent gets the number even though WhatsApp
+ * cuts the title at 24 characters.
+ */
+export function replyText(r?: { id?: string; title?: string }): string | undefined {
+	if (!r) return;
+	const n = /^negocio:(\d+)$/.exec(r.id ?? "")?.[1];
+	return n ? `[escolheu o negócio ${n}: ${r.title ?? ""}]` : `[${r.title ?? r.id ?? "interactive"}]`;
+}
+
 /** Text of an inbound `message.received`; placeholders for non-text content. */
 export function inboundText(content: any): string {
 	switch (content?.type) {
@@ -80,7 +178,7 @@ export function inboundText(content: any): string {
 			return content.media?.caption?.trim() || `[${content.media?.voice ? "voice" : (content.media?.kind ?? "media")}]`;
 		case "interactive": {
 			const i = content.interactive;
-			return `[${i?.button_reply?.title ?? i?.list_reply?.title ?? "interactive"}]`;
+			return replyText(i?.list_reply ?? i?.button_reply) ?? "[interactive]";
 		}
 		default:
 			return `[${content?.type ?? "unknown"}]`;

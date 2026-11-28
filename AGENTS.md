@@ -4,18 +4,27 @@ Herói do Bairro (heroidobairro.com.br): WhatsApp agent built at Builders Day Ri
 One Cloudflare Worker (Hono + D1). Inbound WhatsApp via Tyxter, admin as an MCP App.
 
 ## Map
-- `src/index.ts` — routes: `GET /`, `GET /health`, `POST /tyxter/webhook`, `/mcp` (token-gated)
-- `src/reply.ts` — **the agent**: `reply(text, history)`. Echo placeholder; swap in the LLM here.
+- `src/index.ts` — routes: `GET /` (landing via ASSETS, or a generated site on `<slug>.` hosts), `GET /s/:slug`, `GET /health`, `POST /tyxter/webhook`, `/mcp` (gated by `src/auth.ts`)
+- `src/auth.ts` — `/mcp` auth: deco.chat's `X-Vibebook-Identity` JWT (EdDSA, JWKS at chat.decocms.com, `aud` = this request's origin+path, email must be in the `ADMIN_EMAILS` var), else `MCP_AUTH_TOKEN`
+- `src/reply.ts` — **the agent**: `reply(env, text, history, send)`: sends `Outbound` (text, image+caption or WhatsApp list) one at a time, in order. A location (shared, or typed: a CEP any time; an address/neighbourhood while none came yet, via `places.geocodeText`, geographic results only) runs: greeting ∥ nearby search → "achei uns negócios…" → one card per business, photo + title + raio-x as the caption (`places.card`, cut to 1024 chars; parallel, ~9s) → "qual desses?" as an interactive list (the Cloud API has no polls); a tap comes back as `[escolheu o negócio N: …]` (`tyxter.replyText`), and a refused list goes out as text. OpenRouter chat completions (default `anthropic/claude-opus-5.5`, override with `OPENROUTER_MODEL`), plain `fetch`; echoes when `OPENROUTER_API_KEY` is unset.
+- `src/dev.ts` — `/dev` playground: chat with `reply()` in the browser, no WhatsApp. 404 unless `DEV_CHAT=1` and the host is localhost
+- `src/location.ts` — WhatsApp location: Tyxter sends it as `unknown`/`location`; coordinates come from `GET /v1/messages/{id}`, reverse geocoded with Nominatim into `[localização enviada: bairro, cidade · rua · lat, lng]` for the agent
+- `src/places.ts` — nearby businesses for a location: Google Places (New) with `GOOGLE_PLACES_API_KEY` (photo via `skipHttpRedirect`, no key in the URL), else OpenStreetMap Overpass (mirrors raced). ranks no website first, then closest; photos for the top 5, shows 3, the ones with a photo first
+- `src/raiox.ts` — raio-x of each nearby business: 🎨 identity (Google photos → vision), 🌐 site (classified none/social/booking/delivery/own, own ones fetched), 📸 Instagram (handle from the site link or page; else OpenRouter web search with Haiku 5.5, marked "achado na busca"), ⭐ reviews (Google's 5 samples) → 👉 the strongest of the 4 fronts. Facts in code, the model returns bullets as JSON, the layout (bold heading + bullets, blank line between) is ours; plain fallback without the model
+- `src/llm.ts` — `complete()`: one OpenRouter chat completion (text or images by URL). Thinking counts against `max_tokens`: don't go below ~2000
 - `src/tyxter.ts` — Tyxter client (`sendText`, `markRead`), signature verify, E.164 fix
 - `src/db.ts` — D1 schema (`ensureSchema`, `CREATE TABLE IF NOT EXISTS`) + queries
-- `src/mcp.ts` — MCP server (stateless Streamable HTTP): `list_conversations`, `get_conversation`, `send_message`, and the `ui://heroidobairro/admin` HTML (hand-rolled MCP Apps postMessage bridge)
+- `src/mcp.ts` — MCP server (stateless Streamable HTTP): `list_conversations`, `get_conversation`, `send_message`, `tyxter`, `abacatepay` (generic `/v2/` call), `payments_overview`, `status`, `generate_site`, `get_site`, and the `ui://heroidobairro/admin` resource
+- `src/admin-ui.ts` — the admin MCP App (tabs Conversas / Pagamentos / Status; hand-rolled postMessage bridge, no external JS)
+- `src/abacatepay.ts` — AbacatePay v2 client + `paymentsOverview` (products, checkouts, PIX transparents)
+- `src/site/` — **site generator**. `sections/*.tsx` is the library: Header, Hero, Services, About, Gallery, Reviews, LocationHours, Cta, Footer, each with a `variant` enum prop (3–5 layouts; one block per type so switching layout in the Site Editor keeps the content), `Props` + JSDoc for blocks-cli, and its own `css` export using only theme variables (a test enforces no color literals). `Custom.tsx` {html, css} is the escape hatch: HTML sanitized with HTMLRewriter (no script/handlers/style attrs/non-Maps iframes), CSS scoped and stripped of color literals/url/@import. `render.ts`: theme object → CSS custom properties once (`normalizeTheme` fixes contrast/fonts/radius), page block → static HTML, no JS, `noindex` + "não oficial" ribbon while preview. `generate.ts`: `generateAndPublish(env, business, {slug?, origin?})` → ONE OpenRouter call picks sections, order, variants and theme tokens and writes the copy; facts (phone, address, hours, photos, rating, quotes) come only from the input; offline template per category when there is no key or the call fails. R2 `SITES`: `sites/<slug>/{pages-home.json,index.html}`, served at `<slug>.heroidobairro.com.br` and `/s/<slug>`. MCP: `generate_site`, `get_site`
 - `scripts/tyxter-setup.ts` — list numbers/endpoints, register `<worker>/tyxter/webhook`
 
 ## Run
 ```sh
 bun install
 cp .dev.vars.example .dev.vars   # fill in
-bun run dev                      # http://localhost:8787 (local D1)
+bun run dev                      # http://localhost:8787 (local D1); /dev = agent playground
 bun run check && bun test        # both must stay green
 ```
 
@@ -24,14 +33,19 @@ bun run check && bun test        # both must stay green
 bunx wrangler d1 create builders-day-2026          # paste database_id into wrangler.jsonc
 bunx wrangler secret put TYXTER_API_KEY
 bunx wrangler secret put MCP_AUTH_TOKEN             # openssl rand -hex 32
+bunx wrangler secret put OPENROUTER_API_KEY
+bunx wrangler secret put GOOGLE_PLACES_API_KEY      # optional: photos + ratings in the nearby search
+bunx wrangler secret put ABACATEPAY_API_KEY         # Pagamentos tab
+bunx wrangler r2 bucket create heroidobairro-sites   # generated sites
 bun run deploy
 TYXTER_API_KEY=... bun run tyxter:setup https://builders-day-2026.<sub>.workers.dev
 bunx wrangler secret put TYXTER_WEBHOOK_SIGNING_SECRET   # value printed once by the step above
 ```
-Schema is created on first request. Connect the MCP in deco.chat with
-`https://<worker>/mcp?token=<MCP_AUTH_TOKEN>` (or `Authorization: Bearer`).
+Schema is created on first request. Connect the MCP in deco.chat with plain `https://heroidobairro.com.br/mcp`:
+its identity JWT authenticates anyone listed in `ADMIN_EMAILS` (wrangler.jsonc vars). Other clients:
+`?token=<MCP_AUTH_TOKEN>`, `Authorization: Bearer` or `x-mcp-auth`.
 
 ## Rules
-- Secrets never in git or logs. `/mcp` fails closed without `MCP_AUTH_TOKEN`; the webhook fails closed without the signing secret.
+- Secrets never in git or logs. `/mcp` fails closed (no valid JWT for an admin email and no `MCP_AUTH_TOKEN` match → 401); the webhook fails closed without the signing secret.
 - Webhook acks fast and works in `waitUntil` (Tyxter: 10s deadline, at-least-once, 20 failures disable the endpoint). Dedupe is by envelope id in `webhook_events`.
 - Free-form sends only work inside the 24h window after the contact's last inbound message.

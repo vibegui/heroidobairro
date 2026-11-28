@@ -2,9 +2,19 @@ export interface Env {
 	DB: D1Database;
 	TYXTER_API_KEY?: string;
 	TYXTER_WEBHOOK_SIGNING_SECRET?: string;
-	TYXTER_PHONE_NUMBER_ID: string;
+	TYXTER_PHONE_NUMBER_ID?: string;
 	TYXTER_API_BASE_URL?: string;
 	MCP_AUTH_TOKEN?: string;
+	OPENROUTER_API_KEY?: string;
+	OPENROUTER_MODEL?: string;
+	DEV_CHAT?: string;
+	GOOGLE_PLACES_API_KEY?: string;
+	ADMIN_EMAILS?: string;
+	ABACATEPAY_API_KEY?: string;
+	/** Generated sites (src/site): sites/<slug>/pages-home.json + index.html. */
+	SITES?: R2Bucket;
+	/** public/ (the landing), for `/` once the Worker runs first there. */
+	ASSETS?: Fetcher;
 }
 
 export interface Message {
@@ -15,11 +25,13 @@ export interface Message {
 	at: number;
 }
 
-let schemaReady: Promise<unknown> | undefined;
+const schemaReady = new WeakMap<D1Database, Promise<unknown>>();
 
-/** Once per isolate. `CREATE ... IF NOT EXISTS` until migrations actually hurt. */
+/** Once per database per isolate. `CREATE ... IF NOT EXISTS` until migrations actually hurt. */
 export function ensureSchema(db: D1Database) {
-	schemaReady ??= db
+	let ready = schemaReady.get(db);
+	if (ready) return ready;
+	ready = db
 		.batch(
 			[
 				`CREATE TABLE IF NOT EXISTS contacts (phone TEXT PRIMARY KEY, name TEXT, last_at INTEGER NOT NULL)`,
@@ -30,10 +42,11 @@ export function ensureSchema(db: D1Database) {
 			].map((sql) => db.prepare(sql)),
 		)
 		.catch((err) => {
-			schemaReady = undefined;
+			schemaReady.delete(db);
 			throw err;
 		});
-	return schemaReady;
+	schemaReady.set(db, ready);
+	return ready;
 }
 
 /** True the first time an id is seen, false on a redelivery. */
