@@ -1,6 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import app from "../src/index.ts";
-import { generateAndPublish, generatePage, type SiteInput, slugify, template } from "../src/site/generate.ts";
+import { assemble, generateAndPublish, generatePage, type SiteInput, slugify, template, tidy } from "../src/site/generate.ts";
 import { FIXTURES } from "../src/site/fixtures.ts";
 import { openStatus } from "../src/site/hours.ts";
 import { labPage, VARIANTS as LAB_VARIANTS } from "../src/site/lab.ts";
@@ -44,7 +44,7 @@ test("render: sections in order, unknown skipped, noindex + ribbon while preview
 	expect(html).toContain("https://wa.me/5521998765432?text=");
 	expect(html).toContain("R$ 50");
 	expect(html).toContain("Playfair+Display");
-	expect(html).toContain("Prévia feita por um Herói do Bairro · não oficial");
+	expect(html).toContain("Prévia · não é o site oficial da loja");
 	expect(html).not.toContain("ignored");
 	expect(html.indexOf("Seu cabelo")).toBeLessThan(html.indexOf("Escova"));
 	expect(html).toContain("--radius:28px"); // clamped
@@ -273,4 +273,24 @@ test("lab: every fixture renders whole and per section in every variant; gated",
 	}
 	const res = await app.fetch(new Request("https://heroidobairro.com.br/lab/componentes"), { DB: {} } as any, { waitUntil() {}, passThroughOnException() {} } as any);
 	expect(res.status).toBe(401);
+});
+
+test("model copy: no em dash, ~, arrows or emoji; sentence-long section titles fall back", () => {
+	expect(tidy("Pão quente — direto do forno 🥖")).toBe("Pão quente. Direto do forno");
+	expect(tidy("Pronto em ~20 min")).toBe("Pronto em cerca de 20 min");
+	expect(tidy("Peça → retire")).toBe("Peça, retire");
+	expect(tidy("Das 8–18h")).toBe("Das 8–18h");
+	const page = assemble({ name: "Bar do Zé", address: "Rua A, 1", whatsapp: "21999998888", phone: "21999998888" } as SiteInput, {
+		sections: [{ __resolveType: "site/sections/Services.tsx", title: "O que sai da nossa cozinha pra sua mesa", items: [{ title: "Pastel — de carne" }] }],
+	});
+	const sv = page.sections.find((s) => s.__resolveType === "site/sections/Services.tsx") as any;
+	expect(sv.title).toBeUndefined();
+	expect(sv.items[0].title).toBe("Pastel. De carne");
+});
+
+test("template copy: no rhetorical questions, exclamations or em dashes", () => {
+	for (const category of ["Bar", "Padaria", "Restaurante", "Salão de beleza", "Oficina", "Papelaria"]) {
+		const text = JSON.stringify(template({ name: "Loja Teste", category, neighborhood: "Méier", address: "Rua A, 1", whatsapp: "21999998888" } as SiteInput).sections);
+		expect(text).not.toMatch(/[?!—~→]/);
+	}
 });

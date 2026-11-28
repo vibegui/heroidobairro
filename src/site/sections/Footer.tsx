@@ -63,7 +63,7 @@ export default function Footer({ variant = "dark", name, tagline, address, phone
 			</p>
 			{preview && (
 				<p class="hb-ribbon">
-					<a href="https://heroidobairro.com.br">Prévia feita por um Herói do Bairro · não oficial</a>
+					<a href="https://heroidobairro.com.br">Prévia · não é o site oficial da loja. Feita no Herói do Bairro</a>
 				</p>
 			)}
 		</footer>

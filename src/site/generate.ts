@@ -78,12 +78,30 @@ const COPY: Record<Name, Schema> = {
 
 const EMOJI_RE = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]/gu;
 
+const ARROW_RE = /\s*(?:[\u2190-\u21FF\u27F0-\u27FF\u2900-\u297F\u2B00-\u2BFF]|->|=>)\s*/gu;
+
+/** Strip the tells of generated copy: emoji (they render differently on every phone and read as
+ * template), em dashes (a clause break becomes a period, an aside a comma), "~" and arrows. */
+export function tidy(v: string): string {
+	return v
+		.replace(EMOJI_RE, "")
+		.replace(ARROW_RE, ", ")
+		.replace(/~\s*(?=\d)/g, "cerca de ")
+		.replace(/~/g, "")
+		.replace(/\s+[—–]\s+([^—–]+?)\s+[—–]\s+/g, ", $1, ")
+		.replace(/\s*—\s*$/g, "")
+		.replace(/([^\s.!?:,])\s+[—–]\s+(\S)/g, (_, a: string, b: string) => `${a}. ${b.toUpperCase()}`)
+		.replace(/\s*—\s*/g, ", ")
+		.replace(/[ \t]{2,}/g, " ")
+		.replace(/^[,\s]+|[,\s]+$/g, "")
+		.replace(/,\s*([.,])/g, "$1");
+}
+
 /** Drop unknown keys and wrong types; undefined when a required field is missing. */
 function clean(v: unknown, s: Schema): unknown {
 	if (s.type === "string") {
 		if (typeof v !== "string" || (s.enum && !s.enum.includes(v))) return undefined;
-		// Model copy never carries emoji (they render differently on every phone and read as template).
-		const t = s.enum ? v : v.replace(EMOJI_RE, "").replace(/[ \t]{2,}/g, " ").trim();
+		const t = s.enum || s === long ? v.trim() : tidy(v);
 		return t ? t.slice(0, s.max ?? 600) : undefined;
 	}
 	if (s.type === "number") return typeof v === "number" && Number.isFinite(v) ? v : undefined;
@@ -190,6 +208,8 @@ export function assemble(input: SiteInput, draft: Draft): Page {
 		if (!copy && n === "Hero") copy = { title: f.name, ...(clean(from, obj({ variant: (COPY.Hero as any).properties.variant })) as object) };
 		if (!copy) return null; // Services/About/Cta/Custom without content
 		if (!f.whatsapp) delete copy.ctaLabel; // button labels are written for WhatsApp
+		// Section titles are labels ("Cardápio", "Onde fica"); a sentence falls back to the section default.
+		if (n !== "Hero" && n !== "Cta" && typeof copy.title === "string" && copy.title.split(/\s+/).length > 4) delete copy.title;
 		const props = Object.fromEntries(Object.entries({ ...copy, ...fact }).filter(([, v]) => v !== undefined && v !== null));
 		return { __resolveType: type(n), ...props };
 	};
@@ -249,6 +269,8 @@ type Kind = {
 	highlights: string[];
 	cta: string;
 	ctaLabel: string;
+	menu?: boolean; // Services titled "Cardápio" whatever the layout
+	aboutTitle?: string;
 };
 const KINDS: Kind[] = [
 	{
@@ -268,9 +290,11 @@ const KINDS: Kind[] = [
 			{ title: "Petiscos", description: "Pastel, bolinho e porção pra dividir." },
 			{ title: "Jogo na TV", description: "Os jogos do campeonato, com som." },
 		],
-		about: "Mesa na calçada, garçom que lembra o seu pedido e cerveja no ponto.\n\nVem no fim do expediente ou no domingo de jogo.",
+		about: "Mesa na calçada e cerveja no ponto.\n\nDá pra vir no fim do expediente ou no domingo de jogo.",
 		highlights: ["Mesa na calçada", "Cerveja no ponto"],
-		cta: "A mesa tá esperando",
+		cta: "Reserve a mesa pelo WhatsApp",
+		menu: true,
+		aboutTitle: "O bar",
 		ctaLabel: "Reservar mesa",
 	},
 	{
@@ -284,7 +308,7 @@ const KINDS: Kind[] = [
 			{ Header: "simple", Hero: "split", Services: "list", About: "split", Gallery: "mosaic", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
 			{ Header: "centered", Hero: "photo", Services: "menu", About: "centered", Gallery: "grid", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "light" },
 		],
-		title: () => "Fresquinho desde cedo",
+		title: () => "Pão quente saindo o dia todo",
 		services: [
 			{ title: "Do forno", description: "Pão e salgado saindo ao longo do dia." },
 			{ title: "Café no balcão", description: "Coado ou expresso, com pão na chapa." },
@@ -294,6 +318,7 @@ const KINDS: Kind[] = [
 		highlights: ["Feito aqui", "Encomenda pelo WhatsApp"],
 		cta: "Encomende pelo WhatsApp",
 		ctaLabel: "Encomendar",
+		menu: true,
 	},
 	{
 		re: /restaur|pizz|cantina|trattoria|bistr|lanch|hamburg|açaí|acai|comida|food|sushi|churrasc|quiosque/i,
@@ -312,10 +337,11 @@ const KINDS: Kind[] = [
 			{ title: "Para levar", description: "Peça pelo WhatsApp e retire no balcão." },
 			{ title: "Entrega no bairro", description: "Combine o pedido pelo WhatsApp." },
 		],
-		about: "Cozinha aberta, ingrediente comprado no dia e prato servido quente.\n\nPeça pelo WhatsApp ou venha sentar.",
+		about: "Prato feito na hora e servido quente.\n\nPeça pelo WhatsApp ou venha sentar.",
 		highlights: ["Feito na hora", "Para levar"],
-		cta: "Bateu fome? Peça agora",
+		cta: "Peça pelo WhatsApp e retire no balcão",
 		ctaLabel: "Pedir no WhatsApp",
+		menu: true,
 	},
 	{
 		re: /sal[aã]o|barb|beleza|estética|estetica|manicure|unha|cabel|hair|nail|beauty|spa|massag|sobrancelh/i,
@@ -328,16 +354,16 @@ const KINDS: Kind[] = [
 			{ Header: "centered", Hero: "split", Services: "list", About: "centered", Gallery: "strip", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "light" },
 			{ Header: "simple", Hero: "photo", Services: "cards", About: "split", Gallery: "grid", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
 		],
-		title: () => "Hora marcada, sem correria",
+		title: () => "Corte e cor com hora marcada",
 		services: [
-			{ title: "Corte", description: "Com quem entende do seu cabelo." },
-			{ title: "Cor e tratamento", description: "Avaliação antes, resultado combinado." },
+			{ title: "Corte", description: "Com lavagem e finalização." },
+			{ title: "Cor e tratamento", description: "A gente avalia o cabelo antes de começar." },
 			{ title: "Horário marcado", description: "Agende pelo WhatsApp." },
 		],
-		about: "Atendimento com hora marcada, sem pressa e sem fila.\n\nMande uma mensagem e escolha o melhor horário.",
+		about: "Atendimento com hora marcada, sem fila.\n\nMande uma mensagem e escolha o horário.",
 		highlights: ["Hora marcada", "Sem fila"],
-		cta: "Marque seu horário",
-		ctaLabel: "Agendar",
+		cta: "Marque seu horário pelo WhatsApp",
+		ctaLabel: "Agendar horário",
 	},
 	{
 		re: /oficina|mec[aâ]n|auto|car\b|bicicl|moto|pneu|borrach|chave|conserto|repair|elétric|eletric|ferrag|assist|celular|inform/i,
@@ -352,13 +378,14 @@ const KINDS: Kind[] = [
 		],
 		title: () => "Conserto com preço combinado antes",
 		services: [
-			{ title: "Diagnóstico", description: "A gente olha, explica e só faz o que precisa." },
+			{ title: "Diagnóstico", description: "A gente olha e explica antes de mexer." },
 			{ title: "Conserto", description: "Prazo combinado na hora." },
 			{ title: "Orçamento pelo WhatsApp", description: "Mande uma foto do problema." },
 		],
 		about: "Serviço explicado antes de começar e preço combinado na hora.\n\nMande uma foto pelo WhatsApp e receba o orçamento.",
-		highlights: ["Preço antes", "Prazo combinado", "Explica tudo"],
-		cta: "Mande uma foto do problema",
+		highlights: ["Orçamento antes", "Prazo combinado"],
+		cta: "Mande uma foto do problema pelo WhatsApp",
+		aboutTitle: "A oficina",
 		ctaLabel: "Pedir orçamento",
 	},
 ];
@@ -375,13 +402,14 @@ const SHOP: Kind = {
 	],
 	title: (n, where) => `${n}${where}`,
 	services: [
-		{ title: "Atendimento no balcão", description: "Venha conhecer de perto." },
-		{ title: "Pedido pelo WhatsApp", description: "Pergunte antes de vir." },
+		{ title: "Atendimento no balcão", description: "Pode vir olhar com calma." },
+		{ title: "Pedido pelo WhatsApp", description: "Pergunte se tem antes de vir." },
 		{ title: "Entrega no bairro", description: "Combine pelo WhatsApp." },
 	],
-	about: "Um comércio do bairro, atendido por quem mora perto.\n\nPergunte pelo WhatsApp antes de vir.",
-	highlights: ["Do bairro"],
-	cta: "Fale com a gente",
+	about: "Loja do bairro, com atendimento no balcão.\n\nPergunte pelo WhatsApp se tem o que você procura.",
+	highlights: ["Atende no balcão"],
+	cta: "Fale com a gente pelo WhatsApp",
+	aboutTitle: "A loja",
 	ctaLabel: "Chamar no WhatsApp",
 };
 
@@ -409,11 +437,10 @@ export function template(input: SiteInput): Page {
 			block("Hero", {
 				eyebrow: [input.category, input.neighborhood].filter(Boolean).join(" · "),
 				title: k === SHOP ? input.name : k.title(input.name, where),
-				subtitle: where ? `${input.name}${where}.` : undefined,
 				ctaLabel: k.ctaLabel,
 			}),
-			block("Services", { items: k.services.map((x) => ({ title: say(x.title), description: say(x.description) })) }),
-			block("About", { text: say(k.about), highlights: k.highlights }),
+			block("Services", { ...(k.menu && { title: "Cardápio" }), items: k.services.map((x) => ({ title: say(x.title), description: say(x.description) })) }),
+			block("About", { ...(k.aboutTitle && { title: k.aboutTitle }), text: say(k.about), highlights: k.highlights }),
 			block("Gallery"),
 			block("Reviews"),
 			block("Cta", { title: say(k.cta), ctaLabel: k.ctaLabel }),
@@ -465,15 +492,18 @@ Variantes:
 
 Telefone, WhatsApp, endereço, horários, fotos, nota e depoimentos o sistema preenche a partir dos dados: NÃO escreva esses campos. Seção sem os dados que precisa é descartada.
 
-Como escrever:
-- Português do Brasil falado, direto, como o dono falaria com um cliente no balcão. Nada de travessão, nada de frase de efeito, nada de "experiência", "qualidade", "excelência", "paixão", "o melhor da região".
-- Título do Hero: até 7 palavras, concreto (o que tem ali, a que horas, pra quem). Ruim: "Sabor que encanta". Bom: "Pão quentinho desde as seis".
+Como escrever (o texto é o que mais denuncia site feito por IA; leia em voz alta antes de devolver):
+- Português do Brasil falado, como o dono fala com o cliente no balcão. Frase curta, fato concreto.
+- Títulos de seção: curtos e funcionais, até 3 palavras, dizendo o que a seção é. Use: "Cardápio", "Serviços", "A casa" (ou "A padaria", "O salão"), "Fotos", "Avaliações", "Onde fica", "Horário", "Fale com a gente". Título com mais de 4 palavras é descartado.
+- Título do Hero: até 7 palavras, a coisa concreta que o negócio faz bem, dito como o dono diria. Ruim: "Sabor que encanta". Ruim: "Seu horário, sem pressa". Bom: "Pão quente saindo o dia todo". Bom: "Corte e cor com hora marcada".
+- subtitle do Hero: uma frase com fatos dos dados (o que vende, pra quem, como pedir). Sem adjetivo vazio. Ruim: "Uma experiência única de sabor e tradição". Bom: "Pastel, chope e porção pra dividir, na esquina da praça".
 - eyebrow do Hero: o tipo de negócio e o bairro (ex.: "Padaria · Méier"). Nas outras seções, não escreva eyebrow.
-- Não use emoji em nenhum texto, nem como ícone, nem enfeite.
+- Proibido: travessão (—), "~", setas (→), emoji (nem como ícone ou enfeite), ponto de exclamação, pergunta retórica ("Bateu fome?"), frase espelhada ("Não é só X, é Y"; "Avaliação antes, resultado combinado"), trio de adjetivos ("fresco, caseiro e gostoso"), inglês no meio da frase, e as palavras "experiência", "qualidade", "excelência", "paixão", "carinho", "tradição", "o melhor da região".
+- Botões (ctaLabel): verbo e objeto, como "Pedir no WhatsApp", "Reservar mesa", "Encomendar bolo", "Agendar horário", "Pedir orçamento", "Ligar", "Como chegar".
+- Cta: title é uma instrução com fato ("Bolo pra sábado: encomende até quinta"), não uma pergunta nem um slogan.
 - Services: 3 a 6 itens reais pro tipo de negócio, com descrição de uma linha. Preço só se estiver nos dados.
 - About: 2 parágrafos curtos (separe com \\n\\n). Nunca invente história, ano de fundação, nomes, prêmios ou números.
 - highlights: até 4, de 1 a 3 palavras, sem fato inventado.
-- ctaLabel: texto curto do botão de WhatsApp com o verbo certo (Reservar, Encomendar, Agendar, Pedir orçamento).
 - Ritmo: alterne seções claras e coloridas; não repita a variante de Cta.`;
 
 /**
