@@ -1,6 +1,7 @@
 // Raio-x of one nearby business across the 4 fronts: visual identity (Google
-// photos, read by the model), website (classified + fetched), Instagram (handle
-// only: from the site link or page, else a web search) and Google reviews (up to 5 samples).
+// photos + the Instagram profile picture and newest posts, read by the model), website (classified +
+// fetched), Instagram (handle from the site link or page, else a web search; then the profile via
+// Apify: followers, posts, how recent) and Google reviews (up to 5 samples).
 // Facts are gathered in code; the model only writes the bullets (JSON), the layout is ours.
 
 import type { Env } from "./db.ts";
@@ -74,10 +75,88 @@ export async function checkSite(url?: string): Promise<{ site: Site; instagram?:
 }
 
 /** Where the handle came from: the business's own site (sure) or a web search (likely, worth checking). */
-export interface Instagram {
+export interface Instagram extends InstagramProfile {
 	handle: string;
 	via: "site" | "busca";
 }
+
+/** The profile as Apify's instagram-profile-scraper reads it (Instagram blocks Cloudflare's IPs, so we can't ourselves). */
+export interface InstagramProfile {
+	followers?: number;
+	posts?: number;
+	private?: boolean;
+	lastPostDays?: number; // days since the newest post
+	postsLast30d?: number; // among the latest 12
+	photo?: string; // profile picture, usually the logo (data: URL once downloaded)
+	postImages?: string[]; // covers of the 2 newest posts (data: URLs once downloaded)
+}
+
+const DAY = 86_400_000;
+
+/** One item of the actor's dataset → our profile. Undefined for "not found" items and the like. */
+export function fromApify(item: any, now = Date.now()): InstagramProfile | undefined {
+	if (!item || typeof item.username !== "string" || item.error) return;
+	const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+	const latest = (Array.isArray(item.latestPosts) ? item.latestPosts : [])
+		.map((p: any) => ({ at: Date.parse(p?.timestamp), img: typeof p?.displayUrl === "string" ? p.displayUrl : undefined }))
+		.filter((p: { at: number }) => Number.isFinite(p.at))
+		.sort((a: { at: number }, b: { at: number }) => b.at - a.at); // pinned posts come first in the feed, not newest
+	const pic = item.profilePicUrlHD || item.profilePicUrl;
+	return {
+		followers: num(item.followersCount),
+		posts: num(item.postsCount),
+		private: item.private === true || undefined,
+		lastPostDays: latest.length ? Math.max(0, Math.floor((now - latest[0].at) / DAY)) : undefined,
+		postsLast30d: latest.length ? latest.filter((p: { at: number }) => now - p.at <= 30 * DAY).length : undefined,
+		photo: typeof pic === "string" ? pic : undefined,
+		postImages: latest.flatMap((p: { img?: string }) => (p.img ? [p.img] : [])).slice(0, 2),
+	};
+}
+
+const APIFY_ACTOR = "apify~instagram-profile-scraper"; // ~US$ 0,0026 per profile
+
+/**
+ * The public profile via Apify (APIFY_API_TOKEN), its images downloaded here so the model never
+ * has to fetch a URL it might not reach (that would fail the whole raio-x). Best effort:
+ * undefined without a token, on a missing profile, a timeout or any failure.
+ */
+export async function instagramProfile(env: Env, handle: string): Promise<InstagramProfile | undefined> {
+	if (!env.APIFY_API_TOKEN) return;
+	try {
+		const res = await fetch(`https://api.apify.com/v2/acts/${APIFY_ACTOR}/run-sync-get-dataset-items?timeout=20&maxTotalChargeUsd=0.01`, {
+			method: "POST",
+			headers: { authorization: `Bearer ${env.APIFY_API_TOKEN}`, "content-type": "application/json" },
+			body: JSON.stringify({ usernames: [handle] }),
+			signal: AbortSignal.timeout(25_000),
+		});
+		if (!res.ok) throw new Error(`apify ${res.status}`);
+		const items = await res.json();
+		const profile = fromApify(Array.isArray(items) ? items[0] : undefined);
+		if (!profile) return;
+		const [photo, ...posts] = await Promise.all([profile.photo, ...(profile.postImages ?? [])].map((u) => (u ? dataUrl(u) : undefined)));
+		return { ...profile, photo, postImages: posts.filter((u): u is string => !!u) };
+	} catch (err) {
+		console.error("instagram profile failed", { handle, err: String(err) });
+	}
+}
+
+async function dataUrl(url: string): Promise<string | undefined> {
+	try {
+		const res = await fetch(url, { signal: AbortSignal.timeout(4_000) });
+		const type = res.headers.get("content-type") ?? "";
+		if (!res.ok || !/^image\/(jpeg|png|webp)/.test(type)) return;
+		const bytes = new Uint8Array(await res.arrayBuffer());
+		if (bytes.length > 1_500_000) return;
+		let bin = "";
+		for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+		return `data:${type.split(";")[0]};base64,${btoa(bin)}`;
+	} catch {
+		return;
+	}
+}
+
+const thousands = (n: number) =>
+	n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(".0", "").replace(".", ",")} mi` : n >= 1e4 ? `${Math.round(n / 1e3)} mil` : n.toLocaleString("pt-BR");
 
 // Cheap and fast: it only has to pick a URL out of search results.
 const SEARCH_MODEL = "anthropic/claude-haiku-5.5";
@@ -109,8 +188,29 @@ export async function findInstagram(env: Env, b: Business): Promise<string | und
 	}
 }
 
-const instagramBullets = (ig?: Instagram) =>
-	!ig ? ["não encontrado"] : ig.via === "site" ? [`@${ig.handle}`, "link no site do negócio"] : [`@${ig.handle}`, "achado na busca na web, vale conferir"];
+function instagramBullets(ig?: Instagram): string[] {
+	if (!ig) return ["não encontrado"];
+	const counts = [
+		ig.followers !== undefined && `${thousands(ig.followers)} seguidores`,
+		ig.posts !== undefined && `${thousands(ig.posts)} post${ig.posts === 1 ? "" : "s"}`,
+	].filter(Boolean);
+	const recency = ig.private
+		? "perfil fechado"
+		: ig.lastPostDays === undefined
+			? undefined
+			: ig.lastPostDays === 0
+				? "postou hoje"
+				: `último post há ${ig.lastPostDays} dia${ig.lastPostDays > 1 ? "s" : ""}`;
+	return [
+		`@${ig.handle}`,
+		...(counts.length ? [counts.join(" · ")] : []),
+		...(recency ? [recency] : []),
+		ig.via === "site" ? "link no site do negócio" : "achado na busca na web, vale conferir",
+	];
+}
+
+/** Profile read and quiet for a month (or nothing posted): Posts is the case. */
+const stale = (ig: Instagram) => ig.posts === 0 || (ig.lastPostDays ?? 0) > 30;
 
 /** Low-rated samples (≤ 3★): what clients complain about. */
 const complaints = (b: Business) => (b.reviewSamples ?? []).filter((r) => r.rating <= 3);
@@ -138,6 +238,7 @@ export function plainRaioX(b: Business, i: number, site: Site, instagram?: Insta
 	const photos = b.photoCount
 		? [`${b.photoCount} fotos no Google`, b.ownerPhotos ? `${b.ownerPhotos} ${b.ownerPhotos > 1 ? "postadas" : "postada"} pelo próprio negócio` : "todas de clientes"]
 		: ["sem fotos no Google"];
+	if (instagram?.photo) photos.push("tem foto de perfil no Instagram");
 	const bad = complaints(b);
 	const reviews = b.rating
 		? [
@@ -152,6 +253,8 @@ export function plainRaioX(b: Business, i: number, site: Site, instagram?: Insta
 				? ["Sistema interno", "resolver o que os clientes reclamam"]
 				: !instagram
 					? ["Posts", "o negócio não aparece no Instagram"]
+					: stale(instagram)
+						? ["Posts", "o Instagram está parado há mais de um mês"]
 					: ["Identidade visual", "padronizar logo e cores"];
 	return raioXText(i, b.name, [
 		["🎨", "Identidade visual", photos],
@@ -168,16 +271,16 @@ export function raioXText(i: number, name: string, sections: [emoji: string, tit
 }
 
 const PROMPT = `Você faz o raio-x de um comércio de bairro para o herói, a pessoa que vai ajudar esse negócio com IA.
-Recebe fatos coletados (site, Instagram, nota e avaliações do Google) e algumas fotos do negócio no Google.
+Recebe fatos coletados (site, Instagram, nota e avaliações do Google), algumas fotos do negócio no Google e, quando houver, imagens do Instagram (as últimas, descritas em instagram.imagens nos fatos).
 
 Responda em JSON, nada antes nem depois:
 {"identidade": [...], "site": [...], "avaliacoes": [...], "oportunidade": {"vertente": "...", "porque": "..."}}
 
 Cada lista tem de 1 a 3 tópicos curtos (até 10 palavras cada), sem ponto final:
-- identidade: o que as fotos mostram de logo, letreiro, fachada, cores e embalagem. Concreto. Sem fotos, diga isso.
+- identidade: o que as fotos mostram de logo, letreiro, fachada, cores e embalagem. Concreto. Com imagens do Instagram, diga se a foto de perfil é um logo e se ela e os posts mantêm o letreiro e as cores da loja (ou se são genéricos, borrados, cada um de um jeito). Sem fotos, diga isso.
 - site: o fato do site, sem contradizer os fatos (ex.: "não tem site", "só telefone e horário no Google").
 - avaliacoes: primeiro "nota (quantidade avaliações)", depois "elogiam: ..." e "reclamam: ..." (das avaliações dadas; omita o que não houver).
-- oportunidade: a vertente é UMA de "Identidade visual", "Site", "Posts", "Sistema interno", a de caso mais forte; "porque" em até 15 palavras. O Instagram está nos fatos (perfil e origem; não sabemos a frequência de posts): sem perfil, Posts é um caso forte.
+- oportunidade: a vertente é UMA de "Identidade visual", "Site", "Posts", "Sistema interno", a de caso mais forte; "porque" em até 15 palavras. O Instagram está nos fatos (perfil, origem e, quando lido, seguidores, posts, dias desde o último post, posts nos últimos 30 dias): sem perfil, ou parado há mais de um mês, Posts é um caso forte.
 
 Regras: só use os fatos e o que está visível nas fotos. Não invente nomes, números, posts nem reclamações. Português do Brasil, direto, decimais com vírgula (4,6).`;
 
@@ -209,16 +312,28 @@ export async function raioX(env: Env, b: Business, i: number): Promise<string> {
 	const early = b.website ? undefined : findInstagram(env, b);
 	const { site, instagram: onSite } = await checkSite(b.website);
 	const found = onSite ?? (await (early ?? findInstagram(env, b)));
-	const instagram: Instagram | undefined = found ? { handle: found, via: onSite ? "site" : "busca" } : undefined;
+	const instagram: Instagram | undefined = found ? { handle: found, via: onSite ? "site" : "busca", ...(await instagramProfile(env, found)) } : undefined;
 	if (!env.OPENROUTER_API_KEY) return plainRaioX(b, i, site, instagram);
 
+	const igImages = [instagram?.photo, ...(instagram?.postImages ?? [])].filter((u): u is string => !!u);
 	const facts = {
 		numero: i + 1,
 		nome: b.name,
 		categoria: b.category,
 		distancia_m: b.distanceM,
 		site: { resumo: siteLine(site), ...site },
-		instagram: instagram ? { perfil: `@${instagram.handle}`, origem: instagram.via === "site" ? "site do negócio" : "busca na web" } : null,
+		instagram: instagram
+			? {
+					perfil: `@${instagram.handle}`,
+					origem: instagram.via === "site" ? "site do negócio" : "busca na web",
+					seguidores: instagram.followers ?? null,
+					posts: instagram.posts ?? null,
+					perfil_fechado: instagram.private ?? false,
+					dias_desde_o_ultimo_post: instagram.lastPostDays ?? null,
+					posts_ultimos_30_dias: instagram.postsLast30d ?? null,
+					imagens: igImages.length ? `as ${igImages.length} últimas imagens: ${[instagram.photo && "foto de perfil", ...(instagram.postImages ?? []).map((_, k) => `capa do ${k + 1}º post mais recente`)].filter(Boolean).join(", ")}` : null,
+				}
+			: null,
 		fotos_no_google: b.photoCount ?? 0,
 		fotos_postadas_pelo_dono: b.ownerPhotos ?? 0,
 		nota: b.rating ?? null,
@@ -233,7 +348,7 @@ export async function raioX(env: Env, b: Business, i: number): Promise<string> {
 			role: "user",
 			content: [
 				{ type: "text", text: JSON.stringify(facts) },
-				...(b.photos ?? []).slice(0, 3).map((url) => ({ type: "image_url" as const, image_url: { url } })),
+				...[...(b.photos ?? []).slice(0, 3), ...igImages].map((url) => ({ type: "image_url" as const, image_url: { url } })),
 			],
 		},
 	];
