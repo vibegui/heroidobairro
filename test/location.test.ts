@@ -72,7 +72,7 @@ test("webhook: location → message read + reverse geocode → agent text", asyn
 		{ direction: "out", text: `${PICK_ONE}\n1. Padaria da Esquina` }, // the list, as history text
 	]);
 	expect(urls.some((u) => u.endsWith("/v1/messages/msg_loc"))).toBe(true);
-	expect(urls.filter((u) => u.endsWith("/v1/messages/msg_out")).length).toBe(0); // text after text: no dispatch wait
+	expect(urls.filter((u) => u.endsWith("/v1/messages/msg_out")).length).toBe(4); // every send but the first waits for the previous one (5 messages)
 	const list = bodies.find((b) => b?.message?.type === "interactive");
 	expect(list.message.interactive).toEqual({
 		type: "list",
@@ -97,6 +97,7 @@ test("webhook: list refused by Tyxter → the same question as text", async () =
 		if (u.endsWith("/v1/messages/msg_loc")) return Response.json({ id: "msg_loc", payload: { location: { latitude: -22.9249, longitude: -43.2311 } } });
 		if (u.startsWith("https://nominatim")) return Response.json({ address: { suburb: "Tijuca", city: "Rio de Janeiro" } });
 		if (u.includes("overpass")) return Response.json({ elements: [{ lat: -22.925, lon: -43.2311, tags: { name: "Padaria da Esquina", shop: "bakery" } }] });
+		if (!init?.body) return Response.json({ id: "msg_out", status: "sent" }); // dispatch poll between sends
 		const body = JSON.parse(init.body);
 		if (body.message?.type === "interactive") return Response.json({ error: { code: "invalid_message", message: "nope" } }, { status: 400 });
 		sent.push(body.message);

@@ -74,18 +74,27 @@ async function describeLocation(env: Env, data: any): Promise<string> {
 async function respond(env: Env, contact: string, text: string, messageId: string) {
 	try {
 		await markRead(env, messageId).catch(() => {}); // cosmetic
-		// One at a time, as they're ready. Tyxter only enqueues, and a message can overtake
-		// an image before it (Meta downloads the link first), so after an image the next
-		// send waits for it to leave the queue. Text after text keeps its order without
-		// the wait, which keeps the ~13-message location flow inside waitUntil's ~30s.
+		// One at a time, as they're ready. Tyxter only enqueues and doesn't keep the order
+		// (a raio-x text overtook the text before it on WhatsApp, not just images), so every
+		// send waits for the previous one to leave the queue. The timing log shows whether
+		// the ~13-message location flow still fits waitUntil's ~30s.
 		// History keeps the caption for images, the question + options for lists.
-		let prevImage = "";
+		const started = Date.now();
+		let prev = "";
+		let sends = 0;
+		let waited = 0;
 		await reply(env, text, await getConversation(env.DB, contact, 30), async (m) => {
-			if (prevImage) await waitDispatched(env, prevImage);
+			if (prev) {
+				const w = Date.now();
+				await waitDispatched(env, prev);
+				waited += Date.now() - w;
+			}
 			const sent = "image" in m ? await sendImage(env, contact, m.image, m.caption) : "list" in m ? await sendPick(env, contact, m) : await sendText(env, contact, m.text);
-			prevImage = "image" in m ? (sent?.id ?? "") : "";
+			prev = sent?.id ?? "";
+			sends++;
 			await saveMessage(env.DB, contact, "out", asText(m));
 		});
+		console.log("reply done", { sends, ms: Date.now() - started, waitedMs: waited });
 	} catch (err) {
 		console.error("reply failed", { contact, err: String(err) });
 	}
