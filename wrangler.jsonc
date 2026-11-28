@@ -39,7 +39,14 @@
 	// Generated sites (src/site): sites/<slug>/pages-home.json + index.html.
 	"r2_buckets": [{ "binding": "SITES", "bucket_name": "heroidobairro-sites" }],
 	// Cloudflare Browser Rendering: the proposal PDF (src/proposal.ts). The page works without it.
-	"browser": { "binding": "BROWSER" }
+	"browser": { "binding": "BROWSER" },
+	// Inbound WhatsApp messages: the webhook acks and enqueues, the consumer replies (15 min wall,
+	// not waitUntil's ~30s). One message per batch so contacts run in parallel; no retries (a retry
+	// would send the replies again). Create once: bunx wrangler queues create heroidobairro-replies
+	"queues": {
+		"producers": [{ "binding": "REPLIES", "queue": "heroidobairro-replies" }],
+		"consumers": [{ "queue": "heroidobairro-replies", "max_batch_size": 1, "max_retries": 0 }]
+	}
 	// <slug>.heroidobairro.com.br: proxied wildcard DNS record + the *.heroidobairro.com.br/* route (PR #2).
 	// Secrets (wrangler secret put): TYXTER_API_KEY, TYXTER_WEBHOOK_SIGNING_SECRET, MCP_AUTH_TOKEN, ABACATEPAY_API_KEY, OPENROUTER_API_KEY, GOOGLE_PLACES_API_KEY
 }

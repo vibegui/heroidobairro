@@ -95,10 +95,10 @@ export function pickList(found: Business[], body = PICK_ONE): Outbound {
 }
 
 /**
- * How long after the message comes in the full raio-x may take. The webhook works in waitUntil,
- * which Cloudflare cuts ~30s after the ack: past this, a card goes out with quickRaioX (Google's
- * data only) so the cards and the "qual desses?" list still fit. The by-name flow needs it most:
- * the model's turn runs before the search there, not alongside.
+ * How long after the message comes in the full raio-x may take: past this, a card goes out with
+ * quickRaioX (Google's data only), so the cards and the "qual desses?" list never hang on a slow
+ * Instagram search or Apify run. Replies run in the REPLIES queue consumer (no ~30s waitUntil cap),
+ * this keeps the hero from waiting on them.
  */
 export const RAIOX_BUDGET_MS = 25_000;
 

@@ -69,6 +69,32 @@ test("webhook: verify, store, reply, dedupe", async () => {
 	expect(list.result.tools.map((t: any) => t.name).sort()).toEqual(["abacatepay", "buy_credits", "credits", "deals", "generate_site", "get_conversation", "get_site", "grant_credits", "list_conversations", "nearby_leads", "payments_overview", "proposal", "sales_kit", "send_message", "status", "tyxter"]);
 });
 
+test("webhook: with REPLIES, it acks and enqueues; the consumer replies (no waitUntil cap)", async () => {
+	const DB = fakeD1();
+	const jobs: unknown[] = [];
+	const env = { DB, TYXTER_API_KEY: "tx_sandbox_x", TYXTER_WEBHOOK_SIGNING_SECRET: SECRET, TYXTER_PHONE_NUMBER_ID: "cm_phone", REPLIES: { send: async (j: unknown) => void jobs.push(j) } };
+	globalThis.fetch = mock(async () => new Response(JSON.stringify({ id: "msg_out", status: "sent" }), { status: 200 })) as any;
+	const body = JSON.stringify({
+		type: "message.received",
+		data: { message_id: "wamid_q", sender: { type: "phone", id: "5521999990000" }, recipient: { id: "cm_phone" }, metadata: { name: "Ana" }, content: { type: "text", text: { body: "oi" } } },
+	});
+	const waits: Promise<unknown>[] = [];
+	const ctx = { waitUntil: (p: Promise<unknown>) => waits.push(p), passThroughOnException() {} };
+	const res = await app.fetch(new Request("https://x/tyxter/webhook", { method: "POST", headers: await sign(body), body }), env as any, ctx as any);
+	expect(res.status).toBe(200);
+	expect(jobs).toEqual([{ kind: "text", contact: "+5521999990000", messageId: "wamid_q", text: "oi" }]);
+	await Promise.all(waits);
+	expect(DB.raw.prepare("SELECT direction FROM messages").all()).toEqual([{ direction: "in" }]); // nothing sent yet
+
+	let acked = 0;
+	await app.queue({ messages: jobs.map((j) => ({ body: j, ack: () => void acked++ })) } as any, env as any);
+	expect(acked).toBe(1);
+	expect(DB.raw.prepare("SELECT direction, text FROM messages ORDER BY id").all()).toEqual([
+		{ direction: "in", text: "oi" },
+		{ direction: "out", text: "Recebi: oi" },
+	]);
+});
+
 test("waitDispatched: polls until the message leaves the queue, bounded", async () => {
 	const env = { TYXTER_API_KEY: "tx_sandbox_x" };
 	const seq = ["accepted", "queued", "sent"];
