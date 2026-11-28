@@ -4,6 +4,9 @@
 
 import { trackCall } from "./usage.ts";
 
+/** A Google review as shown on Maps (public): author, their avatar and profile link. */
+export type ReviewSample = { rating: number; text: string; when?: string; author?: string; authorPhoto?: string; authorUri?: string };
+
 export interface Business {
 	name: string;
 	category?: string;
@@ -18,7 +21,8 @@ export interface Business {
 	photos?: string[]; // up to 4 public image URLs; photos[0] === photoUrl
 	ownerPhotos?: number; // how many of the place's photos the business uploaded itself
 	photoCount?: number;
-	reviewSamples?: { rating: number; text: string; when?: string }[]; // up to 5, Google's "most relevant"
+	reviewSamples?: ReviewSample[]; // up to 5, Google's "most relevant"
+	placeId?: string; // Google's place id: the site's photos/reviews are refetched by it
 	phone?: string;
 	hasHours?: boolean;
 	openingHours?: string[]; // Google's weekdayDescriptions, e.g. "segunda-feira: 07:00–20:00" (for the site)
@@ -66,7 +70,7 @@ const rank = <T extends Business>(list: T[]) =>
 export const preferPhotos = <T extends Business>(ranked: T[]) =>
 	[...ranked].sort((a, b) => Number(!a.photoUrl) - Number(!b.photoUrl)).slice(0, PICK);
 
-type PlacePhoto = { name?: string; authorAttributions?: { displayName?: string }[] };
+type PlacePhoto = { name?: string; authorAttributions?: { displayName?: string }[]; widthPx?: number; heightPx?: number };
 const norm = (s = "") => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
 /** The business's own photo (author = the place's name: usually the storefront or
@@ -78,12 +82,12 @@ export function pickPhoto(photos: PlacePhoto[] | undefined, placeName: string | 
 
 const FIELDS = [
 	"id", "displayName", "primaryTypeDisplayName", "location", "rating", "userRatingCount", "websiteUri", "googleMapsUri",
-	"photos.name", "photos.authorAttributions", "businessStatus", "shortFormattedAddress", "reviews",
+	"photos.name", "photos.authorAttributions", "photos.widthPx", "photos.heightPx", "businessStatus", "shortFormattedAddress", "reviews",
 	"nationalPhoneNumber", "regularOpeningHours.weekdayDescriptions", "types",
 ].map((f) => `places.${f}`).join(",");
 
 /** Places needs its key; DB (optional) records each call's cost (src/usage.ts). */
-type PlacesEnv = { GOOGLE_PLACES_API_KEY?: string; DB?: D1Database };
+export type PlacesEnv = { GOOGLE_PLACES_API_KEY?: string; DB?: D1Database };
 
 type GoogleBusiness = Business & { photoNames: string[]; ghost: Ghost };
 
@@ -176,9 +180,8 @@ function fromGoogle(p: any, from?: { latitude: number; longitude: number }): Goo
 		ownerPhotos: (p.photos ?? []).filter((f: PlacePhoto) =>
 			f.authorAttributions?.some((a) => !!p.displayName?.text && norm(a.displayName) === norm(p.displayName.text)),
 		).length,
-		reviewSamples: (p.reviews ?? [])
-			.filter((r: any) => r.text?.text)
-			.map((r: any) => ({ rating: r.rating, text: r.text.text, when: r.relativePublishTimeDescription })),
+		reviewSamples: reviewsOf(p),
+		placeId: p.id,
 		phone: p.nationalPhoneNumber,
 		hasHours: !!p.regularOpeningHours,
 		openingHours: p.regularOpeningHours?.weekdayDescriptions,
@@ -289,12 +292,66 @@ export async function searchCompetitors(
 		.map(({ photoNames: _, ghost: __, ...c }) => c);
 }
 
-async function photoUri(env: PlacesEnv, name: string): Promise<string | undefined> {
+/** Places (New) reviews → ours, with the author's public name, avatar and profile (as Maps shows them). */
+export const reviewsOf = (p: any): ReviewSample[] =>
+	(p.reviews ?? [])
+		.filter((r: any) => r.text?.text)
+		.map((r: any) => ({
+			rating: r.rating,
+			text: r.text.text,
+			when: r.relativePublishTimeDescription,
+			author: r.authorAttribution?.displayName || undefined,
+			authorPhoto: /^https:\/\//.test(r.authorAttribution?.photoUri ?? "") ? r.authorAttribution.photoUri : undefined,
+			authorUri: /^https:\/\//.test(r.authorAttribution?.uri ?? "") ? r.authorAttribution.uri : undefined,
+		}));
+
+const own = (ph: PlacePhoto, placeName?: string) => !!placeName && !!ph.authorAttributions?.some((a) => norm(a.displayName) === norm(placeName));
+/**
+ * The site's banner: the business's own photo, landscape, first (Google's order otherwise).
+ * ponytail: "no people in the hero" isn't detectable from Places metadata (no labels); add a vision check if it matters.
+ */
+export function heroFirst(photos: PlacePhoto[], placeName?: string): PlacePhoto[] {
+	const score = (ph: PlacePhoto) => (own(ph, placeName) ? 2 : 0) + ((ph.widthPx ?? 0) > (ph.heightPx ?? 0) ? 1 : 0);
+	const best = photos.reduce<PlacePhoto | undefined>((b, ph) => (!b || score(ph) > score(b) ? ph : b), undefined);
+	return best ? [best, ...photos.filter((ph) => ph !== best)] : [];
+}
+
+const SITE_PHOTOS = 10;
+/**
+ * The business picked to become a site (one per site, not per card): up to 10 photos, the banner first at
+ * 1600 px, the rest at 800, + its reviews with authors. By place id (Place Details), else found again by
+ * name + address (Text Search; older sites have no id). undefined without the key or a match.
+ */
+export async function placeForSite(
+	env: PlacesEnv,
+	b: { placeId?: string; name: string; address?: string },
+): Promise<{ placeId?: string; photos: string[]; reviewSamples: ReviewSample[] } | undefined> {
+	if (!env.GOOGLE_PLACES_API_KEY) return;
+	let p: any;
+	if (b.placeId) {
+		await trackCall(env, "places.details");
+		const res = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(b.placeId)}?languageCode=pt-BR`, {
+			signal: AbortSignal.timeout(8_000),
+			headers: { "x-goog-api-key": env.GOOGLE_PLACES_API_KEY, "x-goog-fieldmask": "id,displayName,photos,reviews" },
+		});
+		if (res.ok) p = await res.json();
+	}
+	if (!p) {
+		const found = await placesApi(env, "searchText", { textQuery: [b.name, b.address].filter(Boolean).join(", "), pageSize: 3 });
+		p = found.find((f) => namesMatch(b.name, f.displayName?.text ?? ""));
+	}
+	if (!p) return;
+	const ordered = heroFirst((p.photos ?? []).filter((ph: PlacePhoto) => ph.name), p.displayName?.text).slice(0, SITE_PHOTOS);
+	const urls = await Promise.all(ordered.map((ph, i) => photoUri(env, ph.name!, i === 0 ? 1600 : 800)));
+	return { placeId: p.id, photos: urls.filter((u): u is string => !!u), reviewSamples: reviewsOf(p) };
+}
+
+async function photoUri(env: PlacesEnv, name: string, width = 800): Promise<string | undefined> {
 	const key = env.GOOGLE_PLACES_API_KEY!;
 	try {
 		await trackCall(env, "places.photo");
 		const r = await fetch(
-			`https://places.googleapis.com/v1/${name}/media?maxWidthPx=800&skipHttpRedirect=true&key=${encodeURIComponent(key)}`,
+			`https://places.googleapis.com/v1/${name}/media?maxWidthPx=${width}&skipHttpRedirect=true&key=${encodeURIComponent(key)}`,
 			{ signal: AbortSignal.timeout(5_000) },
 		);
 		if (r.ok) return ((await r.json()) as { photoUri?: string }).photoUri;

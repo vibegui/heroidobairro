@@ -9,6 +9,8 @@
 import { spend } from "../credits.ts";
 import type { Env } from "../db.ts";
 import { complete } from "../llm.ts";
+import { quotesOf } from "../pick.ts";
+import { placeForSite } from "../places.ts";
 import { assemble, type SiteInput, SYSTEM, siteKey, tidy } from "./generate.ts";
 import { ogKey } from "./og.ts";
 import { type Page, renderPage } from "./render.ts";
@@ -134,4 +136,35 @@ export async function undoSite(env: Env, slug: string): Promise<boolean> {
 	await publish(env, slug, page, "undo");
 	await env.SITES.delete(last);
 	return true;
+}
+
+const GALLERY = "site/sections/Gallery.tsx";
+/**
+ * Refetches the place's photos (up to 10, banner first) and reviews from Google and re-assembles the page with
+ * them: copy, order, variants and theme stay; a Gallery is added (before the reviews) when there was none.
+ * No model call, no credit. Throws when the place isn't found again.
+ */
+export async function refreshPhotos(env: Env, slug: string): Promise<{ photos: number; quotes: number; sections: string[] }> {
+	if (!env.SITES) throw new Error("R2 binding SITES missing");
+	const page = await readJson<Page>(env, siteKey(slug, "pages-home.json"));
+	if (!page) throw new Error("no pages-home.json");
+	const input = (await readJson<SiteInput>(env, siteKey(slug, "input.json"))) ?? inputFromPage(page);
+	const p = await placeForSite(env, input);
+	if (!p) throw new Error("place not found on Google");
+	const next: SiteInput = {
+		...input,
+		placeId: p.placeId ?? input.placeId,
+		...(p.photos.length && { photos: p.photos, photoUrl: p.photos[0] }),
+		...(p.reviewSamples.length && { quotes: quotesOf(p.reviewSamples) }),
+	};
+	const sections = [...page.sections];
+	if (!sections.some((s) => s.__resolveType === GALLERY)) {
+		const at = sections.findIndex((s) => /Reviews|LocationHours|Footer/.test(s.__resolveType));
+		sections.splice(at < 0 ? sections.length : at, 0, { __resolveType: GALLERY, variant: "grid" });
+	}
+	const built = assemble({ ...next, brandColors: undefined }, { theme: page.theme, seo: page.seo, sections, logo: !!page.sections[0]?.logo });
+	built.seo = { ...built.seo, image: page.seo.image, noIndexing: page.seo.noIndexing };
+	await env.SITES.put(siteKey(slug, "input.json"), JSON.stringify(next), { httpMetadata: { contentType: "application/json" } });
+	await publish(env, slug, built, "refresh");
+	return { photos: p.photos.length, quotes: next.quotes?.length ?? 0, sections: built.sections.map((s) => s.__resolveType.replace(/^site\/sections\/|\.tsx$/g, "")) };
 }

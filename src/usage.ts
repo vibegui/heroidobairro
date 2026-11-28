@@ -21,6 +21,7 @@ export const PRICE = {
 	"places.geocode": 0.032,
 	"places.leads": 0.035,
 	"places.photo": 0.007,
+	"places.details": 0.025, // Place Details with photos + reviews (Enterprise + Atmosphere SKU)
 	"apify.instagram": 0.0026,
 	"firecrawl.scrape": 16 / 3000,
 	"tyxter.message": 0.05 / USD_BRL,

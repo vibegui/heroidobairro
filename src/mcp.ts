@@ -1,5 +1,6 @@
 // Admin as an MCP App: tools + one ui:// HTML resource, stateless Streamable HTTP.
 import { costs } from "./usage.ts";
+import { refreshPhotos } from "./site/edit.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
@@ -201,10 +202,25 @@ function server(env: Env, origin: string) {
 	s.registerTool(
 		"rerender_sites",
 		{
-			description: "Re-render stored sites' index.html from their pages-home.json with the current renderer (theme/contrast fixes), no model call, no credit. Drops og.jpg so the card is redrawn on the next request. No slugs = every site (max 500).",
-			inputSchema: { slugs: z.array(z.string()).optional() },
+			description:
+				"Re-render stored sites' index.html from their pages-home.json with the current renderer (theme/contrast fixes), no model call, no credit. Drops og.jpg so the card is redrawn on the next request. No slugs = every site (max 500). refreshPhotos: true also refetches each site's Google photos (up to 10, banner first) and reviews (author, avatar, stars) by place id or name + address and re-assembles the page (copy/theme kept; ~1 Places call + 10 photo calls per site; max 30 sites per call, slugs required).",
+			inputSchema: { slugs: z.array(z.string()).optional(), refreshPhotos: z.boolean().optional() },
 		},
-		async ({ slugs }) => {
+		async ({ slugs, refreshPhotos: refresh }) => {
+			if (refresh) {
+				if (!env.SITES) return { ...ok({ ok: false, error: "R2 binding SITES missing" }), isError: true };
+				if (!slugs?.length || slugs.length > 30) return { ...ok({ ok: false, error: "refreshPhotos needs 1–30 slugs" }), isError: true };
+				const done: { slug: string; photos: number; quotes: number; sections: string[] }[] = [];
+				const failed: { slug: string; error: string }[] = [];
+				for (const slug of slugs) {
+					try {
+						done.push({ slug, ...(await refreshPhotos(env, slug)) });
+					} catch (err) {
+						failed.push({ slug, error: String(err) });
+					}
+				}
+				return ok({ ok: !failed.length, refreshed: done.length, done, failed });
+			}
 			if (!env.SITES) return { ...ok({ ok: false, error: "R2 binding SITES missing" }), isError: true };
 			let list = slugs ?? [];
 			if (!list.length) list = (await env.SITES.list({ prefix: "sites/", delimiter: "/", limit: 500 })).delimitedPrefixes.map((p) => p.split("/")[1]!);

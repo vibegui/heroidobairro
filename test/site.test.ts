@@ -107,7 +107,7 @@ test("generate: model picks order + variants; output cleaned (unknown sections/p
 	expect(types).toEqual(["Header.tsx", "Hero.tsx", "Services.tsx", "Cta.tsx", "LocationHours.tsx", "Custom.tsx", "Footer.tsx"]); // model order, ends fixed
 	const json = JSON.stringify(page);
 	expect(json).toContain("Pão quente às 7h");
-	expect(json).toContain('"variant":"split"');
+	expect(json).toContain('"variant":"photo"'); // the model asked split; with a photo the hero is a banner
 	expect(json).not.toContain('"nope"');
 	expect(json).not.toContain("5555");
 	expect(json).not.toContain('"onclick"');
