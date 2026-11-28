@@ -66,7 +66,7 @@ test("webhook: verify, store, reply, dedupe", async () => {
 		);
 	expect((await mcp()).status).toBe(401);
 	const list = (await (await mcp("t0k")).json()) as any;
-	expect(list.result.tools.map((t: any) => t.name).sort()).toEqual(["abacatepay", "generate_site", "get_conversation", "get_site", "list_conversations", "nearby_leads", "payments_overview", "send_message", "status", "tyxter"]);
+	expect(list.result.tools.map((t: any) => t.name).sort()).toEqual(["abacatepay", "buy_credits", "credits", "generate_site", "get_conversation", "get_site", "grant_credits", "list_conversations", "nearby_leads", "payments_overview", "send_message", "status", "tyxter"]);
 });
 
 test("waitDispatched: polls until the message leaves the queue, bounded", async () => {

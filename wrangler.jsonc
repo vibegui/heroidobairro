@@ -24,7 +24,9 @@
 		"TYXTER_PHONE_NUMBER_ID": "",
 		"TYXTER_API_BASE_URL": "https://api.tyxter.com",
 		// Who may open /mcp from deco.chat without a token (X-Vibebook-Identity JWT email).
-		"ADMIN_EMAILS": "gui@deco.cx,tavano@deco.cx,valls@deco.cx"
+		"ADMIN_EMAILS": "gui@deco.cx,tavano@deco.cx,valls@deco.cx",
+		// Free credits on a contact's first message (Builders Day promo). "0" turns it off.
+		"PROMO_CREDITS": "10"
 	},
 	"d1_databases": [
 		{
@@ -36,5 +38,5 @@
 	// Generated sites (src/site): sites/<slug>/pages-home.json + index.html.
 	"r2_buckets": [{ "binding": "SITES", "bucket_name": "heroidobairro-sites" }]
 	// <slug>.heroidobairro.com.br: proxied wildcard DNS record + the *.heroidobairro.com.br/* route (PR #2).
-	// Secrets (wrangler secret put): TYXTER_API_KEY, TYXTER_WEBHOOK_SIGNING_SECRET, MCP_AUTH_TOKEN, ABACATEPAY_API_KEY, OPENROUTER_API_KEY, GOOGLE_PLACES_API_KEY
+	// Secrets (wrangler secret put): TYXTER_API_KEY, TYXTER_WEBHOOK_SIGNING_SECRET, MCP_AUTH_TOKEN, ABACATEPAY_API_KEY, ABACATEPAY_WEBHOOK_SECRET, OPENROUTER_API_KEY, GOOGLE_PLACES_API_KEY
 }
