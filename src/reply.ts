@@ -2,7 +2,7 @@ import { balance, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
 import { ROUTER_MODEL } from "./router.ts";
-import { addNearby, loadNearby, pickedNumber, saveNearby, siteInput, tapped } from "./pick.ts";
+import { addNearby, loadNearby, pickedNumber, saveNearby, siteInput, tapped, withSitePhotos } from "./pick.ts";
 import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, namesMatch, searchByName, searchNearby } from "./places.ts";
 import { saveBrand, withBrand } from "./brand.ts";
 import { quickRaioX, type RaioX, raioXWithInstagram } from "./raiox.ts";
@@ -276,7 +276,7 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 		await send({ text: `Boa escolha! Pra montar o site de *${b.name}* precisa de 1 crédito, e os seus acabaram.\n\nPacotes (Pix):\n${PACKAGE_LIST}` });
 		return true;
 	}
-	const site = generateAndPublish(env, await withBrand(env, b, siteInput(b)), { contact: who.charge ? who.contact : undefined, origin: who.origin }).then(
+	const site = generateAndPublish(env, await withBrand(env, b, siteInput(await withSitePhotos(env, b))), { contact: who.charge ? who.contact : undefined, origin: who.origin }).then(
 		(r) => ({ ok: true as const, ...r }),
 		(err) => ({ ok: false as const, err }),
 	);
