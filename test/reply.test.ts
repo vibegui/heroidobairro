@@ -118,3 +118,33 @@ test("pick list: 24-char titles cut with …, history text keeps the options", (
 	});
 	expect(asText(m)).toBe(`${PICK_ONE}\n1. Restaurante Quintal…`);
 });
+
+test("reply: a typed CEP runs the same flow as a shared location", async () => {
+	let greetingAsked = "";
+	globalThis.fetch = mock(async (url: any, init: any) => {
+		const u = String(url);
+		if (u.endsWith("places:searchText")) return Response.json({ places: [{ location: { latitude: -23.5366, longitude: -47.4417 }, types: ["postal_code"] }] });
+		if (u.startsWith("https://nominatim")) return Response.json({ address: { suburb: "Vila Vasques", city: "Votorantim", state: "São Paulo", road: "Rua Florêncio Vasques" } });
+		if (u.endsWith("places:searchNearby")) return Response.json({ places: [{ displayName: { text: "Padaria Vasques" }, location: { latitude: -23.537, longitude: -47.4417 } }] });
+		if (u.startsWith("https://openrouter.ai")) {
+			const body = JSON.parse(init.body);
+			if (!body.plugins && body.messages[0].content.startsWith("Você é o assistente")) greetingAsked = body.messages.at(-1).content;
+			return Response.json({ choices: [{ message: { content: "Que legal, você está na Vila Vasques! Vou procurar 🔎" } }] });
+		}
+		return Response.json({});
+	}) as any;
+	const e = { ...env, OPENROUTER_API_KEY: "k", GOOGLE_PLACES_API_KEY: "g" };
+	const out = await run(e, "18111160", [msg(1, "out", "Me manda sua localização"), msg(2, "in", "18111160")]);
+	expect(greetingAsked).toBe("[localização digitada: Vila Vasques, Votorantim, São Paulo · Rua Florêncio Vasques · -23.53660, -47.44170]");
+	expect(asText(out[1]).split("\n")[0]).toBe("*1. Padaria Vasques* · 40 m");
+	expect(out.some((m) => "text" in m && m.text === SEARCHING_DONE)).toBe(true);
+
+	// After a search, typed text isn't taken as a new place (only a CEP would be).
+	let searched = false;
+	globalThis.fetch = mock(async (url: any) => {
+		if (String(url).includes("places.googleapis.com")) searched = true;
+		return Response.json({ choices: [{ message: { content: "Show!" } }] });
+	}) as any;
+	await run(e, "a padaria", [msg(1, "in", "18111160"), msg(2, "out", SEARCHING_DONE), msg(3, "in", "a padaria")]);
+	expect(searched).toBe(false);
+});

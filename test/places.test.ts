@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { pickPhoto, searchNearby } from "../src/places.ts";
+import { geocodeText, pickPhoto, searchNearby } from "../src/places.ts";
 
 const photo = (name: string, author: string) => ({ name, authorAttributions: [{ displayName: author }] });
 
@@ -41,4 +41,27 @@ test("google places down → OpenStreetMap", async () => {
 	expect(found.map((b) => b.name)).toEqual(["Padaria da Esquina"]);
 	expect(urls[0]).toContain("places.googleapis.com");
 	expect(urls.some((u) => u.includes("overpass"))).toBe(true);
+});
+
+test("geocodeText: CEP, address or neighbourhood → coordinates; businesses and chatter don't count", async () => {
+	const queries: string[] = [];
+	const answer: Record<string, object> = {
+		"18111-160": { location: { latitude: -23.5366, longitude: -47.4417 }, types: ["postal_code"] },
+		"ipanema": { location: { latitude: -22.98, longitude: -43.2 }, types: ["sublocality_level_1", "political"] },
+		"quero ajudar uma padaria": { location: { latitude: -22.91, longitude: -43.18 }, types: ["bakery", "establishment"] },
+	};
+	globalThis.fetch = mock(async (_url: any, init: any) => {
+		const q = JSON.parse(init.body).textQuery;
+		queries.push(q);
+		return Response.json(answer[q] ? { places: [answer[q]] } : {});
+	}) as any;
+	const env = { GOOGLE_PLACES_API_KEY: "k" };
+	expect(await geocodeText(env, "18111160")).toEqual({ latitude: -23.5366, longitude: -47.4417 });
+	expect(await geocodeText(env, "meu cep é 18.111-160")).toEqual({ latitude: -23.5366, longitude: -47.4417 });
+	expect(await geocodeText(env, "moro em ipanema")).toEqual({ latitude: -22.98, longitude: -43.2 });
+	expect(await geocodeText(env, "quero ajudar uma padaria")).toBeUndefined(); // a bakery, not a place
+	expect(await geocodeText(env, "oi tudo bem")).toBeUndefined(); // nothing found
+	expect(await geocodeText(env, "3")).toBeUndefined(); // too short to search
+	expect(queries).toEqual(["18111-160", "18111-160", "ipanema", "quero ajudar uma padaria", "oi tudo bem"]);
+	expect(await geocodeText({}, "18111160")).toBeUndefined(); // no key
 });

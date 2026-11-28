@@ -1,6 +1,7 @@
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
-import { type Business, caption, formatDistance, searchNearby } from "./places.ts";
+import { locationText } from "./location.ts";
+import { type Business, caption, cepIn, formatDistance, geocodeText, searchNearby } from "./places.ts";
 import { raioX } from "./raiox.ts";
 import type { ListRow } from "./tyxter.ts";
 
@@ -20,8 +21,9 @@ Primeira mensagem da conversa: dê boas-vindas e convide a pessoa a virar o her�
 
 Primeiro passo, sempre: antes de falar de qualquer negócio, peça a localização da pessoa.
 - Na primeira resposta da conversa (ou enquanto ainda não tiver a localização), peça pra ele mandar a localização pelo WhatsApp: tocar no 📎 (clipe), escolher "Localização" e enviar a localização atual.
-- Se ele preferir não mandar, aceite o bairro e a cidade (ou o CEP) digitados.
-- A localização chega como uma mensagem "[localização enviada: bairro, cidade, UF · rua · lat, lng]". Responda só com uma ou duas frases: celebre onde a pessoa está, pelo nome do bairro, e diga que vai procurar alguns negócios ali perto. Ex.: "Que legal, você está na Tijuca! 🎉 Vou procurar alguns negócios aí por perto 🔎". Sem pergunta e sem listar nada: o sistema manda a lista logo em seguida. Nunca repita as coordenadas. Se vier "[localização enviada, mas não deu pra ler as coordenadas]", peça o bairro e a cidade por texto.
+- Se ele preferir não mandar, aceite o CEP, o endereço ou o bairro e a cidade digitados: o sistema tenta achar o lugar e, quando acha, você recebe "[localização digitada: …]".
+- Só diga que vai procurar negócios quando receber "[localização enviada: …]" ou "[localização digitada: …]". Se a pessoa digitou algo e não veio esse marcador, o sistema não achou o lugar: diga isso e peça o CEP ou a localização pelo 📎. Nunca diga "vou procurar" sem o marcador, porque nenhuma busca acontece.
+- A localização chega como uma mensagem "[localização enviada: bairro, cidade, UF · rua · lat, lng]" (ou "[localização digitada: …]", quando a pessoa digitou CEP, endereço ou bairro e o sistema achou o lugar). Responda só com uma ou duas frases: celebre onde a pessoa está, pelo nome do bairro, e diga que vai procurar alguns negócios ali perto. Ex.: "Que legal, você está na Tijuca! 🎉 Vou procurar alguns negócios aí por perto 🔎". Sem pergunta e sem listar nada: o sistema manda a lista logo em seguida. Nunca repita as coordenadas. Se vier "[localização enviada, mas não deu pra ler as coordenadas]", peça o bairro e a cidade por texto.
 - A lista aparece no histórico como mensagens suas ("*1. Nome* · 180 m"), seguida de "Agora vou explorar oportunidades para essas empresas" e do raio-x de cada negócio (🎨 identidade visual, 🌐 site, 📸 Instagram, ⭐ avaliações, 👉 oportunidade). Depois vem "Qual desses você quer ajudar?".
 - A escolha chega como "[escolheu o negócio 3: 3. KiSucos]" (toque na lista do WhatsApp), ou digitada pelo número ou nome. Quando a pessoa escolher, confirme o negócio e a oportunidade do raio-x dele em uma ou duas frases, e diga que o próximo passo é montar a solução, que vem já já. Se ela escrever antes do raio-x chegar, diga que você está estudando esses negócios e já volta.
 - Nunca invente oportunidades, nem nomes, notas ou dados de negócios que não estejam no histórico.
@@ -76,7 +78,21 @@ export type Send = (m: Outbound) => Promise<void>;
  * A location (see location.ts) also runs the nearby search and the raio-x of each business.
  */
 export async function reply(env: Env, text: string, history: Message[], send: Send): Promise<void> {
-	const at = coordinates(text);
+	let at = coordinates(text);
+	// Typed instead of shared: a CEP at any time; an address or neighbourhood only while
+	// we're still waiting for the first location (later, "3" or "a padaria" aren't places).
+	const waiting = !history.some((m) => (m.direction === "in" && coordinates(m.text)) || (m.direction === "out" && m.text === SEARCHING_DONE));
+	if (!at && (cepIn(text) || waiting)) {
+		const typed = await geocodeText(env, text);
+		if (typed) {
+			at = typed;
+			// The agent reads it like a shared location, so the greeting names the neighbourhood.
+			const raw = text;
+			text = (await locationText(typed)).replace("[localização enviada:", "[localização digitada:");
+			const last = history.at(-1);
+			if (last?.direction === "in" && last.text === raw) history = [...history.slice(0, -1), { ...last, text }];
+		}
+	}
 	if (!at) {
 		const answer = await chat(env, text, history);
 		if (answer) await send({ text: answer });
@@ -107,7 +123,7 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 
 /** `[localização enviada: … · -22.92490, -43.23110]` → coordinates (format from location.ts). */
 export function coordinates(text: string): { latitude: number; longitude: number } | undefined {
-	const m = /^\[localização enviada:.*?(-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?)\]$/s.exec(text.trim());
+	const m = /^\[localização (?:enviada|digitada):.*?(-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?)\]$/s.exec(text.trim());
 	return m ? { latitude: Number(m[1]), longitude: Number(m[2]) } : undefined;
 }
 
