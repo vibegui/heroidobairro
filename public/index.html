@@ -9,7 +9,10 @@
 <meta property="og:title" content="Seu bairro precisa de você.">
 <meta property="og:description" content="Tem loja na sua rua que ninguém acha na internet. Você resolve isso hoje e sai com dinheiro no bolso.">
 <meta property="og:url" content="https://heroidobairro.com.br">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='3' width='58' height='58' fill='%23ff1e1e' stroke='%23111' stroke-width='5'/%3E%3Ctext x='32' y='47' font-family='Impact,sans-serif' font-size='40' text-anchor='middle' fill='%23ffd400' stroke='%23111' stroke-width='2'%3EH%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@700&family=Archivo:wght@500;700;800&family=Archivo+Black&family=Roboto:wght@400;500;700&family=Inter:wght@500;600;700;800&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
@@ -215,6 +218,28 @@ html:not(.js) .faixa .track{animation-play-state:running}
 .hs-issues li::before{content:"";width:max(18px,calc(var(--k) * 24));height:max(18px,calc(var(--k) * 24));border-radius:50%;border:1.5px solid #dadce0;flex:none;transition:all .35s;display:grid;place-items:center;font:700 max(11px,calc(var(--k) * 13))/1 var(--g);color:#fff}
 .hs-issues li.hs-on{color:var(--g-text)}
 .hs-issues li.hs-on::before{content:"✕";background:var(--g-red);border-color:var(--g-red)}
+/* estados de carregamento: skeleton → foto → nome → "procurando…" → ✕ */
+.hs-card .hs-ph-img{position:relative;overflow:hidden;background-color:#e8eaed}
+.hs-card .hs-ph-img::before{content:"";position:absolute;inset:0;background:inherit;background-color:transparent;opacity:0;transition:opacity .6s}
+.hs-card .hs-ph-img{background-size:0 0}
+.hs-card.hs-img .hs-ph-img::before{opacity:1;background-size:cover;background-position:center}
+.hs-card .hs-ph-img::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);background-size:220% 100%;animation:hs-shim 1.2s linear infinite;transition:opacity .4s}
+.hs-card.hs-img .hs-ph-img::after{opacity:0}
+@keyframes hs-shim{from{background-position:120% 0}to{background-position:-120% 0}}
+.hs-skel{display:grid;gap:8px}
+.hs-skel i{display:block;height:max(12px,calc(var(--k) * 18));width:70%;border-radius:6px;background:#eceff1}
+.hs-skel i+i{width:45%}
+.hs-skel span{font:400 max(13px,calc(var(--k) * 16)) var(--g);color:var(--g-sub)}
+.hs-card .hs-txt{display:none}
+.hs-card.hs-txt-on .hs-skel{display:none}
+.hs-card.hs-txt-on .hs-txt{display:block;animation:hs-fade .4s}
+@keyframes hs-fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.hs-issues li:empty{display:none}
+.hs-issues li.hs-wait::before{border-color:#dadce0;border-top-color:#1a73e8;animation:hs-spin .8s linear infinite}
+.hs-issues li.hs-wait{color:var(--g-sub)}
+@keyframes hs-spin{to{transform:rotate(360deg)}}
+/* troca de ciclo: a conversa antiga sobe e sai */
+.hs-chat.hs-swap > *{transition:transform .45s ease-in,opacity .45s ease-in!important;transform:translateY(-120%);opacity:0}
 .hs-c1{--r:-3deg;left:calc(var(--k) * 210);top:calc(var(--k) * 70);z-index:3}
 .hs-c2{--r:5deg;left:0;top:0;z-index:2;width:calc(var(--k) * 360);min-width:230px}
 .hs-c2.hs-on{opacity:.96}
@@ -229,19 +254,24 @@ html:not(.js) .faixa .track{animation-play-state:running}
 
 /* instantâneo (?t, ?static): sem transições */
 .hs-instant *,.hs-instant *::before,.hs-instant *::after{transition:none!important;animation:none!important}
-.hs-stage{transition:opacity .6s}
-.hs-stage.hs-out{opacity:0}
 
 @media (max-width:760px){
   .hs-stage{height:auto;margin-top:14px;display:flex;flex-direction:column}
   .hs-phone{order:-1}
   .hs-phone{position:relative;left:auto;margin-left:calc(50vw - var(--sp) * 760px);height:calc(var(--sp) * 1010px)}
-  .hs-cards{position:relative;left:auto;top:auto;width:auto;height:auto;padding:24px 16px 72px;display:grid;gap:18px;justify-items:center}
-  .hs-card,.hs-c1,.hs-c2{position:relative;left:auto;top:auto;width:min(340px,100%);min-width:0}
-  .hs-c1{order:1}.hs-prop{order:2}.hs-c2{order:3}
-  .hs-card .hs-ph-img,.hs-c2 .hs-ph-img{height:180px}
-  .hs-prop{position:relative;left:auto;top:auto;justify-self:center}
+  .hs-cards{position:relative;left:auto;top:auto;width:auto;height:auto;margin-top:-14vw;padding:0 16px 64px;display:grid;gap:12px;justify-items:center;z-index:3}
+  .hs-card,.hs-c1,.hs-c2{position:relative;left:auto;top:auto;width:min(398px,100%);min-width:0;display:flex;align-items:stretch;opacity:1;transform:rotate(var(--r))}
+  .hs-card{opacity:0}
+  .hs-c1{order:1;--r:-1.5deg}.hs-prop{order:2}.hs-c2{order:3;--r:1.5deg}
+  .hs-card .hs-ph-img,.hs-c2 .hs-ph-img{width:112px;height:auto;min-height:112px;flex:none;margin:8px 0 8px 8px;border-radius:10px}
+  .hs-card .hs-bd{padding:12px 14px;flex:1;min-width:0}
+  .hs-card h3{font-size:17px}
+  .hs-card .hs-meta{font-size:13px}
+  .hs-issues{margin-top:6px;gap:4px}
+  .hs-issues li{font-size:14px}
+  .hs-prop{position:relative;left:auto;top:auto;justify-self:center;margin:-2px 0}
   .hs-ill{position:relative;left:auto;bottom:auto;order:4;text-align:center}
+}
 }
 
 /* ======================================================================
@@ -483,15 +513,17 @@ html.js .mp.on .mp-store{opacity:1;translate:0 0}
     <div class="hs-cards" aria-hidden="true">
       <article class="hs-card hs-c2" id="hs-c2">
         <div class="hs-ph-img" style="background-image:url('/assets/hero-costela.webp')"></div>
-        <div class="hs-bd"><h3>Costela's</h3>
-          <div class="hs-meta"><b>4,3</b> <span>★</span> · Steakhouse</div>
-          <ul class="hs-issues"><li class="hs-on">Sem site</li></ul></div>
+        <div class="hs-bd"><div class="hs-skel"><i></i><i></i></div>
+          <div class="hs-txt"><h3>Costela's</h3>
+          <div class="hs-meta"><b>4,3</b> <span>★</span> · Steakhouse</div></div>
+          <ul class="hs-issues"><li data-wait="Procurando site…" data-done="Sem site"></li></ul></div>
       </article>
       <article class="hs-card hs-c1" id="hs-c1">
         <div class="hs-ph-img" style="background-image:url('/assets/hero-brisa.webp')"></div>
-        <div class="hs-bd"><h3>Brisa de Copa</h3>
-          <div class="hs-meta"><b>4,4</b> <span>★★★★★</span> (400) · Italiano · 10 m</div>
-          <ul class="hs-issues" id="hs-issues"><li>Sem site</li><li>Preços pouco claros</li></ul></div>
+        <div class="hs-bd"><div class="hs-skel"><i></i><i></i><span>procurando…</span></div>
+          <div class="hs-txt"><h3>Brisa de Copa</h3>
+          <div class="hs-meta"><b>4,4</b> <span>★★★★★</span> (400) · Italiano · 10 m</div></div>
+          <ul class="hs-issues"><li data-wait="Procurando site…" data-done="Sem site"></li><li data-wait="Lendo avaliações…" data-done="Preços pouco claros"></li></ul></div>
       </article>
       <div class="hs-prop" id="hs-prop"><small>Proposta</small><strong>R$ 350</strong><span>Site no ar ✓</span></div>
       <div class="hs-ill">Negócios e fotos ilustrativos.</div>
