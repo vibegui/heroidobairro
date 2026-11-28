@@ -438,22 +438,20 @@ html:not(.js) .cf-step h3{color:#f3efe2}
    com crossfade. Abaixo de 900px, a prévia abre embaixo da linha ativa. */
 .sv{background:var(--pomar-yellow);color:var(--pomar-ink);padding:var(--sec-pad) 0}
 .sv h2{font:800 clamp(32px,3.2vw,46px)/1.1 var(--ui);text-transform:none;letter-spacing:-.035em;max-width:20ch}
-.sv-body{margin-top:clamp(48px,7vh,72px)}
+.sv-body{position:relative;margin-top:clamp(48px,7vh,72px)}
 .sv-list{list-style:none;margin:0;padding:0;border-top:1.5px solid var(--pomar-ink)}
 .sv-row{border-bottom:1.5px solid var(--pomar-ink);cursor:default}
-.sv-row{display:grid;grid-template-columns:clamp(40px,4vw,64px) 1fr auto;align-items:start;gap:12px;padding:clamp(16px,2.4vh,26px) 0;transition:opacity .3s}
+.sv-row{display:grid;grid-template-columns:clamp(40px,4vw,64px) 1fr;align-items:start;gap:12px;padding:clamp(16px,2.4vh,26px) 0;transition:opacity .3s}
 .sv-row > i{font:500 14px/1 var(--ui);font-style:normal;opacity:.6;padding-top:.7em}
-.sv-row h3{font-size:clamp(56px,7.6vw,120px);line-height:.9;transition:translate .4s cubic-bezier(.2,.8,.2,1),color .3s}
-.sv-row > b{align-self:center;font:400 clamp(28px,2.6vw,40px)/1 var(--ui);opacity:0;translate:-12px 0;transition:opacity .3s,translate .3s;color:var(--forest)}
-.sv-row.is-on > b{opacity:1;translate:0 0}
+.sv-row h3{font-size:clamp(44px,5.4vw,84px);line-height:.9;max-width:65%;white-space:nowrap;transition:translate .4s cubic-bezier(.2,.8,.2,1),color .3s}
 .sv-list:hover .sv-row:not(.is-on){opacity:.45}
 .sv-row.is-on h3{color:var(--forest)}
-@media (hover:hover) and (pointer:fine) and (min-width:901px){.sv-row.is-on h3{translate:14px 0}}
+@media (hover:hover) and (pointer:fine) and (min-width:901px){.sv-row.is-on h3{translate:10px 0}}
 .sv-mock{display:none;grid-column:2/-1}
 .sv-row:focus{outline:none}
 .sv-row:focus-visible h3{outline:2px solid var(--forest);outline-offset:4px}
-/* prévia flutuante: segue o mouse sobre a linha (posição via JS em --x/--y) */
-.sv-stage{position:fixed;left:0;top:0;z-index:40;width:300px;display:grid;pointer-events:none;opacity:0;transform:translate3d(var(--x,0),var(--y,0),0) rotate(var(--rot,-3deg));transition:opacity .25s}
+/* prévia fixa à direita, alinhada à linha ativa (top via JS em --ty) */
+.sv-stage{position:absolute;right:0;top:0;z-index:5;width:min(300px,28%);display:grid;pointer-events:none;opacity:0;transform:translateY(var(--ty,0)) rotate(-3deg);transition:opacity .25s,transform .3s cubic-bezier(.2,.8,.2,1)}
 .sv-stage.show{opacity:1}
 .sv-stage .pv{grid-area:1/1;align-self:start;opacity:0;transition:opacity .3s}
 .sv-stage .pv.is-on{opacity:1}
@@ -538,8 +536,7 @@ html:not(.js) .cf-step h3{color:#f3efe2}
 @media (max-width:900px){
   .fq-grid{grid-template-columns:1fr}
   .sv-stage{display:none}
-  .sv-row h3{font-size:clamp(40px,11vw,64px)}
-  .sv-row > b{display:none}
+  .sv-row h3{font-size:clamp(40px,11vw,64px);max-width:none;white-space:normal}
   .sv-mock{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s cubic-bezier(.2,.8,.2,1)}
   .sv-mock > .pv{overflow:hidden;min-height:0;width:min(320px,100%);margin:0;box-shadow:none;border:1px solid rgba(67,55,0,.18)}
   .sv-row.is-on .sv-mock{grid-template-rows:1fr}
@@ -711,19 +708,19 @@ html:not(.js) .cf-step h3{color:#f3efe2}
     <div class="sv-body">
     <ul class="sv-list">
       <li class="sv-row rv is-on" tabindex="0">
-        <i>01</i><h3>Site</h3><b aria-hidden="true">→</b>
+        <i>01</i><h3>Site</h3>
         <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-img"><img src="/assets/img/padaria.webp" alt="" loading="lazy"></div><div class="pv-bd"><div><b>Padaria Lamego</b><span>Méier · aberta até 20h</span></div><em>Pedir pelo WhatsApp</em></div></div></div>
       </li>
       <li class="sv-row rv" tabindex="0">
-        <i>02</i><h3>Logo e cores</h3><b aria-hidden="true">→</b>
+        <i>02</i><h3>Logo e cores</h3>
         <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-img"><img src="/assets/img/sacola.webp" alt="" loading="lazy"><span class="pv-stamp"><span>LAMEGO<small>PADARIA</small></span></span></div><div class="pv-bd"><div><b>Identidade Lamego</b><span>Logo, cores, sacola e toldo</span></div><div class="pv-sw"><i style="background:#6b2a17"></i><i style="background:#e8c48a"></i><i style="background:#f3ece0;outline:1px solid #e3e3df"></i><i style="background:#1d1d1b"></i></div></div></div></div>
       </li>
       <li class="sv-row rv" tabindex="0">
-        <i>03</i><h3>Posts da semana</h3><b aria-hidden="true">→</b>
+        <i>03</i><h3>Posts da semana</h3>
         <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-img"><img src="/assets/img/paochapa.webp" alt="" loading="lazy"></div><div class="pv-bd"><div><b>padarialamego</b><span>Pão na chapa e cafezinho saindo agora.</span></div><span>128 curtidas · próximo post qui, 7h</span></div></div></div>
       </li>
       <li class="sv-row rv" tabindex="0">
-        <i>04</i><h3>Sistema simples</h3><b aria-hidden="true">→</b>
+        <i>04</i><h3>Sistema simples</h3>
         <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-ag"><div>09:00<span>Livre</span></div><div>10:00<span class="bk">Marina · corte</span></div><div>11:00<span>Livre</span></div><div>14:00<span class="bk">Rose · coloração</span></div><div>15:00<span>Livre</span></div></div><div class="pv-bd"><div><b>Agenda · Salão da Cida</b><span>Cliente marca sozinha pelo link</span></div><span>Sábado · 2 horários livres</span></div></div></div>
       </li>
     </ul>
@@ -1061,28 +1058,22 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
     scrollTo({ top: y, behavior: "smooth" }); }));
 })();
 
-// Serviços: no desktop com mouse, a prévia flutua sobre a linha e segue o cursor
-// (lerp com requestAnimationFrame); em touch ou < 900px abre embaixo da linha ativa.
+// Serviços: no desktop com mouse, a prévia fica fixa à direita, alinhada à linha
+// ativa; em touch ou < 900px abre embaixo da linha ativa.
 (function(){
   const rows = [...document.querySelectorAll(".sv-row")], stage = document.querySelector(".sv-stage"), list = document.querySelector(".sv-list");
   if (!rows.length) return;
   const cards = rows.map(r => { const pv = r.querySelector(".sv-mock .pv"); if (!pv || !stage) return null; const c = pv.cloneNode(true); stage.appendChild(c); return c; });
-  const on = r => rows.forEach((x, i) => { const a = x === r; x.classList.toggle("is-on", a); if (cards[i]) cards[i].classList.toggle("is-on", a); });
   const fine = () => matchMedia("(hover:hover) and (pointer:fine) and (min-width:901px)").matches;
-  let tx = 0, ty = 0, x = 0, y = 0, raf = 0, shown = false;
-  const place = (mx, my) => { const w = stage.offsetWidth || 300, h = stage.offsetHeight || 300;
-    tx = mx + 24 + w > innerWidth - 12 ? mx - 24 - w : mx + 24;
-    ty = my - 24 - h < 12 ? my + 24 : my - 24 - h; };
-  const loop = () => { x += (tx - x) * .18; y += (ty - y) * .18;
-    stage.style.setProperty("--x", x.toFixed(1) + "px"); stage.style.setProperty("--y", y.toFixed(1) + "px");
-    stage.style.setProperty("--rot", Math.max(-8, Math.min(4, -3 + (tx - x) * .02)).toFixed(2) + "deg");
-    raf = (Math.abs(tx - x) + Math.abs(ty - y) > .3 || shown) ? requestAnimationFrame(loop) : 0; };
-  rows.forEach(r => {
-    r.addEventListener("mouseenter", e => { on(r); if (!fine() || !stage) return; place(e.clientX, e.clientY); if (!shown) { x = tx; y = ty; } shown = true; stage.classList.add("show"); if (!raf) raf = requestAnimationFrame(loop); });
-    r.addEventListener("mousemove", e => { if (fine() && stage) place(e.clientX, e.clientY); });
-    r.addEventListener("click", () => on(r));
-  });
-  if (list) list.addEventListener("mouseleave", () => { shown = false; if (stage) stage.classList.remove("show"); if (fine()) on(null); });
+  const align = r => { if (!stage || !r) return; const body = stage.parentElement, lb = list.getBoundingClientRect(), bb = body.getBoundingClientRect(), rb = r.getBoundingClientRect();
+    const sh = stage.offsetHeight, c = rb.top - bb.top + rb.height / 2 - sh / 2;
+    const min = lb.top - bb.top - 24, max = lb.bottom - bb.top - sh + 24;
+    stage.style.setProperty("--ty", Math.round(Math.max(min, Math.min(max, c))) + "px"); };
+  const on = r => { rows.forEach((x, i) => { const a = x === r; x.classList.toggle("is-on", a); if (cards[i]) cards[i].classList.toggle("is-on", a); });
+    if (stage) { if (r && fine()) { align(r); stage.classList.add("show"); } else stage.classList.remove("show"); } };
+  rows.forEach(r => { r.addEventListener("mouseenter", () => on(r)); r.addEventListener("click", () => on(r)); });
+  if (list) list.addEventListener("mouseleave", () => { if (fine()) on(null); });
+  addEventListener("resize", () => { const a = rows.find(r => r.classList.contains("is-on")); if (a && fine()) align(a); });
   on(fine() ? null : rows[0]);
   if (document.documentElement.classList.contains("js") && !fine()) {
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) on(e.target); }), { rootMargin: "-40% 0px -50% 0px" });
@@ -1199,6 +1190,7 @@ else {
 })();
 </script>
 </body>
+
 
 
 
