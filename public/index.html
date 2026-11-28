@@ -277,27 +277,38 @@ p{text-wrap:pretty}
 html.js .rv{opacity:0;translate:0 24px;transition:opacity .7s,translate .8s cubic-bezier(.2,.8,.2,1)}
 html.js .rv.on{opacity:1;translate:0 0}
 
-/* ===================== COMO FUNCIONA (.cf-) ===================== */
-.cf{background:var(--forest);color:#f3efe2;padding:calc(var(--sec-pad) + 20px) 0 var(--sec-pad)}
-.cf-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:clamp(40px,6vw,100px);align-items:center}
-.cf h2{font-size:clamp(64px,8vw,124px);color:#f3efe2;margin-bottom:clamp(28px,4vh,44px)}
-.cf-steps{list-style:none;margin:0;padding:0;border-top:1px solid rgba(243,239,226,.22)}
-.cf-step{position:relative;display:grid;grid-template-columns:clamp(56px,5vw,76px) 1fr;gap:12px;padding:clamp(14px,2vh,20px) 0;border-bottom:1px solid rgba(243,239,226,.22);cursor:pointer}
-.cf-step b{font:400 clamp(36px,3.4vw,52px)/.9 var(--display);letter-spacing:-.04em;color:rgba(243,239,226,.3);transition:color .3s}
-.cf-step h3{font:600 clamp(19px,1.5vw,22px)/1.25 var(--ui);text-transform:none;letter-spacing:-.02em;color:rgba(243,239,226,.55);transition:color .3s}
-.cf-step p{margin:6px 0 0;font:400 15.5px/1.5 var(--ui);color:rgba(243,239,226,.7);max-width:46ch;display:none}
+/* ===================== COMO FUNCIONA (.cf-) =====================
+   Guiado por scroll: a seção tem 100svh + 3 trechos de ~45svh; o painel
+   prende (sticky) e o passo muda pela fração rolada. Em ?static / reduced
+   motion (sem html.js) ou no celular, nada prende: passos abertos e foto. */
+.cf{background:var(--forest);color:#f3efe2;position:relative}
+html.js .cf{height:calc(100vh + 3 * 45vh);height:calc(100svh + 3 * 45svh)}
+.cf-pin{display:grid;grid-template-columns:1fr 1fr;min-height:100vh;min-height:100svh}
+html.js .cf-pin{position:sticky;top:0;height:100vh;height:100svh}
+.cf-text{display:flex;flex-direction:column;justify-content:center;padding:clamp(56px,9vh,96px) clamp(28px,4vw,72px) clamp(40px,6vh,72px) max(clamp(16px,4vw,56px),calc((100vw - 1280px) / 2 + 56px))}
+.cf h2{font-size:clamp(52px,min(7vw,11vh),112px);color:#f3efe2;margin-bottom:clamp(20px,3.6vh,40px)}
+.cf-steps{list-style:none;margin:0;padding:0;border-top:1px solid rgba(243,239,226,.22);max-width:560px}
+.cf-step{position:relative;display:grid;grid-template-columns:clamp(52px,4.6vw,72px) 1fr;gap:12px;padding:clamp(11px,1.8vh,18px) 0;border-bottom:1px solid rgba(243,239,226,.22);cursor:pointer}
+.cf-step b{font:400 clamp(30px,min(3vw,5vh),48px)/.9 var(--display);letter-spacing:-.04em;color:rgba(243,239,226,.3);transition:color .3s}
+.cf-step h3{font:600 clamp(17px,1.4vw,21px)/1.25 var(--ui);text-transform:none;letter-spacing:-.02em;color:rgba(243,239,226,.55);transition:color .3s}
+.cf-step p{margin:6px 0 0;font:400 15px/1.5 var(--ui);color:rgba(243,239,226,.72);max-width:44ch}
+html.js .cf-step p{display:none}
 .cf-step.is-on b{color:var(--lime)}
 .cf-step.is-on h3{color:#f3efe2}
-.cf-step.is-on p{display:block}
-.cf-step .bar{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:var(--lime)}
-html.js .cf.run .cf-step.is-on .bar{animation:cfbar var(--cf-t,3.4s) linear forwards}
-@keyframes cfbar{to{width:100%}}
-.cf-cta{margin-top:clamp(28px,4vh,40px)}
-.cf-frame{position:relative;margin:0;aspect-ratio:4/5;max-height:min(680px,72vh);justify-self:end;width:100%}
+html.js .cf-step.is-on p{display:block}
+.cf-step .bar{position:absolute;left:0;bottom:-1px;height:2px;width:calc(var(--p,0) * 100%);background:var(--lime)}
+.cf-cta{margin-top:clamp(20px,3.6vh,40px)}
+.cf-media{position:relative;padding:8px}
+.cf-frame{position:relative;height:100%;min-height:420px;border-radius:6px;overflow:hidden;background:#052e13}
 .cf-pic{position:absolute;inset:0;margin:0;opacity:0;transition:opacity .7s ease}
 .cf-pic.is-on{opacity:1}
-.cf-pic img{display:block;width:100%;height:100%;object-fit:cover;border-radius:4px}
-.cf-pic .tag{position:absolute;left:20px;bottom:20px}
+.cf-pic img{display:block;width:100%;height:100%;object-fit:cover;scale:1.06;transition:scale 1.6s cubic-bezier(.2,.8,.2,1)}
+.cf-pic.is-on img{scale:1}
+.cf-pic .tag{position:absolute;left:16px;bottom:16px}
+html:not(.js) .cf-pic:not(:first-child){display:none}
+html:not(.js) .cf-pic:first-child{opacity:1}
+html:not(.js) .cf-step b{color:var(--lime)}
+html:not(.js) .cf-step h3{color:#f3efe2}
 
 /* ===================== MAPA (.mp-) ===================== */
 .mp{background:#f1f3f4;min-height:min(860px,100vh);display:grid}
@@ -323,85 +334,53 @@ html.js .mp.on .mp-pin{opacity:1;scale:1}
 html.js .mp-store{opacity:0;translate:0 16px;transition:opacity .6s 1.6s,translate .7s 1.6s cubic-bezier(.2,.8,.2,1)}
 html.js .mp.on .mp-store{opacity:1;translate:0 0}
 
-/* ===================== SERVIÇOS (.sv-) ===================== */
+/* ===================== SERVIÇOS (.sv-) =====================
+   Lista grande; a linha sob o mouse (ou no meio da tela, no celular)
+   desliza e mostra a prévia flutuante, sempre na mesma moldura. */
 .sv{background:var(--pomar-yellow);color:var(--pomar-ink);padding:var(--sec-pad) 0}
-.sv-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(40px,6vw,100px);align-items:center}
-.sv h2{font-size:clamp(48px,5.4vw,84px)}
-.sv-list{list-style:none;margin:clamp(28px,4vh,44px) 0 0;padding:0;border-top:1.5px solid var(--pomar-ink)}
-.sv-row{display:grid;grid-template-columns:clamp(36px,3.4vw,52px) minmax(0,auto) minmax(0,1fr) auto;align-items:center;gap:6px clamp(14px,2vw,28px);padding:clamp(14px,2vh,20px) 0;border-bottom:1.5px solid var(--pomar-ink);cursor:default}
-.sv-row > span{font:600 13px/1 var(--ui);letter-spacing:.04em}
-.sv-row h3{font-size:clamp(30px,3vw,46px);white-space:nowrap;transition:translate .35s cubic-bezier(.2,.8,.2,1)}
-.sv-row p{margin:0;font:400 14.5px/1.45 var(--ui);max-width:34ch}
-.sv-price{font:500 14px/1 var(--ui);white-space:nowrap;text-align:right}
-.sv-price b{display:block;font:400 clamp(24px,2vw,30px)/1 var(--display);letter-spacing:-.04em;margin-top:4px}
-.sv-row.is-on h3{translate:10px 0}
-.sv-note{margin:16px 0 0;font:400 14px/1.4 var(--ui)}
-/* moldura única: o mesmo celular, no mesmo lugar, troca a tela */
-.sv-phone{position:relative;width:300px;aspect-ratio:300/610;background:#111;border-radius:44px;padding:11px;box-shadow:0 40px 60px -30px rgba(67,55,0,.6);rotate:-4deg}
-.sv-phone::before{content:"";position:absolute;top:22px;left:50%;width:84px;height:24px;margin-left:-42px;background:#111;border-radius:20px;z-index:3}
-.sv-screen{position:relative;width:100%;height:100%;border-radius:34px;overflow:hidden;background:#fff}
-.sv-s{position:absolute;inset:0;opacity:0;transition:opacity .45s;font-family:var(--ui);color:#1d1d1b;display:flex;flex-direction:column}
-.sv-s.is-on{opacity:1}
-.sv-s > *{flex:none}
-.sv-s .sv-top{padding:58px 18px 10px;font:700 13px/1 var(--ui);display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eee}
-.sv-s .sv-top small{font:500 11px/1 var(--ui);color:#8a8a85}
-/* tela: site */
-.s-site img{width:100%;height:46%;object-fit:cover;display:block}
-.s-site .bd{padding:16px 18px}
-.s-site h4{margin:0;font:400 30px/.9 var(--display);letter-spacing:-.04em;text-transform:uppercase}
-.s-site .meta{font:500 12px/1.5 var(--ui);color:#5f6368;margin:8px 0 14px}
-.s-site .wa{display:block;text-align:center;background:#1a7948;color:#fff;font:600 13px/1 var(--ui);padding:12px;border-radius:4px}
-.s-site .row{display:flex;justify-content:space-between;font:500 12px/1 var(--ui);padding:10px 0;border-bottom:1px solid #eee}
-/* tela: identidade */
-.s-logo .ph{position:relative;aspect-ratio:1;overflow:hidden}
-.s-logo .ph img{width:100%;height:100%;object-fit:cover;display:block}
-.s-logo .stamp{position:absolute;left:37.5%;top:58%;translate:-50% -50%;width:27%;aspect-ratio:1;border-radius:50%;border:2px solid #6b2a17;color:#6b2a17;display:grid;place-items:center;text-align:center;font:400 15px/.85 var(--display);letter-spacing:-.03em;rotate:-2deg;mix-blend-mode:multiply}
-.s-logo .stamp small{display:block;font:600 6px/1 var(--ui);letter-spacing:.18em;margin-top:3px}
-.s-logo .bd{padding:14px 18px}
-.s-logo .mark{display:flex;align-items:center;gap:10px;font:400 24px/.9 var(--display);letter-spacing:-.04em;color:#6b2a17}
-.s-logo .sw{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px}
-.s-logo .sw i{height:34px;border-radius:2px}
-.s-logo .sw span{font:500 10px/1 var(--ui);color:#8a8a85;margin-top:2px}
-.s-logo .ap{margin-top:16px;border-top:1px solid #eee}
-.s-logo .ap div{display:flex;justify-content:space-between;font:500 12px/1 var(--ui);padding:10px 0;border-bottom:1px solid #eee}
-.s-logo .ap div span{color:#1a7948;font-weight:600}
-.s-post .lk{padding:4px 14px 6px;font:700 11.5px/1 var(--ui)}
-.s-post .cm{padding:8px 14px 0;font:400 11px/1.4 var(--ui);color:#8a8a85}
-.s-post .sch{margin:14px 14px 0;padding-top:12px;border-top:1px solid #eee;font:500 11px/1.3 var(--ui);display:flex;justify-content:space-between}
-.s-post .sch b{font-weight:700}
-/* tela: post */
-.s-post .hd{padding:58px 14px 10px;display:flex;align-items:center;gap:9px;font:700 12px/1 var(--ui)}
-.s-post .hd i{width:26px;height:26px;border-radius:50%;background:#6b2a17;color:#f3e3c9;display:grid;place-items:center;font:400 13px/1 var(--display);font-style:normal}
-.s-post .hd small{display:block;font:400 10.5px/1.3 var(--ui);color:#8a8a85}
-.s-post img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
-.s-post .ac{display:flex;gap:14px;padding:10px 14px 6px}
-.s-post .ac svg{width:20px;height:20px}
-.s-post p{margin:0;padding:0 14px;font:400 11.5px/1.45 var(--ui)}
-/* tela: agenda */
-.s-ag .bd{padding:10px 18px}
-.s-ag .day{display:flex;gap:6px;margin:8px 0 14px}
-.s-ag .day span{flex:1;text-align:center;font:600 11px/1 var(--ui);padding:9px 0;border:1px solid #e3e3df;border-radius:4px}
-.s-ag .day span.on{background:#1d1d1b;color:#fff;border-color:#1d1d1b}
-.s-ag .slot{display:grid;grid-template-columns:46px 1fr;gap:10px;align-items:center;font:500 12px/1.2 var(--ui);padding:11px 0;border-top:1px solid #eee}
-.s-ag .slot time{font-weight:700}
-.s-ag .slot div{padding:8px 10px;border-radius:3px;background:#f4f4f1;color:#8a8a85}
-.s-ag .slot div.bk{background:var(--forest);color:#fff}
-.s-ag .slot div.bk small{display:block;opacity:.7;font-size:10.5px}
+.sv h2{font-size:clamp(52px,6vw,100px);max-width:14ch}
+.sv-list{list-style:none;margin:clamp(28px,4.5vh,52px) 0 0;padding:0;border-top:1.5px solid var(--pomar-ink)}
+.sv-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px) auto;align-items:center;gap:clamp(16px,3vw,40px);padding:clamp(14px,2.2vh,24px) 0;border-bottom:1.5px solid var(--pomar-ink);cursor:default}
+.sv-row h3{font-size:clamp(40px,5vw,82px);white-space:nowrap;transition:translate .4s cubic-bezier(.2,.8,.2,1),color .3s}
+.sv-row p{margin:0;font:400 15.5px/1.5 var(--ui)}
+.sv-price{justify-self:end;background:var(--forest);color:var(--lime);font:500 14px/1 var(--ui);padding:11px 16px;border-radius:999px;white-space:nowrap}
+.sv-price b{font:400 22px/1 var(--display);letter-spacing:-.03em;margin-left:4px}
+.sv-row.is-on h3{translate:14px 0;color:var(--forest)}
+.sv-note{margin:16px 0 0;font:400 14.5px/1.4 var(--ui)}
+/* prévia: moldura única */
+.sv-mock{position:absolute;left:var(--mx,58%);top:50%;z-index:4;width:220px;translate:-50% -50%;rotate:-4deg;pointer-events:none;opacity:0;scale:.92;transition:opacity .3s,scale .4s cubic-bezier(.2,.8,.2,1),left .25s cubic-bezier(.2,.8,.2,1)}
+.sv-row.is-on .sv-mock{opacity:1;scale:1}
+.pv{background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 1px 0 rgba(0,0,0,.08),0 22px 40px -22px rgba(40,30,0,.55);color:#1d1d1b;font-family:var(--ui)}
+.pv-img{position:relative;aspect-ratio:4/3;overflow:hidden}
+.pv-img img{display:block;width:100%;height:100%;object-fit:cover}
+.pv-bd{padding:12px 14px 14px;height:96px;display:flex;flex-direction:column;justify-content:space-between}
+.pv-bd b{display:block;font:700 14px/1.2 var(--ui)}
+.pv-bd span{display:block;font:400 11.5px/1.35 var(--ui);color:#6b6b66;margin-top:3px}
+.pv-bd em{display:block;font:600 11.5px/1 var(--ui);font-style:normal;text-align:center;padding:9px;border-radius:4px;background:#1a7948;color:#fff}
+.pv-stamp{position:absolute;left:37%;top:58%;translate:-50% -50%;width:28%;aspect-ratio:1;border-radius:50%;border:2px solid #6b2a17;color:#6b2a17;display:grid;place-items:center;text-align:center;font:400 13px/.85 var(--display);letter-spacing:-.03em;mix-blend-mode:multiply}
+.pv-stamp small{display:block;font:600 5px/1 var(--ui);letter-spacing:.18em;margin-top:3px}
+.pv-sw{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.pv-sw i{height:22px;border-radius:2px}
+.pv-ig{display:flex;align-items:center;gap:8px;padding:8px 10px;font:700 11px/1 var(--ui);border-bottom:1px solid #eee}
+.pv-ig i{width:20px;height:20px;border-radius:50%;background:#6b2a17;color:#f3e3c9;display:grid;place-items:center;font:400 10px/1 var(--display);font-style:normal}
+.pv-ag{aspect-ratio:4/3;padding:10px 12px;display:grid;gap:5px;align-content:start;background:#fafaf7}
+.pv-ag div{display:grid;grid-template-columns:38px 1fr;align-items:center;font:600 10.5px/1 var(--ui)}
+.pv-ag span{padding:7px 8px;border-radius:3px;background:#eeeee9;color:#8a8a85;font-weight:500}
+.pv-ag span.bk{background:var(--forest);color:#fff}
 
 /* ===================== MANIFESTO (.mf-) ===================== */
-.mf{background:var(--paper);color:#1d1d1b}
-.mf-grid{display:grid;grid-template-columns:1.1fr .9fr;align-items:stretch;min-height:min(860px,100vh)}
-.mf-copy{padding:var(--sec-pad) clamp(16px,4vw,56px) var(--sec-pad) max(clamp(16px,4vw,56px),calc((100vw - 1280px) / 2 + 56px));display:flex;flex-direction:column;justify-content:center}
-.mf-lead{margin:0;font:600 clamp(30px,3.3vw,50px)/1.12 var(--ui);letter-spacing:-.035em;max-width:20ch}
-.mf-lead strong{font-weight:600;color:var(--forest);box-shadow:inset 0 -.12em 0 var(--lime)}
-.mf-rule{width:64px;height:2px;background:#1d1d1b;margin:clamp(28px,4vh,44px) 0}
-.mf-sub{margin:0;font:400 clamp(17px,1.35vw,20px)/1.55 var(--ui);color:#4a4a45;max-width:42ch}
-.mf-photo{position:relative;margin:0;min-height:420px}
-.mf-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
-.mf-photo .tag{position:absolute;left:24px;bottom:24px}
+.mf{position:relative;color:#f3efe2;min-height:min(960px,100svh);display:flex;align-items:center;isolation:isolate;background:#1d1d1b}
+.mf-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% 35%;z-index:-2}
+.mf::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(10,12,8,.78) 0%,rgba(10,12,8,.55) 34%,rgba(10,12,8,0) 62%)}
+.mf .sx-in{width:100%}
+.mf h2{font-size:clamp(60px,7.4vw,124px);color:#f3efe2;max-width:10ch}
+.mf-line{margin:clamp(20px,3vh,32px) 0 0;font:500 clamp(19px,1.5vw,22px)/1.45 var(--ui);color:rgba(243,239,226,.85);max-width:34ch}
+.mf-small{margin:clamp(40px,7vh,72px) 0 0;font:400 15px/1.5 var(--ui);color:rgba(243,239,226,.6);max-width:40ch}
 
 /* ===================== PERGUNTAS (.fq-) ===================== */
-.fq{background:var(--forest);color:#f3efe2;padding:var(--sec-pad) 0 calc(var(--sec-pad) + 48px)}
+.fq{background:var(--forest);color:#f3efe2;padding:var(--sec-pad) 0 calc(var(--sec-pad) + 3.5vw + 40px)}
+/* corte diagonal embaixo, na linha central da faixa Lime (mesma técnica do topo: -2deg → tan(2°)×50vw) */
+.fq{clip-path:polygon(0 0,100% 0,100% calc(100% - 1.746vw),0 calc(100% + 1.746vw));position:relative;z-index:1}
 .fq-grid{display:grid;grid-template-columns:.85fr 1.15fr;gap:clamp(40px,6vw,100px);align-items:start}
 .fq h2{font-size:clamp(64px,7.6vw,120px);color:#f3efe2;position:sticky;top:40px}
 .fq-list{border-top:1px solid rgba(243,239,226,.25)}
@@ -410,6 +389,8 @@ html.js .mp.on .mp-store{opacity:1;translate:0 0}
 .fq-item[open]::details-content{block-size:auto}
 .fq-item summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:24px;padding:clamp(18px,2.4vh,26px) 0;font:600 clamp(19px,1.6vw,23px)/1.3 var(--ui);letter-spacing:-.02em}
 .fq-item summary::-webkit-details-marker{display:none}
+.fq-item summary:focus{outline:none}
+.fq-item summary:focus-visible{outline:2px solid var(--lime);outline-offset:6px;border-radius:2px}
 .fq-item summary i{position:relative;flex:none;width:18px;height:18px}
 .fq-item summary i::before,.fq-item summary i::after{content:"";position:absolute;left:0;top:50%;width:18px;height:1.5px;margin-top:-.75px;background:currentColor;transition:rotate .3s}
 .fq-item summary i::after{rotate:90deg}
@@ -418,13 +399,14 @@ html.js .mp.on .mp-store{opacity:1;translate:0 0}
 .fq-item p{margin:0;padding:0 48px clamp(20px,2.6vh,28px) 0;font:400 17px/1.6 var(--ui);color:rgba(243,239,226,.78);max-width:60ch}
 
 /* ===================== FECHAMENTO (.fim-) ===================== */
-.fim{position:relative;color:#fff;min-height:min(820px,100vh);display:flex;align-items:flex-end;padding:var(--sec-pad) 0;isolation:isolate}
+.fim{position:relative;color:#fff;min-height:min(820px,100vh);display:flex;align-items:flex-end;padding:calc(var(--sec-pad) + 3.5vw) 0 var(--sec-pad);isolation:isolate;margin-top:calc(-1.746vw - 1px);clip-path:polygon(0 calc(3.492vw + 1px),100% 0,100% 100%,0 100%)}
 .fim-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
-.fim::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.2) 40%,rgba(5,30,14,.82))}
+.fim::after{content:"";position:absolute;inset:0;z-index:-1;background:rgba(0,0,0,.28)}
 .fim .sx-in{width:100%}
-.fim h2{font-size:clamp(72px,10.5vw,176px);max-width:11ch;margin:0 0 clamp(28px,4vh,44px)}
-.faixa.fim-faixa{z-index:6;background:var(--forest);height:0}
-.faixa.fim-faixa .band{rotate:3deg;background:var(--lime);color:var(--forest)}
+.fim h2{font-size:clamp(58px,8.4vw,140px);line-height:.96;max-width:11ch;margin:0 0 clamp(28px,4vh,44px)}
+.faixa.fim-faixa{z-index:6;height:0;background:none}
+.faixa.fim-faixa::before{content:none}
+.faixa.fim-faixa .band{top:0;background:var(--lime);color:var(--forest)}
 .faixa.fim-faixa .track{animation-direction:reverse}
 
 /* ===================== RODAPÉ (.rod-) ===================== */
@@ -440,28 +422,42 @@ html.js .mp.on .mp-store{opacity:1;translate:0 0}
 
 /* ===================== RESPONSIVO ===================== */
 @media (max-width:900px){
-  .cf-grid,.sv-grid,.fq-grid,.mf-grid{grid-template-columns:1fr}
-  .cf-frame{order:-1;justify-self:stretch;max-height:none;aspect-ratio:4/3}
+  .fq-grid{grid-template-columns:1fr}
+  html.js .cf{height:auto}
+  .cf-pin,html.js .cf-pin{display:block;position:static;height:auto;min-height:0}
+  .cf-text{padding:64px 16px 24px}
+  html.js .cf-step p,.cf-step p{display:block}
+  .cf-step b{color:var(--lime)}
+  .cf-step h3{color:#f3efe2}
+  .cf-step .bar{display:none}
+  .cf-media{padding:0 8px 8px}
+  .cf-frame{display:grid;gap:8px;background:none;min-height:0}
+  .cf-pic,html:not(.js) .cf-pic:not(:first-child){position:relative;display:block;opacity:1;height:60svh;min-height:320px;border-radius:6px;overflow:hidden}
+  .cf-pic img{scale:1}
   .mp{min-height:0;display:block}
   .mp-map{position:relative;height:420px}
   .mp-store{left:16px;top:20px;width:220px}
   .mp-store img{height:96px}
   .mp-wrap{padding:0 16px 64px;margin-top:-80px}
-  .sv-row{grid-template-columns:36px 1fr auto;align-items:center}
-  .sv-row p{grid-column:2/-1;grid-row:2;max-width:none}
-  .sv-row h3{white-space:normal;font-size:clamp(30px,8.4vw,44px)}
-  .sv-phone{display:none}
+  .sv-row{grid-template-columns:1fr auto;gap:8px 16px}
+  .sv-row h3{white-space:normal;font-size:clamp(34px,9vw,52px)}
+  .sv-row p{grid-column:1/-1;grid-row:2}
+  .sv-mock{position:static;grid-column:1/-1;width:200px;translate:none;rotate:-2deg;display:none;margin:6px 0 4px;transition:none}
+  .sv-row.is-on .sv-mock{display:block}
   .sv-phone::before{top:18px;width:68px;height:20px;margin-left:-34px}
   .sv-s .sv-top,.s-post .hd{padding-top:48px}
-  .mf-photo{min-height:0;aspect-ratio:4/5;order:-1}
-  .mf-copy{padding:56px 16px 72px}
   .fq h2{position:static}
   .fq-item p{padding-right:0}
-  .fim h2{font-size:clamp(56px,15vw,88px)}
+  .fim h2{font-size:clamp(48px,12.5vw,72px)}
+  .mf{min-height:0;display:block;padding-top:60svh;background:#14150f}
+  .mf-bg{height:60svh;object-position:78% 30%}
+  .mf::after{height:60svh;background:linear-gradient(180deg,rgba(20,21,15,0) 55%,#14150f 100%)}
+  .mf .sx-in{position:relative;margin-top:-90px;padding-bottom:72px}
+  .mf h2{font-size:clamp(40px,11vw,64px);max-width:none}
   .rod .sx-in{grid-template-columns:1fr}
   .rod nav{flex-wrap:wrap;gap:16px 22px}
 }
-@media (prefers-reduced-motion:reduce){.mp-pulse{animation:none;opacity:0}.cf-pic{transition:none}}
+@media (prefers-reduced-motion:reduce){.mp-pulse{animation:none;opacity:0}.cf-pic,.cf-pic img{transition:none}}
 </style>
 </head>
 <body>
@@ -541,23 +537,23 @@ html.js .mp.on .mp-store{opacity:1;translate:0 0}
 
 <!-- ============ COMO FUNCIONA (.cf-) ============ -->
 <section class="sx cf" id="como">
-  <div class="sx-in cf-grid">
-    <div>
-      <h2 class="rv">Como funciona</h2>
+  <div class="cf-pin">
+    <div class="cf-text">
+      <h2>Como funciona</h2>
       <ol class="cf-steps">
         <li class="cf-step is-on" data-step="0"><b>01</b><div><h3>Manda sua localização.</h3><p>A gente te mostra as lojas perto de você que não aparecem no&nbsp;Google.</p></div><span class="bar"></span></li>
         <li class="cf-step" data-step="1"><b>02</b><div><h3>Escolhe uma loja.</h3><p>Em poucos minutos você recebe o site dela pronto, com endereço, horário, fotos e botão de&nbsp;WhatsApp.</p></div><span class="bar"></span></li>
         <li class="cf-step" data-step="2"><b>03</b><div><h3>Mostra pro dono.</h3><p>Você recebe um preço sugerido e uma mensagem pronta. Mostra o site no celular e combina o&nbsp;valor.</p></div><span class="bar"></span></li>
         <li class="cf-step" data-step="3"><b>04</b><div><h3>Recebe.</h3><p>O dono te paga direto no&nbsp;Pix.</p></div><span class="bar"></span></li>
       </ol>
-      <div class="cf-cta rv"><a class="btn-wa" data-wa href="#"><img src="/assets/icon-whatsapp.svg" width="24" height="24" alt="">Começar no WhatsApp</a></div>
+      <div class="cf-cta"><a class="btn-wa" data-wa href="#"><img src="/assets/icon-whatsapp.svg" width="24" height="24" alt="">Começar no WhatsApp</a></div>
     </div>
-    <div class="cf-frame rv">
-      <figure class="cf-pic is-on" data-step="0"><img src="/assets/img/celular.webp" width="1280" height="853" alt="Mão segurando o celular com o WhatsApp aberto numa calçada do bairro" decoding="async"><span class="tag"><i class="ok"></i>Localização enviada · Rua Dias da Cruz, Méier</span></figure>
-      <figure class="cf-pic" data-step="1"><img src="/assets/img/padaria.webp" width="1280" height="853" alt="Padaria de esquina com toldo listrado" loading="lazy" decoding="async"><span class="tag"><i></i>Padaria Lamego · sem site</span></figure>
-      <figure class="cf-pic" data-step="2"><img src="/assets/img/salao.webp" width="1280" height="853" alt="Salão de beleza de bairro" loading="lazy" decoding="async"><span class="tag">Proposta · site com cardápio <b>R$&nbsp;350</b></span></figure>
-      <figure class="cf-pic" data-step="3"><img src="/assets/img/chaveiro.webp" width="1280" height="853" alt="Chaveiro trabalhando na banca dele" loading="lazy" decoding="async"><span class="tag"><i class="ok"></i>Pix recebido <b>R$&nbsp;350</b></span></figure>
-    </div>
+    <div class="cf-media"><div class="cf-frame">
+      <figure class="cf-pic is-on" data-step="0"><img src="/assets/img/cf-1.webp" width="900" height="1350" alt="Mão segurando o celular com o WhatsApp no calçadão de Copacabana" decoding="async"><span class="tag"><i class="ok"></i>Localização enviada · Av. Atlântica, Copacabana</span></figure>
+      <figure class="cf-pic" data-step="1"><img src="/assets/img/cf-2.webp" width="900" height="1350" alt="Restaurante de toldo branco na orla de Copacabana" loading="lazy" decoding="async"><span class="tag"><i></i>Brisa de Copa · sem site</span></figure>
+      <figure class="cf-pic" data-step="2"><img src="/assets/img/cf-3.webp" width="900" height="1350" alt="Jovem mostrando o celular ao dono do restaurante no balcão" loading="lazy" decoding="async"><span class="tag">Proposta <b>R$&nbsp;350</b></span></figure>
+      <figure class="cf-pic" data-step="3"><img src="/assets/img/cf-4.webp" width="900" height="1350" alt="Dono do restaurante sorrindo e apertando a mão do jovem" loading="lazy" decoding="async"><span class="tag"><i class="ok"></i>Pix recebido <b>R$&nbsp;350</b></span></figure>
+    </div></div>
   </div>
 </section>
 
@@ -585,58 +581,37 @@ html.js .mp.on .mp-store{opacity:1;translate:0 0}
 
 <!-- ============ O QUE VOCÊ PODE OFERECER (.sv-) ============ -->
 <section class="sx sv" id="servicos">
-  <div class="sx-in sv-grid">
-    <div>
-      <h2 class="rv">O que você pode oferecer pra&nbsp;loja</h2>
-      <ul class="sv-list">
-        <li class="sv-row is-on" data-s="0"><span>01</span><h3>Site</h3><p>Endereço, horário, fotos, cardápio e botão de&nbsp;WhatsApp.</p><span class="sv-price">a partir de<b>R$&nbsp;150</b></span></li>
-        <li class="sv-row" data-s="1"><span>02</span><h3>Logo e cores</h3><p>Pra loja que só tem a placa da&nbsp;fachada.</p><span class="sv-price">a partir de<b>R$&nbsp;100</b></span></li>
-        <li class="sv-row" data-s="2"><span>03</span><h3>Posts da semana</h3><p>Imagens e legendas prontas pro Instagram da&nbsp;loja.</p><span class="sv-price">a partir de<b>R$&nbsp;150</b></span></li>
-        <li class="sv-row" data-s="3"><span>04</span><h3>Sistema simples</h3><p>Agenda pro salão, pedidos pra lanchonete. A gente vê do que os clientes reclamam no Google e faz o que&nbsp;resolve.</p><span class="sv-price">a partir de<b>R$&nbsp;300</b></span></li>
-      </ul>
-      <p class="sv-note">Preços sugeridos. O valor final você combina com o&nbsp;dono.</p>
-    </div>
-    <div class="sv-phone" aria-hidden="true"><div class="sv-screen">
-      <div class="sv-s s-site is-on" data-s="0">
-        <img src="/assets/img/padaria.webp" alt="" loading="lazy">
-        <div class="bd"><h4>Padaria Lamego</h4><div class="meta">Rua Dias da Cruz, Méier · aberta até 20h</div><span class="wa">Pedir pelo WhatsApp</span><div class="row"><span>Pão francês</span><span>R$ 0,90</span></div><div class="row"><span>Pão na chapa</span><span>R$ 6,00</span></div></div>
-      </div>
-      <div class="sv-s s-logo" data-s="1">
-        <div class="ph"><img src="/assets/img/sacola.webp" alt="" loading="lazy"><span class="stamp"><span>LAMEGO<small>PADARIA</small></span></span></div>
-        <div class="bd"><div class="mark">Lamego</div><div class="sw"><i style="background:#6b2a17"></i><i style="background:#e8c48a"></i><i style="background:#f6efe2;border:1px solid #e3e3df"></i><i style="background:#1d1d1b"></i></div><div class="sw"><span>Tijolo</span><span>Trigo</span><span>Farinha</span><span>Carvão</span></div><div class="ap"><div>Sacola<span>pronta</span></div><div>Toldo<span>pronto</span></div><div>Cardápio<span>pronto</span></div></div></div>
-      </div>
-      <div class="sv-s s-post" data-s="2">
-        <div class="hd"><i>L</i><div>padarialamego<small>Méier, Rio de Janeiro</small></div></div>
-        <img src="/assets/img/paochapa.webp" alt="" loading="lazy">
-        <div class="ac"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1b" stroke-width="1.8"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1b" stroke-width="1.8"><path d="M4 5h16v11H8l-4 4Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1b" stroke-width="1.8"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4Z"/></svg></div>
-        <div class="lk">128 curtidas</div><p><b>padarialamego</b> Pão na chapa e cafezinho saindo agora. Passa aqui antes do trabalho.</p><div class="cm">Ver os 14 comentários</div><div class="sch"><span>Próximo post</span><b>qui · 7h</b></div>
-      </div>
-      <div class="sv-s s-ag" data-s="3">
-        <div class="sv-top">Agenda · Salão da Cida<small>sáb</small></div>
-        <div class="bd"><div class="day"><span>qui</span><span>sex</span><span class="on">sáb</span><span>dom</span></div>
-          <div class="slot"><time>09:00</time><div>Livre</div></div>
-          <div class="slot"><time>10:00</time><div class="bk">Marina<small>Corte e escova</small></div></div>
-          <div class="slot"><time>11:00</time><div>Livre</div></div>
-          <div class="slot"><time>14:00</time><div class="bk">Rose<small>Coloração</small></div></div>
-          <div class="slot"><time>15:00</time><div>Livre</div></div>
-        </div>
-      </div>
-    </div></div>
+  <div class="sx-in">
+    <h2 class="rv">O que você pode oferecer pra&nbsp;loja</h2>
+    <ul class="sv-list">
+      <li class="sv-row rv">
+        <h3>Site</h3><p>Endereço, horário, fotos, cardápio e botão de&nbsp;WhatsApp.</p><span class="sv-price">a partir de <b>R$&nbsp;150</b></span>
+        <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-img"><img src="/assets/img/padaria.webp" alt="" loading="lazy"></div><div class="pv-bd"><div><b>Padaria Lamego</b><span>Méier · aberta até 20h</span></div><em>Pedir pelo WhatsApp</em></div></div></div>
+      </li>
+      <li class="sv-row rv">
+        <h3>Logo e cores</h3><p>Pra loja que só tem a placa da&nbsp;fachada.</p><span class="sv-price">a partir de <b>R$&nbsp;100</b></span>
+        <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-img"><img src="/assets/img/sacola.webp" alt="" loading="lazy"><span class="pv-stamp"><span>LAMEGO<small>PADARIA</small></span></span></div><div class="pv-bd"><div><b>Identidade Lamego</b><span>Logo, cores, sacola e toldo</span></div><div class="pv-sw"><i style="background:#6b2a17"></i><i style="background:#e8c48a"></i><i style="background:#f3ece0;outline:1px solid #e3e3df"></i><i style="background:#1d1d1b"></i></div></div></div></div>
+      </li>
+      <li class="sv-row rv">
+        <h3>Posts da semana</h3><p>Imagens e legendas prontas pro Instagram da&nbsp;loja.</p><span class="sv-price">a partir de <b>R$&nbsp;150</b></span>
+        <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-img"><img src="/assets/img/paochapa.webp" alt="" loading="lazy"></div><div class="pv-bd"><div><b>padarialamego</b><span>Pão na chapa e cafezinho saindo agora.</span></div><span>128 curtidas · próximo post qui, 7h</span></div></div></div>
+      </li>
+      <li class="sv-row rv">
+        <h3>Sistema simples</h3><p>Agenda pro salão, pedidos pra lanchonete. A gente vê do que os clientes reclamam no Google e faz o que&nbsp;resolve.</p><span class="sv-price">a partir de <b>R$&nbsp;300</b></span>
+        <div class="sv-mock" aria-hidden="true"><div class="pv"><div class="pv-ag"><div>09:00<span>Livre</span></div><div>10:00<span class="bk">Marina · corte</span></div><div>11:00<span>Livre</span></div><div>14:00<span class="bk">Rose · coloração</span></div><div>15:00<span>Livre</span></div></div><div class="pv-bd"><div><b>Agenda · Salão da Cida</b><span>Cliente marca sozinha pelo link</span></div><span>Sábado · 2 horários livres</span></div></div></div>
+      </li>
+    </ul>
+    <p class="sv-note rv">Preços sugeridos. O valor final você combina com o&nbsp;dono.</p>
   </div>
 </section>
 
-<!-- ============ MANIFESTO · PRA QUEM É / POR QUE A LOJA PRECISA (.mf-) ============ -->
+<!-- ============ MANIFESTO · PRA QUEM É (.mf-) ============ -->
 <section class="sx mf" id="sobre">
-  <div class="mf-grid">
-    <div class="mf-copy rv">
-      <p class="mf-lead">Pra quem conhece o próprio bairro e quer uma renda extra. Não precisa saber programar nem ter computador: <strong>a parte técnica é com a&nbsp;gente.</strong></p>
-      <span class="mf-rule" aria-hidden="true"></span>
-      <p class="mf-sub">Muita loja de bairro só vende pra quem passa na porta. Quem procura no Google ou no Maps não encontra, e compra em outro lugar. Com um site, ela aparece pra quem&nbsp;procura.</p>
-    </div>
-    <figure class="mf-photo">
-      <img src="/assets/img/jovem.webp" width="900" height="1350" alt="Jovem sorrindo com o celular na mão numa rua de comércio do bairro" loading="lazy" decoding="async">
-      <span class="tag"><i class="ok"></i>Pix recebido · Padaria Lamego <b>R$&nbsp;350</b></span>
-    </figure>
+  <img class="mf-bg" src="/assets/img/jovem-wide.webp" width="1920" height="1280" alt="Jovem sorrindo com o celular na mão numa rua de comércio do bairro" loading="lazy" decoding="async">
+  <div class="sx-in">
+    <h2 class="rv">Não precisa saber&nbsp;programar.</h2>
+    <p class="mf-line rv">Você conhece o bairro. A parte técnica é com a&nbsp;gente.</p>
+    <p class="mf-small rv">Loja que não está no Google só vende pra quem passa na&nbsp;porta.</p>
   </div>
 </section>
 
@@ -645,12 +620,12 @@ html.js .mp.on .mp-store{opacity:1;translate:0 0}
   <div class="sx-in fq-grid">
     <h2 class="rv">Perguntas</h2>
     <div class="fq-list">
-      <details class="fq-item" open><summary>Preciso saber programar?<i aria-hidden="true"></i></summary><p>Não. A gente faz o site. Você escolhe a loja, confere o resultado e conversa com o&nbsp;dono.</p></details>
-      <details class="fq-item"><summary>Quanto custa pra usar?<i aria-hidden="true"></i></summary><p>Nada pra&nbsp;começar.</p></details>
-      <details class="fq-item"><summary>Quanto eu ganho?<i aria-hidden="true"></i></summary><p>O que você combinar com o dono. Cada trabalho vem com um preço&nbsp;sugerido.</p></details>
-      <details class="fq-item"><summary>E se o dono não quiser?<i aria-hidden="true"></i></summary><p>O site fica só como prévia, fora do Google. Você pode tentar outra&nbsp;loja.</p></details>
-      <details class="fq-item"><summary>O site fica no ar de verdade?<i aria-hidden="true"></i></summary><p>Fica, num endereço próprio. Quando o dono compra, a faixa de prévia&nbsp;sai.</p></details>
-      <details class="fq-item"><summary>Funciona em qualquer bairro?<i aria-hidden="true"></i></summary><p>Funciona em qualquer lugar do Brasil onde tenha loja sem&nbsp;site.</p></details>
+      <details class="fq-item" name="faq" open><summary>Preciso saber programar?<i aria-hidden="true"></i></summary><p>Não. A gente faz o site. Você escolhe a loja, confere o resultado e conversa com o&nbsp;dono.</p></details>
+      <details class="fq-item" name="faq"><summary>Quanto custa pra usar?<i aria-hidden="true"></i></summary><p>Nada pra&nbsp;começar.</p></details>
+      <details class="fq-item" name="faq"><summary>Quanto eu ganho?<i aria-hidden="true"></i></summary><p>O que você combinar com o dono. Cada trabalho vem com um preço&nbsp;sugerido.</p></details>
+      <details class="fq-item" name="faq"><summary>E se o dono não quiser?<i aria-hidden="true"></i></summary><p>O site fica só como prévia, fora do Google. Você pode tentar outra&nbsp;loja.</p></details>
+      <details class="fq-item" name="faq"><summary>O site fica no ar de verdade?<i aria-hidden="true"></i></summary><p>Fica, num endereço próprio. Quando o dono compra, a faixa de prévia&nbsp;sai.</p></details>
+      <details class="fq-item" name="faq"><summary>Funciona em qualquer bairro?<i aria-hidden="true"></i></summary><p>Funciona em qualquer lugar do Brasil onde tenha loja sem&nbsp;site.</p></details>
     </div>
   </div>
 </section>
@@ -694,33 +669,47 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
   set(); mq.addEventListener ? mq.addEventListener("change", set) : mq.addListener(set);
 })();
 
-// Como funciona: um passo por vez; troca sozinho a cada ~3,4 s com a seção na tela,
-// ou ao clicar / passar o mouse. A foto à direita troca com crossfade.
+// Como funciona: guiado pelo scroll. O painel prende e o passo muda pela
+// fração rolada da seção (0–25% passo 1…). Clicar num passo rola até ele.
 (function(){
   const sec = document.querySelector(".cf"); if (!sec) return;
   const steps = [...sec.querySelectorAll(".cf-step")], pics = [...sec.querySelectorAll(".cf-pic")];
-  const T = 3400; let cur = 0, timer = null, visible = false;
-  const show = n => { cur = n;
-    steps.forEach((s, i) => { s.classList.toggle("is-on", i === n); const b = s.querySelector(".bar"); if (b) { b.style.animation = "none"; b.offsetWidth; b.style.animation = ""; } });
+  const N = steps.length; let cur = -1;
+  const sticky = () => document.documentElement.classList.contains("js") && !matchMedia("(max-width:900px)").matches;
+  const show = n => { if (n === cur) return; cur = n;
+    steps.forEach((s, i) => s.classList.toggle("is-on", i === n));
     pics.forEach((p, i) => p.classList.toggle("is-on", i === n)); };
-  const run = () => { clearInterval(timer); if (!visible || !document.documentElement.classList.contains("js")) return; timer = setInterval(() => show((cur + 1) % steps.length), T); };
-  steps.forEach((s, i) => { s.addEventListener("click", () => { show(i); run(); }); s.addEventListener("mouseenter", () => { show(i); run(); }); });
-  if (!document.documentElement.classList.contains("js")) return;
-  sec.style.setProperty("--cf-t", T + "ms");
-  new IntersectionObserver(es => es.forEach(e => { visible = e.isIntersecting; sec.classList.toggle("run", visible); if (visible) { show(cur); run(); } else clearInterval(timer); }), { threshold: .35 }).observe(sec);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) clearInterval(timer); else run(); });
+  const frac = () => { const r = sec.getBoundingClientRect(), run = sec.offsetHeight - innerHeight; return run > 0 ? Math.min(1, Math.max(0, -r.top / run)) : 0; };
+  const tick = () => { if (!sticky()) return; const f = frac() * N, n = Math.min(N - 1, Math.floor(f));
+    show(n); steps.forEach((s, i) => s.style.setProperty("--p", i < n ? 1 : i === n ? (f - n).toFixed(3) : 0)); };
+  let raf = 0; addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; tick(); }); }, { passive: true });
+  addEventListener("resize", tick); tick();
+  steps.forEach((s, i) => s.addEventListener("click", () => {
+    if (!sticky()) return;
+    const run = sec.offsetHeight - innerHeight, y = sec.getBoundingClientRect().top + scrollY + run * (i + .02) / N;
+    scrollTo({ top: y, behavior: "smooth" }); }));
 })();
 
-// Serviços: a linha com o mouse em cima (ou no meio da tela, no celular) troca a tela do celular.
+// Serviços: a linha sob o mouse (ou no meio da tela, sem hover) mostra a prévia.
 (function(){
-  const rows = [...document.querySelectorAll(".sv-row")], scr = [...document.querySelectorAll(".sv-s")];
-  const on = n => { rows.forEach((r, i) => r.classList.toggle("is-on", i === n)); scr.forEach((s, i) => s.classList.toggle("is-on", i === n)); };
-  rows.forEach((r, i) => { r.addEventListener("mouseenter", () => on(i)); r.addEventListener("click", () => on(i)); });
+  const rows = [...document.querySelectorAll(".sv-row")];
+  const on = r => rows.forEach(x => x.classList.toggle("is-on", x === r));
+  rows.forEach(r => {
+    r.addEventListener("mouseenter", () => on(r));
+    r.addEventListener("click", () => on(r));
+    // a prévia acompanha o mouse na horizontal, sem sair da linha
+    r.addEventListener("mousemove", e => { const b = r.getBoundingClientRect(); r.style.setProperty("--mx", Math.min(b.width - 120, Math.max(120, e.clientX - b.left)) + "px"); });
+  });
+  const list = document.querySelector(".sv-list"); if (list) list.addEventListener("mouseleave", () => on(null));
   if (document.documentElement.classList.contains("js") && matchMedia("(hover:none)").matches) {
-    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) on(rows.indexOf(e.target)); }), { rootMargin: "-45% 0px -45% 0px" });
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) on(e.target); }), { rootMargin: "-45% 0px -45% 0px" });
     rows.forEach(r => io.observe(r));
   }
 })();
+
+// Perguntas: uma aberta por vez (fallback do name="faq" nativo).
+document.querySelectorAll(".fq-item").forEach(d => d.addEventListener("toggle", () => {
+  if (d.open) document.querySelectorAll(".fq-item").forEach(o => { if (o !== d) o.open = false; }); }));
 
 // Revela blocos ao rolar.
 if (document.documentElement.classList.contains("js")) {
@@ -808,6 +797,7 @@ else {
 })();
 </script>
 </body>
+
 
 
 </html>
