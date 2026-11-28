@@ -24,16 +24,23 @@ export interface Business {
 	openingHours?: string[]; // Google's weekdayDescriptions, e.g. "segunda-feira: 07:00–20:00" (for the site)
 }
 
-const RADIUS_M = 1500;
+// Walking distance; and per group Google returns 20 by popularity, so a wider circle trades the
+// neighbourhood's loved bakery (755 m) for famous places farther away.
+const RADIUS_M = 900;
 const POOL = 5; // candidates we fetch photos for
 const PICK = 3; // shown: the ones with a photo first (Valls), in rank order
 
-// Places Table A types for the neighbourhood trade (bakeries, salons, repair shops…).
-const GOOGLE_TYPES = [
-	"bakery", "cafe", "coffee_shop", "restaurant", "pizza_restaurant", "snack_bar", "sandwich_shop", "acai_shop",
-	"juice_shop", "ice_cream_shop", "confectionery", "butcher_shop", "beauty_salon", "hair_salon", "barber_shop",
-	"nail_salon", "car_repair", "grocery_store", "convenience_store", "market", "pet_store", "florist", "laundry",
-	"tailor", "hardware_store", "clothing_store", "shoe_store", "book_store", "gift_shop", "bicycle_store",
+// Places Table A types for the neighbourhood trade (bakeries, salons, repair shops…), in 3 groups: one
+// search per group, by popularity. A single "20 closest" search came back as 20 shops of the galeria
+// the hero was standing in (Vitrine de Ipanema). Bakeries can't share a group with cafés and
+// restaurants (more popular, they take the 20): with them, the bakery with 3.300 reviews was lost.
+const GOOGLE_GROUPS = [
+	["bakery", "confectionery", "butcher_shop", "beauty_salon", "hair_salon", "barber_shop", "nail_salon"],
+	["cafe", "coffee_shop", "snack_bar", "sandwich_shop", "acai_shop", "juice_shop", "ice_cream_shop", "restaurant", "pizza_restaurant", "bar"],
+	[
+		"car_repair", "laundry", "tailor", "locksmith", "bicycle_store", "hardware_store", "grocery_store", "convenience_store", "market",
+		"pet_store", "florist", "shoe_store", "book_store", "gift_shop", "clothing_store",
+	],
 ];
 
 export async function searchNearby(
@@ -70,7 +77,7 @@ export function pickPhoto(photos: PlacePhoto[] | undefined, placeName: string | 
 }
 
 const FIELDS = [
-	"displayName", "primaryTypeDisplayName", "location", "rating", "userRatingCount", "websiteUri", "googleMapsUri",
+	"id", "displayName", "primaryTypeDisplayName", "location", "rating", "userRatingCount", "websiteUri", "googleMapsUri",
 	"photos.name", "photos.authorAttributions", "businessStatus", "shortFormattedAddress", "reviews",
 	"nationalPhoneNumber", "regularOpeningHours.weekdayDescriptions", "types",
 ].map((f) => `places.${f}`).join(",");
@@ -193,12 +200,22 @@ async function withPhotos(env: PlacesEnv, list: GoogleBusiness[]): Promise<Busin
 }
 
 async function searchGoogle(env: PlacesEnv, latitude: number, longitude: number): Promise<Business[]> {
-	const places = await placesApi(env, "searchNearby", {
-		includedTypes: GOOGLE_TYPES,
-		maxResultCount: 20,
-		rankPreference: "DISTANCE",
-		locationRestriction: { circle: { center: { latitude, longitude }, radius: RADIUS_M } },
-	});
+	const found = await Promise.allSettled(
+		GOOGLE_GROUPS.map((includedTypes) =>
+			placesApi(env, "searchNearby", {
+				includedTypes,
+				excludedTypes: ["supermarket"], // Google's types are loose: chain supermarkets came in as "bakery"
+				maxResultCount: 20,
+				rankPreference: "POPULARITY",
+				locationRestriction: { circle: { center: { latitude, longitude }, radius: RADIUS_M } },
+			}),
+		),
+	);
+	const ok = found.filter((r): r is PromiseFulfilledResult<any[]> => r.status === "fulfilled");
+	if (!ok.length) throw (found[0] as PromiseRejectedResult).reason; // all down: OpenStreetMap
+	// A place in two groups (a café that is also a bakery) comes once.
+	const byId = new Map(ok.flatMap((r) => r.value).map((p) => [p.id ?? `${p.displayName?.text}|${p.location?.latitude},${p.location?.longitude}`, p]));
+	const places = [...byId.values()];
 	// Photos only for the top POOL; then the PICK shown are the ones whose photo came back,
 	// so every card can be an image.
 	// 0 m: pinned to the very point searched, i.e. a listing with no address of its own (Google puts it on
