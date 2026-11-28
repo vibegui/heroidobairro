@@ -11,6 +11,7 @@ export interface Business {
 	website?: string;
 	photoUrl?: string; // public image URL, no API key in it
 	mapsUrl?: string;
+	address?: string; // short, e.g. "R. Visconde de Pirajá, 100 - Ipanema"
 	// For the raio-x (Google only):
 	photos?: string[]; // up to 4 public image URLs; photos[0] === photoUrl
 	ownerPhotos?: number; // how many of the place's photos the business uploaded itself
@@ -68,7 +69,7 @@ async function searchGoogle(key: string, latitude: number, longitude: number): P
 			"content-type": "application/json",
 			"x-goog-api-key": key,
 			"x-goog-fieldmask":
-				"places.displayName,places.primaryTypeDisplayName,places.location,places.rating,places.userRatingCount,places.websiteUri,places.googleMapsUri,places.photos.name,places.photos.authorAttributions,places.businessStatus,places.reviews,places.nationalPhoneNumber,places.regularOpeningHours.weekdayDescriptions",
+				"places.displayName,places.primaryTypeDisplayName,places.location,places.rating,places.userRatingCount,places.websiteUri,places.googleMapsUri,places.photos.name,places.photos.authorAttributions,places.businessStatus,places.shortFormattedAddress,places.reviews,places.nationalPhoneNumber,places.regularOpeningHours.weekdayDescriptions",
 		},
 		body: JSON.stringify({
 			includedTypes: GOOGLE_TYPES,
@@ -92,6 +93,7 @@ async function searchGoogle(key: string, latitude: number, longitude: number): P
 			reviews: p.userRatingCount,
 			website: p.websiteUri,
 			mapsUrl: p.googleMapsUri,
+			address: p.shortFormattedAddress,
 			// The business's own photo first (Gui's #9: storefront/logo over customer snapshots), then the rest.
 			photoNames: [pickPhoto(p.photos, p.displayName?.text), ...(p.photos ?? []).map((f: PlacePhoto) => f.name)]
 				.filter((n, i, all): n is string => !!n && all.indexOf(n) === i)
