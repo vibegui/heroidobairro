@@ -9,6 +9,7 @@ export interface Env {
 	OPENROUTER_MODEL?: string;
 	/** The intent router's model (src/router.ts), fast and cheap. */
 	OPENROUTER_ROUTER_MODEL?: string;
+	OPENROUTER_CHAT_MODEL?: string; // the conversation (default: the router model, Haiku)
 	DEV_CHAT?: string;
 	GOOGLE_PLACES_API_KEY?: string;
 	ADMIN_EMAILS?: string;

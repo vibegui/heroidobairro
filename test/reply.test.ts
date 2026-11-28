@@ -34,7 +34,7 @@ test("reply: calls OpenRouter with the conversation as turns", async () => {
 	const history = [msg(1, "out", "template de boas-vindas"), msg(2, "in", "oi"), msg(3, "out", "Oi!"), msg(4, "in", "quero ajudar"), msg(5, "in", "a padaria")];
 	expect(await run({ ...env, OPENROUTER_API_KEY: "sk-or-test" }, "a padaria", history)).toEqual([{ text: "Bora! Qual negócio?" }]);
 	expect(headers?.get("authorization")).toBe("Bearer sk-or-test");
-	expect(sent.model).toBe("anthropic/claude-opus-5.5");
+	expect(sent.model).toBe("anthropic/claude-haiku-5.5"); // the chat runs on the fast model
 	expect(sent.messages[0].role).toBe("system");
 	expect(sent.messages.slice(1)).toEqual([
 		{ role: "user", content: "oi" },
@@ -43,13 +43,13 @@ test("reply: calls OpenRouter with the conversation as turns", async () => {
 	]);
 });
 
-test("reply: OPENROUTER_MODEL overrides, HTTP errors throw", async () => {
+test("reply: OPENROUTER_CHAT_MODEL overrides, HTTP errors throw", async () => {
 	let model = "";
 	globalThis.fetch = mock(async (_url: any, init: any) => {
 		model = JSON.parse(init.body).model;
 		return new Response("rate limited", { status: 429 });
 	}) as any;
-	const e = { ...env, OPENROUTER_API_KEY: "k", OPENROUTER_MODEL: "anthropic/claude-sonnet-5.5" };
+	const e = { ...env, OPENROUTER_API_KEY: "k", OPENROUTER_CHAT_MODEL: "anthropic/claude-sonnet-5.5" };
 	await expect(run(e, "oi", [msg(1, "in", "oi")])).rejects.toThrow("openrouter 429");
 	expect(model).toBe("anthropic/claude-sonnet-5.5");
 });
