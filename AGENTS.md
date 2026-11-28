@@ -4,7 +4,7 @@ Herói do Bairro (heroidobairro.com.br): WhatsApp agent built at Builders Day Ri
 One Cloudflare Worker (Hono + D1). Inbound WhatsApp via Tyxter, admin as an MCP App.
 
 ## Map
-- `src/index.ts` — routes: `GET /`, `GET /health`, `POST /tyxter/webhook`, `/mcp` (gated by `src/auth.ts`)
+- `src/index.ts` — routes: `GET /` (landing via ASSETS, or a generated site on `<slug>.` hosts), `GET /s/:slug`, `GET /health`, `POST /tyxter/webhook`, `/mcp` (gated by `src/auth.ts`)
 - `src/auth.ts` — `/mcp` auth: deco.chat's `X-Vibebook-Identity` JWT (EdDSA, JWKS at chat.decocms.com, `aud` = this request's origin+path, email must be in the `ADMIN_EMAILS` var), else `MCP_AUTH_TOKEN`
 - `src/reply.ts` — **the agent**: `reply(env, text, history, send)`: sends `Outbound` (text, image+caption or WhatsApp list) one at a time, in order. A location (shared, or typed: a CEP any time; an address/neighbourhood while none came yet, via `places.geocodeText`, geographic results only) runs: greeting ∥ nearby search → "achei uns negócios…" → one card per business, photo + title + raio-x as the caption (`places.card`, cut to 1024 chars; parallel, ~9s) → "qual desses?" as an interactive list (the Cloud API has no polls); a tap comes back as `[escolheu o negócio N: …]` (`tyxter.replyText`), and a refused list goes out as text. OpenRouter chat completions (default `anthropic/claude-opus-5.5`, override with `OPENROUTER_MODEL`), plain `fetch`; echoes when `OPENROUTER_API_KEY` is unset.
 - `src/dev.ts` — `/dev` playground: chat with `reply()` in the browser, no WhatsApp. 404 unless `DEV_CHAT=1` and the host is localhost
@@ -14,9 +14,10 @@ One Cloudflare Worker (Hono + D1). Inbound WhatsApp via Tyxter, admin as an MCP 
 - `src/llm.ts` — `complete()`: one OpenRouter chat completion (text or images by URL). Thinking counts against `max_tokens`: don't go below ~2000
 - `src/tyxter.ts` — Tyxter client (`sendText`, `markRead`), signature verify, E.164 fix
 - `src/db.ts` — D1 schema (`ensureSchema`, `CREATE TABLE IF NOT EXISTS`) + queries
-- `src/mcp.ts` — MCP server (stateless Streamable HTTP): `list_conversations`, `get_conversation`, `send_message`, `tyxter`, `abacatepay` (generic `/v2/` call), `payments_overview`, `status`, and the `ui://heroidobairro/admin` resource
+- `src/mcp.ts` — MCP server (stateless Streamable HTTP): `list_conversations`, `get_conversation`, `send_message`, `tyxter`, `abacatepay` (generic `/v2/` call), `payments_overview`, `status`, `generate_site`, `get_site`, and the `ui://heroidobairro/admin` resource
 - `src/admin-ui.ts` — the admin MCP App (tabs Conversas / Pagamentos / Status; hand-rolled postMessage bridge, no external JS)
 - `src/abacatepay.ts` — AbacatePay v2 client + `paymentsOverview` (products, checkouts, PIX transparents)
+- `src/site/` — **site generator**. `generate.ts`: `generateAndPublish(env, business, {slug?, origin?})` → ONE OpenRouter call writes the copy as a deco page block (`website/pages/Page.tsx` + `site/sections/*.tsx`, plus a top-level `theme`); facts (phone, address, hours, photos, rating, quotes) come only from the input, never the model; offline template without `OPENROUTER_API_KEY` or on failure. `render.ts`: page JSON → static HTML (CSS inline, no JS, `noindex` + "não oficial" ribbon while preview). `sections/*.tsx`: hono/jsx, `Props` with JSDoc for blocks-cli. Stored in R2 `SITES` as `sites/<slug>/{pages-home.json,index.html}`; served at `<slug>.heroidobairro.com.br` and `/s/<slug>`. MCP: `generate_site`, `get_site`
 - `scripts/tyxter-setup.ts` — list numbers/endpoints, register `<worker>/tyxter/webhook`
 
 ## Run
@@ -35,6 +36,7 @@ bunx wrangler secret put MCP_AUTH_TOKEN             # openssl rand -hex 32
 bunx wrangler secret put OPENROUTER_API_KEY
 bunx wrangler secret put GOOGLE_PLACES_API_KEY      # optional: photos + ratings in the nearby search
 bunx wrangler secret put ABACATEPAY_API_KEY         # Pagamentos tab
+bunx wrangler r2 bucket create heroidobairro-sites   # generated sites
 bun run deploy
 TYXTER_API_KEY=... bun run tyxter:setup https://builders-day-2026.<sub>.workers.dev
 bunx wrangler secret put TYXTER_WEBHOOK_SIGNING_SECRET   # value printed once by the step above

@@ -5,11 +5,37 @@ import { dev } from "./dev.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { handleMcp } from "./mcp.ts";
 import { asText, type Outbound, reply } from "./reply.ts";
+import { RESERVED, SITE_DOMAIN, siteKey } from "./site/generate.ts";
 import { inboundText, markRead, sendImage, sendList, sendText, toE164, verifySignature, waitDispatched } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
-// GET / and the rest of the site: static files in public/ (wrangler "assets").
+// Generated sites: <slug>.heroidobairro.com.br (needs the wildcard route), or /s/<slug> on any host.
+const SITE_HOST = new RegExp(`^([a-z0-9-]+)\\.${SITE_DOMAIN.replaceAll(".", "\\.")}$`);
+app.use("*", async (c, next) => {
+	const slug = SITE_HOST.exec(new URL(c.req.url).hostname)?.[1];
+	if (!slug || RESERVED.has(slug)) return next();
+	return c.req.path === "/" ? serveSite(c.env, slug) : notFound();
+});
+app.get("/s/:slug", (c) => serveSite(c.env, c.req.param("slug")));
+
+async function serveSite(env: Env, slug: string) {
+	const obj = /^[a-z0-9-]{1,60}$/.test(slug) ? await env.SITES?.get(siteKey(slug, "index.html")) : null;
+	if (!obj) return notFound();
+	const headers = new Headers({ "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60", etag: obj.httpEtag });
+	if (obj.customMetadata?.preview !== "0") headers.set("x-robots-tag", "noindex, nofollow");
+	return new Response(obj.body, { headers });
+}
+
+const notFound = () =>
+	new Response(
+		`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Site não encontrado</title><body style="margin:0;min-height:100svh;display:grid;place-items:center;background:#fff8e7;color:#111;font:500 18px/1.5 system-ui,sans-serif;text-align:center;padding:24px"><div><h1 style="font-size:40px;margin:0 0 8px">Esse site ainda não existe</h1><p>Quer fazer um pro comércio do seu bairro? <a href="https://${SITE_DOMAIN}">Vire um Herói do Bairro</a>.</p></div></body></html>`,
+		{ status: 404, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex" } },
+	);
+
+// GET / on the main hosts: the landing in public/ (the Worker runs first on "/", see wrangler.jsonc).
+// The rest of public/ is served by wrangler "assets" before the Worker.
+app.get("/", (c) => (c.env.ASSETS ? c.env.ASSETS.fetch(c.req.raw) : c.notFound()));
 
 app.get("/health", (c) =>
 	c.json({

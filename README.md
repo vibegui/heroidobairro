@@ -105,7 +105,7 @@ O agente busca, avalia, constrói, publica e confere o próprio trabalho, mas **
 | ✅ | Número de WhatsApp no ar, com webhook assinado e conversas salvas |
 | ✅ | Admin como MCP App: lista de conversas, histórico e envio de mensagem |
 | 🚧 | Agente: busca em 3 km + diagnóstico |
-| 🚧 | Gerador de site + publicação na Cloudflare + preço e mensagem de venda |
+| 🚧 | Gerador de site (seções deco, uma chamada de IA, prévia `noindex` no R2, `<slug>.heroidobairro.com.br`) pronto como MCP `generate_site`; falta ligar no WhatsApp + preço e mensagem de venda |
 | ✅ | Landing em [`public/`](public/index.html), servida pelo próprio Worker |
 | 🚧 | Domínio [heroidobairro.com.br](https://heroidobairro.com.br) apontando pro Worker |
 | 🔭 | **Próximo passo:** o dono posta o problema dele com preço, e qualquer herói com duas horas livres pega. Um marketplace de bicos de IA no bairro. |

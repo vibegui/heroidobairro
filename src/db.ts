@@ -11,7 +11,10 @@ export interface Env {
 	GOOGLE_PLACES_API_KEY?: string;
 	ADMIN_EMAILS?: string;
 	ABACATEPAY_API_KEY?: string;
+	/** Generated sites (src/site): sites/<slug>/pages-home.json + index.html. */
 	SITES?: R2Bucket;
+	/** public/ (the landing), for `/` once the Worker runs first there. */
+	ASSETS?: Fetcher;
 }
 
 export interface Message {
