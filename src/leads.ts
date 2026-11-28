@@ -19,7 +19,7 @@ const TYPES = [
 	"bakery", "cafe", "coffee_shop", "restaurant", "snack_bar", "sandwich_shop", "acai_shop", "juice_shop",
 	"ice_cream_shop", "confectionery", "butcher_shop", "beauty_salon", "hair_salon", "barber_shop", "nail_salon",
 	"car_repair", "grocery_store", "convenience_store", "pet_store", "florist", "laundry", "tailor",
-	"hardware_store", "clothing_store", "shoe_store", "book_store", "gift_shop", "bicycle_store", "optician",
+	"hardware_store", "clothing_store", "shoe_store", "book_store", "gift_shop", "bicycle_store",
 ];
 
 const dist = (a: number, b: number, c: number, d: number) => {
