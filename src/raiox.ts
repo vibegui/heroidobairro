@@ -276,12 +276,10 @@ export function plainRaioX(b: Business, i: number, site: Site, instagram?: Insta
 			? ["Site", "endereço, horário, fotos e WhatsApp num lugar só"]
 			: weakSite(check)
 				? ["Site", `o site atual tira nota ${check!.score}/10`]
-			: bad.length
-				? ["Sistema interno", "resolver o que os clientes reclamam"]
-				: !instagram && !igUnchecked
-					? ["Posts", "o negócio não aparece no Instagram"]
-					: instagram && stale(instagram)
-						? ["Posts", "o Instagram está parado há mais de um mês"]
+			: !instagram && !igUnchecked
+				? ["Posts", "o negócio não aparece no Instagram"]
+				: instagram && stale(instagram)
+					? ["Posts", "o Instagram está parado há mais de um mês"]
 					: ["Identidade visual", "padronizar logo e cores"];
 	return raioXText(i, b.name, [
 		["🎨", "Identidade visual", photos],
@@ -308,11 +306,11 @@ Cada lista tem de 1 a 3 tópicos curtos (até 10 palavras cada), sem ponto final
 - site: o fato do site, sem contradizer os fatos (ex.: "não tem site", "só telefone e horário no Google").
 - site_problemas: só quando houver site.critica nos fatos (o site atual lido por nós, com o print dele no celular como última imagem): exatamente 3 problemas concretos que o cliente encontra nesse site, do mais grave pro menos, até 12 palavras cada. Use o texto da página, o print e o checklist (não contradiga o checklist: se ele diz que tem WhatsApp, não diga que falta). Exemplos do tom: "cardápio só em PDF, ruim de ler no celular", "letra miúda e cinza sobre fundo branco", "o primeiro botão leva pro Facebook". Sem site.critica, devolva [].
 - avaliacoes: primeiro "nota (quantidade avaliações)", depois "elogiam: ..." e "reclamam: ..." (das avaliações dadas; omita o que não houver).
-- oportunidade: a vertente é UMA de "Identidade visual", "Site", "Posts", "Sistema interno", a de caso mais forte; "porque" em até 15 palavras. O Instagram está nos fatos (perfil, origem e, quando lido, seguidores, posts, dias desde o último post, posts nos últimos 30 dias): sem perfil, ou parado há mais de um mês, Posts é um caso forte. Site próprio com site.critica.nota até 5 é um caso forte de Site.
+- oportunidade: a vertente é UMA de "Identidade visual", "Site", "Posts", a de caso mais forte; "porque" em até 15 palavras. O Instagram está nos fatos (perfil, origem e, quando lido, seguidores, posts, dias desde o último post, posts nos últimos 30 dias): sem perfil, ou parado há mais de um mês, Posts é um caso forte. Site próprio com site.critica.nota até 5 é um caso forte de Site.
 
 Regras: só use os fatos e o que está visível nas fotos. Não invente nomes, números, posts nem reclamações. Português do Brasil, direto, decimais com vírgula (4,6).`;
 
-const VERTENTES = ["Identidade visual", "Site", "Posts", "Sistema interno"];
+const VERTENTES = ["Identidade visual", "Site", "Posts"];
 
 const jsonOf = (raw: string): any => {
 	try {
