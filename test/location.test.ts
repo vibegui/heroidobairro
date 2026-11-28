@@ -61,7 +61,7 @@ test("webhook: location → message read + reverse geocode → agent text", asyn
 			// One card: title + raio-x (OSM: no GOOGLE_PLACES_API_KEY, so no photo and it goes as text).
 			direction: "out",
 			text: [
-				"*1. Padaria da Esquina* · 10 m\nPadaria",
+				"*1. Padaria da Esquina* · 10 m\nPadaria\n🗺️ https://www.google.com/maps/search/?api=1&query=-22.925,-43.2311",
 				"🎨 *Identidade visual*\n- sem fotos no Google",
 				"🌐 *Site*\n- sem site",
 				"📸 *Instagram*\n- não encontrado",

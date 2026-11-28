@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { geocodeText, ghostLevel, namesMatch, pickPhoto, searchNearby } from "../src/places.ts";
+import { buildingOf, geocodeText, ghostLevel, namesMatch, pickPhoto, searchNearby } from "../src/places.ts";
 
 const photo = (name: string, author: string) => ({ name, authorAttributions: [{ displayName: author }] });
 
@@ -121,4 +121,39 @@ test("searchNearby: a closed one is left out, a doubtful one goes after the live
 		return Response.json({});
 	}) as any;
 	expect((await searchNearby({ GOOGLE_PLACES_API_KEY: "k" }, -22.95, -43.18)).map((b) => b.name)).toEqual(["Padaria Viva", "Faz Tempo"]);
+});
+
+test("buildingOf: street + number, whatever comes around it", () => {
+	expect(buildingOf("Galeria Vitrine de Ipanema - R. Visc. de Pirajá, 580 - Lj 319 - Ipanema, Rio de Janeiro")).toBe("visc de piraja 580");
+	expect(buildingOf("Galeria Vitrine de Ipanema, R. Visc. de Pirajá, 580 - Loja 221 - Ipanema")).toBe("visc de piraja 580");
+	expect(buildingOf("Primeiro piso, R. Visc. de Pirajá, 580 - Ipanema, Rio de Janeiro")).toBe("visc de piraja 580");
+	expect(buildingOf("R. Visc. de Pirajá 547, galeria Ipanema, 2000 - Lj 107")).toBe("visc de piraja 547");
+	expect(buildingOf("Rua 7 de Setembro, 10 - Centro")).toBe("7 de setembro 10");
+	expect(buildingOf("Av. Ataulfo de Paiva, 375 - Loja A - Leblon")).toBe("ataulfo de paiva 375");
+	expect(buildingOf("Rio Bread - Leblon")).toBeUndefined();
+	expect(buildingOf(undefined)).toBeUndefined();
+});
+
+test("searchNearby: the loved ones without a site first (reviews × rating, less the farther), one per building", async () => {
+	const recent = [{ publishTime: new Date(Date.now() - 30 * 86400_000).toISOString(), rating: 5, text: { text: "ótimo" } }];
+	const place = (name: string, lat: number, address: string, extra = {}) => ({
+		displayName: { text: name }, location: { latitude: lat, longitude: -43.18 }, shortFormattedAddress: address,
+		nationalPhoneNumber: "(21) 2222-0000", reviews: recent, photos: [{ name: `places/${name}/photos/1` }], ...extra,
+	});
+	globalThis.fetch = mock(async (url: any) => {
+		const u = String(url);
+		if (u.endsWith("places:searchNearby"))
+			return Response.json({
+				places: [
+					place("Loja da Galeria", -22.9501, "Galeria X - R. Visc. de Pirajá, 580 - Lj 1", { userRatingCount: 8, rating: 4.5 }),
+					place("Salão da Galeria", -22.9501, "Galeria X, R. Visc. de Pirajá, 580 - Lj 2", { userRatingCount: 22, rating: 4.7 }),
+					place("Outra da Galeria", -22.9502, "R. Visc. de Pirajá, 580 - Lj 3", { userRatingCount: 300, rating: 4.9, websiteUri: "https://x" }),
+					place("Padaria Famosa", -22.957, "R. Visc. de Pirajá, 325 - Ipanema", { userRatingCount: 3000, rating: 4.2 }),
+					place("Barbearia", -22.9508, "R. Barão da Torre, 521 - Ipanema", { userRatingCount: 60, rating: 4.8 }),
+				],
+			});
+		if (u.includes("/media?")) return Response.json({ photoUri: `https://lh3.googleusercontent.com/${u.split("/")[5]}` });
+		return Response.json({});
+	}) as any;
+	expect((await searchNearby({ GOOGLE_PLACES_API_KEY: "k" }, -22.95, -43.18)).map((b) => b.name)).toEqual(["Padaria Famosa", "Barbearia", "Salão da Galeria"]);
 });
