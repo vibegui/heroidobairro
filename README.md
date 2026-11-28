@@ -61,7 +61,7 @@ Você manda o seu CEP no WhatsApp, o agente acha quem precisa de ajuda e monta a
 
 ## 🏗️ Arquitetura técnica
 
-<p align="center"><img src="docs/img/arquitetura.webp" alt="Arquitetura: WhatsApp (via Tyxter, Pix AbacatePay) e o navegador falam com um único Cloudflare Worker em Hono (agente, raio-x, gerador de site, proposta, coach, créditos; D1, R2 e Browser Rendering), que usa OpenRouter com Claude, Google Places, OpenStreetMap e Apify." width="100%"></p>
+<p align="center"><img src="docs/img/arquitetura.webp" alt="Arquitetura: WhatsApp (via Tyxter, Pix AbacatePay) e o navegador falam com um único Cloudflare Worker em Hono (agente, raio-x, gerador de site, proposta, coach, créditos; D1, R2 e Browser Rendering), que usa OpenRouter com Claude, Google Places e OpenStreetMap." width="100%"></p>
 
 Tudo roda num **único Cloudflare Worker**, sem servidor para manter.
 
