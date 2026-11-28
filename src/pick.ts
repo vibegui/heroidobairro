@@ -1,0 +1,77 @@
+// The hero picks one of the nearby businesses → its site. The list shown is kept per contact (D1
+// `nearby`), so a tap ("[escolheu o negócio 2: …]"), a typed number or the name maps back to the
+// full Business (photos, phone, hours, reviews), which becomes the site's input.
+import type { Business } from "./places.ts";
+import type { SiteInput } from "./site/generate.ts";
+
+export async function saveNearby(db: D1Database, contact: string, found: Business[]) {
+	await db
+		.prepare(`INSERT INTO nearby (contact, businesses, at) VALUES (?, ?, ?) ON CONFLICT(contact) DO UPDATE SET businesses = excluded.businesses, at = excluded.at`)
+		.bind(contact, JSON.stringify(found), Date.now())
+		.run();
+}
+
+export async function loadNearby(db: D1Database, contact: string): Promise<Business[]> {
+	const { results } = await db.prepare(`SELECT businesses FROM nearby WHERE contact = ?`).bind(contact).all<{ businesses: string }>();
+	try {
+		return results[0] ? JSON.parse(results[0].businesses) : [];
+	} catch {
+		return [];
+	}
+}
+
+/** "[escolheu o negócio 2: 2. Padaria]" (tyxter.replyText) → 2. */
+export const tapped = (text: string) => Number(/^\[escolheu o negócio (\d+)/.exec(text.trim())?.[1]) || undefined;
+
+const norm = (s: string) =>
+	s
+		.normalize("NFD")
+		.replace(/[̀-ͯ]/g, "")
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, " ")
+		.trim();
+
+/**
+ * Which of `found` the text picks (1-based), or undefined. A tap always counts; a typed number
+ * ("2", "o 2", "quero o 2", "número 2") or the name only when `asked` (the list was our last message),
+ * so a "2" answering something else later isn't a pick.
+ */
+export function pickedNumber(text: string, found: Business[], asked: boolean): number | undefined {
+	const inRange = (n?: number) => (n && n >= 1 && n <= found.length ? n : undefined);
+	const tap = tapped(text);
+	if (tap) {
+		// The row title ("2. Cantinho da Ang…", cut at 24) must still match: a tap on an older list isn't this one.
+		const title = norm(/^\[escolheu o negócio \d+: (?:\d+\. )?(.*?)…?\]$/s.exec(text.trim())?.[1] ?? "");
+		const b = found[tap - 1];
+		return b && norm(b.name).startsWith(title) ? tap : undefined;
+	}
+	if (!asked) return;
+	const t = norm(text);
+	const typed = /^(?:(?:quero|escolho|vou de|pode ser)\s+)?(?:(?:o|a)\s+)?(?:(?:numero|n|opcao)\s+)?(\d)$/.exec(t)?.[1];
+	if (typed) return inRange(Number(typed));
+	// The name: typed whole ("o cantinho da angelica"), or a unique part of it ("angelica", 4+ letters).
+	const names = found.map((b) => norm(b.name));
+	const whole = names.findIndex((n) => n.length >= 3 && ` ${t} `.includes(` ${n} `));
+	if (whole >= 0) return whole + 1;
+	if (t.length < 4) return;
+	const parts = names.flatMap((n, i) => (n.includes(t) ? [i + 1] : []));
+	return parts.length === 1 ? parts[0] : undefined;
+}
+
+/** A nearby Business → the site generator's input: facts only (Google's hours, good review quotes). */
+export function siteInput(b: Business): SiteInput {
+	return {
+		name: b.name,
+		category: b.category,
+		address: b.address,
+		phone: b.phone,
+		rating: b.rating,
+		reviews: b.reviews,
+		website: b.website,
+		mapsUrl: b.mapsUrl,
+		photoUrl: b.photoUrl,
+		photos: b.photos,
+		hours: b.openingHours,
+		quotes: b.reviewSamples?.filter((r) => r.rating >= 4 && r.text.trim()).map((r) => ({ text: r.text.trim() })),
+	};
+}
