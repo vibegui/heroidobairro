@@ -39,11 +39,14 @@ export default function LocationHours({ variant = "map", title = "Como chegar", 
 		/>
 	);
 	const go = directions && (
-		<a class="btn btn-outline" href={directions} target="_blank" rel="noopener">
-			<PinIcon /> Abrir no Google Maps
+		<a class="btn lh-go" href={directions} target="_blank" rel="noopener">
+			<PinIcon /> Como chegar
 		</a>
 	);
+	const dataHours = hours.length ? JSON.stringify(hours) : undefined;
 	const table = hours.length > 0 && (
+		<div class="lh-when">
+			<span class="open-now" data-open hidden />
 		<table class="lh-hours">
 			<tbody>
 				{hours.map((h) => (
@@ -54,6 +57,7 @@ export default function LocationHours({ variant = "map", title = "Como chegar", 
 				))}
 			</tbody>
 		</table>
+		</div>
 	);
 	const contact = (
 		<>
@@ -78,7 +82,7 @@ export default function LocationHours({ variant = "map", title = "Como chegar", 
 
 	if (v === "cards")
 		return (
-			<section id="onde" class="sec lh lh-v-cards">
+			<section id="onde" class="sec lh lh-v-cards" data-hours={dataHours}>
 				<div class="wrap">
 					{head}
 					<div class="lh-grid">
@@ -134,7 +138,7 @@ export default function LocationHours({ variant = "map", title = "Como chegar", 
 		</div>
 	);
 	return (
-		<section id="onde" class={`sec lh lh-v-${v}`}>
+		<section id="onde" class={`sec lh lh-v-${v}`} data-hours={dataHours}>
 			<div class="wrap lh-wrap">
 				{info}
 				{map}
@@ -146,6 +150,8 @@ export default function LocationHours({ variant = "map", title = "Como chegar", 
 export const css = `
 .lh svg{flex:none;color:var(--primary)}
 .lh-hours{border-collapse:collapse;font-size:17px}
+.lh-when .open-now{display:flex;margin-bottom:calc(var(--space)*1.25);font-size:15px}
+.lh-go{margin-top:calc(var(--space)*3.5)}
 .lh-hours th{text-align:left;font-weight:500;padding:0 calc(var(--space)*2.75) 6px 0;color:var(--muted)}
 .lh-hours td{padding:0 0 6px;font-weight:600}
 .lh-contact{display:flex;flex-wrap:wrap;gap:var(--space) calc(var(--space)*3)}
@@ -160,7 +166,7 @@ export const css = `
 .lh-card svg{width:28px;height:28px;margin-bottom:var(--space)}
 .lh-card h3{font-size:21px}
 .lh-card p{margin:0}
-.lh-card>a{margin-top:auto;padding-top:var(--space);font-weight:600;color:var(--primary)}
+.lh-card>a{margin-top:auto;padding-top:var(--space);font-weight:600;color:var(--primary);min-height:44px;display:inline-flex;align-items:center}
 .lh-card.lh-contact{flex-direction:column;flex-wrap:nowrap}
 .lh-card a svg{display:none}
 .lh-v-banner .lh-wrap{position:relative;display:grid;gap:calc(var(--space)*3)}

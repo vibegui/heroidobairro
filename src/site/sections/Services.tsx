@@ -24,6 +24,9 @@ export interface Props {
 	items: Service[];
 }
 
+// Emoji render differently on every phone and read as template: the icons variant shows numbers instead.
+const EMOJI = /\p{Extended_Pictographic}/u;
+
 /** What they sell. cards · list (rows with prices) · icons (emoji grid) · menu (board with dotted leaders). */
 export default function Services({ variant = "cards", eyebrow, title = "O que a gente faz", items }: Props) {
 	const head = (
@@ -64,7 +67,7 @@ export default function Services({ variant = "cards", eyebrow, title = "O que a 
 									)}
 									{variant === "icons" && (
 										<span class="sv-icon" aria-hidden="true">
-											{s.icon || s.title.charAt(0)}
+											{s.icon && !EMOJI.test(s.icon) ? s.icon : String(i + 1).padStart(2, "0")}
 										</span>
 									)}
 									<div class="sv-text">
@@ -98,7 +101,7 @@ export const css = `
 .sv-list .sv-price{font:700 clamp(19px,2.4vw,23px) var(--font-heading);color:var(--primary)}
 .sv-icons .sv-items{display:grid;gap:calc(var(--space)*5) calc(var(--space)*3);grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 .sv-icons li{display:flex;flex-direction:column;gap:calc(var(--space)*1.5)}
-.sv-icon{display:grid;place-items:center;width:64px;height:64px;border-radius:calc(var(--radius)*.9);background:var(--tint);color:var(--primary);font:700 28px/1 var(--font-heading)}
+.sv-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:calc(var(--radius)*.9);border:1.5px solid var(--primary);color:var(--primary);font:700 20px/1 var(--font-heading);letter-spacing:.02em}
 .sv-icons .sv-price{color:var(--primary)}
 .sv-menu{background:var(--tint)}
 .sv-board{max-width:960px;margin:0 auto;padding:calc(var(--space)*5) calc(var(--space)*3);border:1px solid var(--line);outline:1px solid var(--line);outline-offset:-10px;border-radius:var(--radius);background:var(--surface);text-align:center}

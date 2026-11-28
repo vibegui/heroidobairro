@@ -114,7 +114,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const FACTS: Record<Name, (f: Facts) => Record<string, unknown> | null> = {
 	Header: (f) => ({ name: f.name, whatsapp: f.whatsapp, phone: f.phone }),
-	Hero: (f) => ({ name: f.name, photo: f.photos[0], whatsapp: f.whatsapp, phone: f.phone, mapsUrl: f.mapsUrl, rating: f.rating, reviews: f.reviews }),
+	Hero: (f) => ({ name: f.name, photo: f.photos[0], whatsapp: f.whatsapp, phone: f.phone, mapsUrl: f.mapsUrl, rating: f.rating, reviews: f.reviews, address: f.address, hours: f.hours }),
 	Services: () => ({}),
 	About: (f) => ({ photo: f.photos[1] }),
 	Gallery: (f) => (f.photos.length >= 5 ? { photos: f.photos.slice(2, 8).map((src) => ({ src, alt: f.name })) } : null),
