@@ -18,7 +18,7 @@ export type Package = keyof typeof PACKAGES;
 export const isPackage = (p: string): p is Package => Object.hasOwn(PACKAGES, p);
 
 export const PACKAGE_LIST = Object.entries(PACKAGES)
-	.map(([reais, p]) => `- R$ ${reais} → ${p.credits} créditos: mande *comprar ${reais}*`)
+	.map(([reais, p]) => `- R$ ${reais} → ${p.credits} créditos (é só pedir, ou mandar *comprar ${reais}*)`)
 	.join("\n");
 
 export async function balance(db: D1Database, contact: string): Promise<number> {
@@ -222,6 +222,10 @@ const norm = (s: string) =>
  * WhatsApp commands handled before the agent: "saldo"/"créditos", "comprar", "comprar 10".
  * Returns the reply (several messages: the Pix code goes alone, so a long-press copies just it), or null to let reply() answer.
  */
+const BUY = /^comprar(?: r?\$? ?(\d+)(?:,00)?)?$/;
+/** Typed exactly as a credits command ("saldo", "comprar 10"): the intent router skips it. */
+export const isCreditsCommand = (text: string) => ["saldo", "creditos"].includes(norm(text)) || BUY.test(norm(text));
+
 export async function creditsCommand(env: Env, contact: string, text: string): Promise<string | string[] | null> {
 	const t = norm(text);
 	if (t === "saldo" || t === "creditos") {
@@ -229,7 +233,7 @@ export async function creditsCommand(env: Env, contact: string, text: string): P
 		const b = await balance(env.DB, contact);
 		return `Seu saldo: *${b} crédito${b === 1 ? "" : "s"}* (1 crédito = 1 site).${b ? "" : `\n\nPra comprar:\n${PACKAGE_LIST}`}`;
 	}
-	const m = /^comprar(?: r?\$? ?(\d+)(?:,00)?)?$/.exec(t);
+	const m = BUY.exec(t);
 	if (!m) return null;
 	if (!m[1] || !isPackage(m[1])) return `Pacotes de créditos (1 crédito = 1 site), pagos no Pix:\n${PACKAGE_LIST}`;
 	try {

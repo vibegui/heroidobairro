@@ -219,7 +219,7 @@ export async function salesCommand(env: Env, contact: string, text: string): Pro
 		const c = await coach(env, deal, cmd.text);
 		await move(env.DB, deal, KIND_STATUS[c.kind], { note: `dono: ${cmd.text} → ${c.kind}${c.objection ? ` (${c.objection})` : ""}` });
 		const head = c.kind === "interessado" ? "Ele tá interessado! 🔥 Agora é fechar." : c.kind === "nao" ? "Ele disse não, por enquanto. Sai deixando a porta aberta:" : `Objeção${c.objection ? `: _${c.objection}_` : ""}. Responde assim:`;
-		const tail = c.kind === "nao" ? `\n\nSe acabou mesmo, manda *perdi* que eu te passo o próximo negócio.` : `\n\nFechou? Manda *fechei <valor>*. Ele respondeu outra coisa? *ele disse: …*`;
+		const tail = c.kind === "nao" ? `\n\nSe acabou mesmo, me conta que eu te passo o próximo negócio.` : `\n\nFechou? Me conta por quanto. Ele respondeu outra coisa? Me conta o que ele disse.`;
 		return `${head}\n\n${c.message}${tail}`;
 	}
 
@@ -234,11 +234,11 @@ export async function salesCommand(env: Env, contact: string, text: string): Pro
 	const taken = new Set((await listDeals(env.DB, contact)).map((d) => d.business));
 	const next = (await loadNearby(env.DB, contact)).find((n) => !taken.has(n.name));
 	if (!next) return `Faz parte, nem todo dono fecha 💪 Bora pro próximo: me manda a localização (📎 → Localização) que eu acho outros negócios aí perto.`;
-	return `Faz parte, nem todo dono fecha 💪 Próximo da sua lista: *${next.name}*${next.category ? ` (${next.category})` : ""}${next.rating != null ? `, nota ${next.rating}` : ""}${next.website ? "" : ", sem site"}. Toca nele na lista lá em cima pra eu montar o site, ou manda uma nova localização.`;
+	return `Faz parte, nem todo dono fecha 💪 Próximo da sua lista: *${next.name}*${next.category ? ` (${next.category})` : ""}${next.rating != null ? `, nota ${next.rating}` : ""}${next.website ? "" : ", sem site"}. É só me pedir ("faz o site dele") ou mandar uma nova localização.`;
 }
 
 /** After the proposal PDF (reply.ts): what else the hero can ask for. */
-export const KIT_TIP = `\n\n💬 Quer o que falar com o dono e as respostas pras objeções? Manda *kit*.`;
+export const KIT_TIP = `\n\n💬 Quer o que falar com o dono e as respostas pras objeções? É só me pedir ("como eu vendo?").`;
 
 /** Called once a site is published in the chat (reply.ts): opens the deal (for the proposal sent next). */
 export async function afterSite(env: Env, contact: string, b: SalesBusiness, site: { slug: string }): Promise<Deal | undefined> {

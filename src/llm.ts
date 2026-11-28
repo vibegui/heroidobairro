@@ -20,11 +20,13 @@ export async function complete(
 		timeoutMs = 25_000,
 		model,
 		plugins,
+		json,
 	}: {
 		maxTokens?: number;
 		timeoutMs?: number;
 		model?: string; // default: OPENROUTER_MODEL or DEFAULT_MODEL
 		plugins?: { id: string; [k: string]: unknown }[]; // e.g. [{ id: "web" }]: OpenRouter web search
+		json?: boolean; // JSON object output, no reasoning (the intent router: fast)
 	} = {},
 ): Promise<string | null> {
 	const chosen = model || env.OPENROUTER_MODEL || DEFAULT_MODEL;
@@ -41,7 +43,7 @@ export async function complete(
 			model: chosen,
 			usage: { include: true }, // response carries usage.cost (USD, what OpenRouter charged)
 			max_tokens: maxTokens,
-			reasoning: { effort: "low" }, // chat: low latency
+			...(json ? { response_format: { type: "json_object" } } : { reasoning: { effort: "low" } }), // chat: low latency
 			...(plugins ? { plugins } : {}),
 			messages,
 		}),

@@ -7,6 +7,8 @@ export interface Env {
 	MCP_AUTH_TOKEN?: string;
 	OPENROUTER_API_KEY?: string;
 	OPENROUTER_MODEL?: string;
+	/** The intent router's model (src/router.ts), fast and cheap. */
+	OPENROUTER_ROUTER_MODEL?: string;
 	DEV_CHAT?: string;
 	GOOGLE_PLACES_API_KEY?: string;
 	ADMIN_EMAILS?: string;
