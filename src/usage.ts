@@ -55,7 +55,7 @@ export type ServiceCost = { service: string; units: number; costUsd: number; ser
 export async function costs(env: Env, range: Range) {
 	const now = Date.now();
 	const f = frame(range, now);
-	const [ops, points, cloudflare, tyxter, openrouter] = await Promise.all([
+	const [ops, points, cloudflare, tyxter, openrouter, firecrawl] = await Promise.all([
 		env.DB.prepare(`SELECT service, op, SUM(units) AS units, SUM(cost_usd) AS costUsd FROM usage WHERE at > ? GROUP BY 1, 2 ORDER BY 4 DESC`)
 			.bind(f.start)
 			.all<Row>()
@@ -67,6 +67,7 @@ export async function costs(env: Env, range: Range) {
 		cloudflareCosts(env, range, now),
 		tyxterBalance(env),
 		openrouterBalance(env),
+		firecrawlBalance(env),
 	]);
 	const byService = new Map<string, ServiceCost>();
 	for (const r of ops) {
@@ -80,7 +81,7 @@ export async function costs(env: Env, range: Range) {
 	for (const s of byService.values()) s.series = bucketize(range, points.filter((p) => p.service === s.service).map((p) => [Number(p.t), Number(p.v)]), now);
 	if (!("error" in cloudflare)) byService.set("cloudflare", { service: "cloudflare", units: cloudflare.workers.requests, costUsd: cloudflare.totalUsd, series: cloudflare.series, ops: cloudflare.ops });
 	const list = [...byService.values()].sort((a, b) => b.costUsd - a.costUsd);
-	return { totalUsd: list.reduce((n, s) => n + s.costUsd, 0), usdBrl: USD_BRL, byService: list, cloudflare, tyxter, openrouter };
+	return { totalUsd: list.reduce((n, s) => n + s.costUsd, 0), usdBrl: USD_BRL, byService: list, cloudflare, tyxter, openrouter, firecrawl };
 }
 
 /** Tyxter's prepaid wallet (real, from its billing API); null without a key, {error} on 403 etc. */
@@ -104,6 +105,22 @@ function openrouterBalance(env: Env, now = Date.now()) {
 		})
 		.catch((err) => ({ error: String(err?.message ?? err) }));
 	orCache = { at: now, value };
+	return value;
+}
+
+let fcCache: { at: number; value: Promise<{ remaining: number; plan: number; periodEnd: string } | { error: string }> } | undefined;
+/** Firecrawl team credits (real): remaining of the plan this billing period. Cached 60s per isolate. */
+function firecrawlBalance(env: Env, now = Date.now()) {
+	if (!env.FIRECRAWL_API_KEY) return Promise.resolve(null);
+	if (fcCache && now - fcCache.at < 60_000) return fcCache.value;
+	const value = fetch("https://api.firecrawl.dev/v2/team/credit-usage", { headers: { authorization: `Bearer ${env.FIRECRAWL_API_KEY}` }, signal: AbortSignal.timeout(5_000) })
+		.then(async (r) => {
+			if (!r.ok) throw new Error(`firecrawl ${r.status}`);
+			const { data } = (await r.json()) as { data: { remainingCredits: number; planCredits: number; billingPeriodEnd: string } };
+			return { remaining: data.remainingCredits, plan: data.planCredits, periodEnd: data.billingPeriodEnd };
+		})
+		.catch((err) => ({ error: String(err?.message ?? err) }));
+	fcCache = { at: now, value };
 	return value;
 }
 
