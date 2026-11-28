@@ -245,7 +245,10 @@ export const cepIn = (text: string) => /\b(\d{2})\.?(\d{3})-?(\d{3})\b/.exec(tex
  * Only geographic results count: "quero ajudar uma padaria" finds a bakery, not a place.
  * Needs GOOGLE_PLACES_API_KEY; undefined when there's none, nothing geographic, or on failure.
  */
-export async function geocodeText(env: { GOOGLE_PLACES_API_KEY?: string }, text: string): Promise<{ latitude: number; longitude: number } | undefined> {
+export async function geocodeText(
+	env: { GOOGLE_PLACES_API_KEY?: string },
+	text: string,
+): Promise<{ latitude: number; longitude: number; address: string } | undefined> {
 	if (!env.GOOGLE_PLACES_API_KEY) return;
 	const cep = cepIn(text);
 	const query = cep
@@ -262,14 +265,15 @@ export async function geocodeText(env: { GOOGLE_PLACES_API_KEY?: string }, text:
 			headers: {
 				"content-type": "application/json",
 				"x-goog-api-key": env.GOOGLE_PLACES_API_KEY,
-				"x-goog-fieldmask": "places.location,places.types",
+				"x-goog-fieldmask": "places.location,places.types,places.formattedAddress",
 			},
 			body: JSON.stringify({ textQuery: query, languageCode: "pt-BR", regionCode: "BR", pageSize: 1 }),
 		});
 		if (!res.ok) throw new Error(`places text ${res.status}: ${(await res.text()).slice(0, 200)}`);
 		const p = ((await res.json()) as { places?: any[] }).places?.[0];
 		if (!p?.location || !(p.types ?? []).some((t: string) => GEO_TYPES.has(t))) return;
-		return { latitude: p.location.latitude, longitude: p.location.longitude };
+		// "R. das Flôres, 10 - Padre Miguel, Rio de Janeiro - RJ, 21725-294": what the greeting shows back.
+		return { latitude: p.location.latitude, longitude: p.location.longitude, address: (p.formattedAddress ?? "").replace(/, Brasil$/, "") };
 	} catch (err) {
 		console.error("geocode failed", { err: String(err) });
 	}

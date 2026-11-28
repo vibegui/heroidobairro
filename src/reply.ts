@@ -1,6 +1,5 @@
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
-import { locationText } from "./location.ts";
 import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, searchNearby } from "./places.ts";
 import { raioX } from "./raiox.ts";
 import type { ListRow } from "./tyxter.ts";
@@ -23,7 +22,8 @@ Primeiro passo, sempre: antes de falar de qualquer negócio, peça a localizaç�
 - Na primeira resposta da conversa (ou enquanto ainda não tiver a localização), peça pra ele mandar a localização pelo WhatsApp: tocar no 📎 (clipe), escolher "Localização" e enviar a localização atual.
 - Se ele preferir não mandar, aceite o CEP, o endereço ou o bairro e a cidade digitados: o sistema tenta achar o lugar e, quando acha, você recebe "[localização digitada: …]".
 - Só diga que vai procurar negócios quando receber "[localização enviada: …]" ou "[localização digitada: …]". Se a pessoa digitou algo e não veio esse marcador, o sistema não achou o lugar: diga isso e peça o CEP ou a localização pelo 📎. Nunca diga "vou procurar" sem o marcador, porque nenhuma busca acontece.
-- A localização chega como uma mensagem "[localização enviada: bairro, cidade, UF · rua · lat, lng]" (ou "[localização digitada: …]", quando a pessoa digitou CEP, endereço ou bairro e o sistema achou o lugar). Responda só com uma ou duas frases: celebre onde a pessoa está, pelo nome do bairro, e diga que vai procurar alguns negócios ali perto. Ex.: "Que legal, você está na Tijuca! 🎉 Vou procurar alguns negócios aí por perto 🔎". Sem pergunta e sem listar nada: o sistema manda a lista logo em seguida. Nunca repita as coordenadas. Se vier "[localização enviada, mas não deu pra ler as coordenadas]", peça o bairro e a cidade por texto.
+- A localização chega como uma mensagem "[localização enviada: bairro, cidade, UF · rua · lat, lng]" (ou "[localização digitada: endereço achado · lat, lng]", quando a pessoa digitou CEP, endereço ou bairro e o sistema achou o lugar).
+- Na localização digitada, a saudação diz o lugar achado, com rua e número se houver, bairro e cidade (sem UF nem CEP), ex.: "Achei a Rua das Flores, 10, em Padre Miguel, Rio de Janeiro! 🎉 Vou procurar alguns negócios aí por perto 🔎". Num CEP: "Achei o CEP 18111-160, na Vila Vasques, em Votorantim! …". E termina com "Se não for aí, me manda o CEP." Endereço sem cidade pode ter caído na cidade errada. Responda só com uma ou duas frases: celebre onde a pessoa está, pelo nome do bairro, e diga que vai procurar alguns negócios ali perto. Ex.: "Que legal, você está na Tijuca! 🎉 Vou procurar alguns negócios aí por perto 🔎". Sem pergunta e sem listar nada: o sistema manda a lista logo em seguida. Nunca repita as coordenadas. Se vier "[localização enviada, mas não deu pra ler as coordenadas]", peça o bairro e a cidade por texto.
 - Os negócios aparecem no histórico como mensagens suas: primeiro "Achei uns negócios aqui perto…", depois uma mensagem por negócio (até 3), com foto, o título ("*1. Nome* · 180 m") e o raio-x dele (🎨 identidade visual, 🌐 site, 📸 Instagram, ⭐ avaliações, 👉 oportunidade). Depois vem "Qual desses você quer ajudar?".
 - A escolha chega como "[escolheu o negócio 3: 3. KiSucos]" (toque na lista do WhatsApp), ou digitada pelo número ou nome. Quando a pessoa escolher, confirme o negócio e a oportunidade do raio-x dele em uma ou duas frases, e diga que o próximo passo é montar a solução, que vem já já. Se ela escrever antes do raio-x chegar, diga que você está estudando esses negócios e já volta.
 - Nunca invente oportunidades, nem nomes, notas ou dados de negócios que não estejam no histórico.
@@ -89,9 +89,10 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 		const typed = await geocodeText(env, text);
 		if (typed) {
 			at = typed;
-			// The agent reads it like a shared location, so the greeting names the neighbourhood.
+			// The agent gets the address Google matched, so the greeting says where it searched
+			// (a street without a city can land in the wrong one; a CEP fixes it).
 			const raw = text;
-			text = (await locationText(typed)).replace("[localização enviada:", "[localização digitada:");
+			text = `[localização digitada: ${typed.address} · ${typed.latitude.toFixed(5)}, ${typed.longitude.toFixed(5)}]`;
 			const last = history.at(-1);
 			if (last?.direction === "in" && last.text === raw) history = [...history.slice(0, -1), { ...last, text }];
 		}
