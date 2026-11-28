@@ -48,7 +48,8 @@ const NEEDS_PHOTO = ["photo", "split", "card"];
 export default function Hero(p: Props) {
 	const want = p.variant ?? (p.photo ? "photo" : "centered");
 	const v = !p.photo && NEEDS_PHOTO.includes(want) ? "centered" : want;
-	const long = p.name.length > 24 ? " hero-long" : "";
+	// Long names step down so the name never takes more than ~3 lines of the first screen.
+	const long = p.name.length > 40 ? " hero-long hero-xlong" : p.name.length > 24 ? " hero-long" : "";
 	const sub = p.subtitle && v !== "photo" && v !== "card";
 	// "Restaurante italiano · Copacabana" + an address that already says Copacabana: the bairro once.
 	const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -96,8 +97,9 @@ export const css = `
 .hero{position:relative;overflow:hidden;isolation:isolate}
 .hero-copy{max-width:600px}
 .hero-kind{margin:0 0 var(--s3);font-size:15px;font-weight:600;opacity:.8}
-.hero h1{font-size:var(--h1);max-width:12ch;overflow-wrap:break-word}
-.hero-long h1{font-size:calc(var(--h1)*.68);max-width:16ch}
+.hero h1{font-size:var(--h1);max-width:12ch;overflow-wrap:break-word;line-height:max(var(--h-lh),1.04)}
+.hero.hero-long h1{font-size:calc(var(--h1)*.68);max-width:16ch}
+.hero.hero-xlong h1{font-size:calc(var(--h1)*.5);max-width:24ch}
 .hero-title{margin:var(--s4) 0 0;max-width:36ch;font:400 clamp(18px,1.8vw,21px)/1.5 var(--font-body)}
 .hero .lead{margin-top:var(--s2);max-width:42ch;font-size:16px;opacity:.85}
 .hero .actions{margin-top:var(--s5)}
