@@ -9,6 +9,7 @@ import { PERSONALITIES, PERSONALITY_NAMES, type PersonalityName } from "./person
 import { hexToOklch } from "./color.ts";
 import { formatAddress, groupHours } from "./hours.ts";
 import { normalizeTheme, type Page, renderPage } from "./render.ts";
+import type { SiteContent } from "../sitecheck.ts";
 import { trusted } from "./ui.tsx";
 
 /** What we know about the place. A places.ts Business fits; the rest is optional extra data. */
@@ -39,6 +40,8 @@ export interface SiteInput extends Omit<Business, "distanceM"> {
 	instagramPosts?: string[];
 	instagramFollowers?: number;
 	instagramBio?: string;
+	/** The business's current own site (Firecrawl, src/sitecheck.ts): its text is the copy's first source, its photos come after the rest. */
+	currentSite?: SiteContent;
 }
 
 const NAMES = ["Header", "Hero", "Services", "About", "Gallery", "Reviews", "LocationHours", "Cta", "Footer", "Custom"] as const;
@@ -124,7 +127,7 @@ function clean(v: unknown, s: Schema): unknown {
 type Facts = ReturnType<typeof facts>;
 function facts(b: SiteInput) {
 	const https = (u?: string) => (u && ownImage(u) ? u : undefined);
-	const photos = [...new Set([b.photoUrl, ...(b.photos ?? []), ...(b.instagramPosts ?? [])].map(https).filter((u): u is string => !!u))];
+	const photos = [...new Set([b.photoUrl, ...(b.photos ?? []), ...(b.instagramPosts ?? []), ...(b.currentSite?.photos ?? [])].map(https).filter((u): u is string => !!u))];
 	const mobile = b.phone && /^(55)?\d{2}9\d{8}$/.test(b.phone.replace(/\D/g, "")) ? b.phone : undefined;
 	const hours = (b.hours ?? [])
 		.map((h) => {
@@ -255,10 +258,10 @@ export function assemble(input: SiteInput, draft: Draft): Page {
 	};
 }
 
-/** A price stays only if its number is in the free-text info we were given. */
+/** A price stays only if its number is in the free-text info we were given or on the current site. */
 const priceInData = (price: string, b: SiteInput) => {
 	const n = price.match(/\d+(?:[.,]\d+)?/)?.[0];
-	return !!n && !!b.info?.includes(n);
+	return !!n && [b.info, b.currentSite?.text].some((t) => t?.includes(n));
 };
 
 // ---- offline template: no key, or the model failed. Each kind has a few personalities and color
@@ -562,6 +565,12 @@ Variantes:
 - Footer: dark · light · brand
 - Custom {html, css}: raro (no máximo 1), só quando os dados pedem algo que a biblioteca não tem (ex.: tabela de tamanhos e preços). html sem script, style, iframes, formulários nem atributos on* ou style. css aninhado (seletores relativos, sem #id) usando SÓ variáveis: var(--primary) var(--primary-contrast) var(--accent) var(--accent-contrast) var(--bg) var(--surface) var(--text) var(--muted) var(--line) var(--tint) var(--radius) var(--space) var(--font-heading) var(--font-body). Cores literais são removidas.
 
+Quando vier o "Site antigo do negócio" (o texto do site que o dono já tem; nos dados, currentSite), ele é a fonte principal do conteúdo: o novo site é uma versão melhor dele, não outro negócio.
+- Reaproveite o que está lá: os serviços e produtos de verdade (com os nomes que o dono usa), o cardápio, os preços, a história, as especialidades, os diferenciais e o jeito que o dono apresenta a casa. Ano de fundação, nomes e números que estiverem no texto podem ser usados: são do dono.
+- Reescreva no estilo abaixo (curto, concreto); não cole parágrafos inteiros nem o slogan antigo se ele for clichê.
+- Ignore o que não é conteúdo: menu do site, aviso de cookies, "em construção", rodapé, créditos de quem fez o site, links e textos de outro negócio.
+- Se o site antigo contradizer os dados do Google (telefone, endereço, horário), valem os dados do Google: o sistema já os preenche.
+
 Telefone, WhatsApp, endereço, horários, fotos, nota e depoimentos o sistema preenche a partir dos dados: NÃO escreva esses campos. Seção sem os dados que precisa é descartada.
 
 Como escrever (o texto é o que mais denuncia site feito por IA; leia em voz alta antes de devolver):
@@ -573,8 +582,8 @@ Como escrever (o texto é o que mais denuncia site feito por IA; leia em voz alt
 - Proibido: travessão (—), "~", setas (→), emoji (nem como ícone ou enfeite), ponto de exclamação, pergunta retórica ("Bateu fome?"), frase espelhada ("Não é só X, é Y"; "Avaliação antes, resultado combinado"), trio de adjetivos ("fresco, caseiro e gostoso"), inglês no meio da frase, e as palavras "experiência", "qualidade", "excelência", "paixão", "carinho", "tradição", "o melhor da região".
 - Botões (ctaLabel): verbo e objeto, como "Pedir no WhatsApp", "Reservar mesa", "Encomendar bolo", "Agendar horário", "Pedir orçamento", "Ligar", "Como chegar".
 - Cta: title é uma instrução com fato ("Bolo pra sábado: encomende até quinta"), não uma pergunta nem um slogan.
-- Services: 3 a 6 itens reais pro tipo de negócio, com descrição de uma linha. Preço só se estiver nos dados.
-- About: 2 parágrafos curtos (separe com \\n\\n). Nunca invente história, ano de fundação, nomes, prêmios ou números.
+- Services: 3 a 6 itens reais pro tipo de negócio (os do site antigo, quando houver), com descrição de uma linha. Preço só se estiver nos dados ou no site antigo.
+- About: 2 parágrafos curtos (separe com \\n\\n). Nunca invente história, ano de fundação, nomes, prêmios ou números: só o que estiver nos dados ou no site antigo.
 - highlights: até 4, de 1 a 3 palavras, sem fato inventado.
 - Ritmo: alterne seções claras e coloridas; não repita a variante de Cta.`;
 
@@ -602,7 +611,11 @@ async function brandImages(env: Env, input: SiteInput): Promise<string[]> {
 
 async function draftWithModel(env: Env, input: SiteInput): Promise<Draft> {
 	const images = input.logoUrl || input.instagramPosts?.length ? await brandImages(env, input).catch(() => []) : [];
-	const facts = `Dados do negócio:\n${JSON.stringify(input, null, 1)}`;
+	const { currentSite, ...data } = input;
+	const old = currentSite
+		? `\n\nSite antigo do negócio (${currentSite.url}), o texto da página:\n${[currentSite.title, currentSite.description].filter(Boolean).join("\n")}\n${currentSite.text}`
+		: "";
+	const facts = `Dados do negócio:\n${JSON.stringify(data, null, 1)}${old}`;
 	const user = images.length
 		? [
 				{ type: "text", text: `${facts}\n\nImagens da marca, nesta ordem: ${input.logoUrl ? "foto de perfil do Instagram, " : ""}fachada ou foto do Google${input.instagramPosts?.length ? ", posts recentes" : ""}.` },

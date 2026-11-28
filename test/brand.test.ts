@@ -156,6 +156,10 @@ test("saveBrand → loadBrand → withBrand: images to R2, palette to D1, site i
 		instagramFollowers: undefined,
 		instagramBio: undefined,
 	});
+	// The current site's content (raio-x, Firecrawl) rides along: its text for the copy, its WhatsApp.
+	const content = { url: "https://estrela.com.br/", text: "Pão quentinho desde 1980.", whatsapp: "5521988887777" };
+	await saveBrand(env, b, ig, undefined, content);
+	expect(await withBrand(env, b, { name: b.name, address: b.address })).toMatchObject({ currentSite: content, whatsapp: "5521988887777" });
 });
 
 test("/m/<key>/<file> serves brand images from R2, rejects anything else", async () => {

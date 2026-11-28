@@ -209,7 +209,7 @@ async function saveBrands(env: Env, found: Business[], raios: Promise<RaioX>[]) 
 	await Promise.allSettled(
 		found.map(async (b, i) => {
 			const r = await raios[i]!;
-			return saveBrand(env, b, r.instagram, r.siteCheck);
+			return saveBrand(env, b, r.instagram, r.siteCheck, r.siteContent);
 		}),
 	);
 }

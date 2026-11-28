@@ -370,3 +370,38 @@ test("formatAddress: street, number · neighborhood, without city, state, CEP or
 	expect(formatAddress("Praça Edmundo Rêgo, 12 - Grajaú")).toBe("Praça Edmundo Rêgo, 12 · Grajaú");
 	expect(formatAddress("")).toBeUndefined();
 });
+
+test("generate: the current site's text goes to the model as its own block; its prices and photos are reused", async () => {
+	let body: any;
+	globalThis.fetch = mock(async (_u: any, init: any) => {
+		body = JSON.parse(init.body);
+		return Response.json({
+			choices: [
+				{
+					message: {
+						content: JSON.stringify({
+							sections: [
+								{ __resolveType: "site/sections/Services.tsx", variant: "menu", items: [{ title: "Sonho de doce de leite", price: "R$ 7,50" }, { title: "Pão de queijo", price: "R$ 3" }] },
+								{ __resolveType: "site/sections/Gallery.tsx", variant: "grid" },
+							],
+						}),
+					},
+				},
+			],
+		});
+	}) as any;
+	const photos = ["https://lh3.googleusercontent.com/p/2", "https://lh3.googleusercontent.com/p/3", "https://lh3.googleusercontent.com/p/4"];
+	const currentSite = { url: "https://doisirmaos.com.br/", title: "Padaria Dois Irmãos", text: "Desde 1987 na Tijuca. Sonho de doce de leite R$ 7,50.", photos: ["https://doisirmaos.com.br/sonho.jpg"] };
+	const { page } = await generatePage({ DB: {} as any, OPENROUTER_API_KEY: "k" }, { ...padaria, photos, currentSite });
+	const prompt = body.messages[1].content as string;
+	expect(prompt).toContain("Site antigo do negócio (https://doisirmaos.com.br/)");
+	expect(prompt).toContain("Desde 1987 na Tijuca");
+	expect(prompt.split("Site antigo")[0]).not.toContain("currentSite"); // not twice: out of the JSON
+	expect(body.messages[0].content).toContain("fonte principal do conteúdo");
+	const json = JSON.stringify(page);
+	expect(json).toContain("R$ 7,50"); // on the current site
+	expect(json).not.toContain("R$ 3\""); // nowhere
+	// The site's photo comes after Google's 4: it's the 5th, so the gallery (5+) shows, ending with it.
+	const gallery = page.sections.find((s) => s.__resolveType === "site/sections/Gallery.tsx") as any;
+	expect(gallery.photos.at(-1).src).toBe("https://doisirmaos.com.br/sonho.jpg");
+});
