@@ -137,7 +137,7 @@ test("reply: a typed CEP runs the same flow as a shared location", async () => {
 		const u = String(url);
 		if (u.endsWith("places:searchText")) return Response.json({ places: [{ location: { latitude: -23.5366, longitude: -47.4417 }, types: ["postal_code"], formattedAddress: "R. Florêncio Vasques - Vila Vasques, Votorantim - SP, 18111-160, Brasil" }] });
 		if (u.startsWith("https://nominatim")) return Response.json({ address: { suburb: "Vila Vasques", city: "Votorantim", state: "São Paulo", road: "Rua Florêncio Vasques" } });
-		if (u.endsWith("places:searchNearby")) return Response.json({ places: [{ displayName: { text: "Padaria Vasques" }, location: { latitude: -23.537, longitude: -47.4417 } }] });
+		if (u.endsWith("places:searchNearby")) return Response.json({ places: [{ displayName: { text: "Padaria Vasques" }, location: { latitude: -23.537, longitude: -47.4417 }, nationalPhoneNumber: "(15) 3333-0000" }] });
 		if (u.startsWith("https://openrouter.ai")) {
 			const body = JSON.parse(init.body);
 			if (!body.plugins && body.messages[0].content.startsWith("Você é o assistente")) greetingAsked = body.messages.at(-1).content;
@@ -239,7 +239,7 @@ test("reply: by name near the shared location; nothing found goes back to the ag
 
 test("reply: a kind of business in a place (\"padarias no Leblon\") is searched by type, ranked like nearby", async () => {
 	let body: any;
-	const bakery = (n: string, extra = {}) => ({ displayName: { text: n }, types: ["bakery"], primaryTypeDisplayName: { text: "Padaria" }, shortFormattedAddress: `${n} - Leblon`, ...extra });
+	const bakery = (n: string, extra = {}) => ({ displayName: { text: n }, types: ["bakery"], primaryTypeDisplayName: { text: "Padaria" }, shortFormattedAddress: `${n} - Leblon`, nationalPhoneNumber: "(21) 2222-0000", ...extra });
 	globalThis.fetch = mock(async (url: any, init: any) => {
 		const u = String(url);
 		if (u.endsWith("places:searchText")) {

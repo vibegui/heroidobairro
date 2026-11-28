@@ -73,7 +73,31 @@ const FIELDS = [
 	"nationalPhoneNumber", "regularOpeningHours.weekdayDescriptions", "types",
 ].map((f) => `places.${f}`).join(",");
 
-type GoogleBusiness = Business & { photoNames: string[] };
+type GoogleBusiness = Business & { photoNames: string[]; ghost: Ghost };
+
+/** 0 = fine; 1 = doubtful, shown only after the rest; 2 = gone, left out. */
+type Ghost = 0 | 1 | 2;
+const STALE_MS = 2 * 365 * 24 * 3600_000;
+// A review saying the place is gone ("fechou as portas", "não existe mais"). Not a bare "fechado":
+// "estava fechado no domingo" is a complaint, not a closure.
+const CLOSED_RE =
+	/fech(ou|ado|ada|aram)( as portas| definitivamente| de vez| permanentemente| ha \w+ (meses|anos))|nao (existe|funciona|esta funcionando|atende) mais|encerr(ou|aram|ado|ada) (as |suas )?atividades|mudou de endereco|\bfaliu\b|permanently closed|closed down|no longer (exists|open)/;
+/**
+ * Listings Google still calls OPERATIONAL (nobody flagged them closed) that the hero shouldn't walk to:
+ * 2 when a review says it closed, or there is no sign of life at all (no reviews, photos or phone);
+ * 1 when the newest review is over 2 years old, or there is no phone (often someone's home, "só para
+ * convidados", and no way to reach an owner).
+ */
+export function ghostLevel(p: any, now = Date.now()): Ghost {
+	const reviews: any[] = p.reviews ?? [];
+	if (reviews.some((r) => CLOSED_RE.test(norm(r.text?.text ?? r.originalText?.text)))) return 2;
+	if (!p.userRatingCount && !p.photos?.length && !p.nationalPhoneNumber) return 2;
+	const times = reviews.map((r) => Date.parse(r.publishTime)).filter((t) => !Number.isNaN(t));
+	if (times.length && now - Math.max(...times) > STALE_MS) return 1;
+	return p.nationalPhoneNumber ? 0 : 1;
+}
+/** Gone ones out, doubtful ones last (stable: rank order otherwise). */
+const liveFirst = (list: GoogleBusiness[]) => list.filter((b) => b.ghost < 2).sort((a, b) => a.ghost - b.ghost);
 
 async function placesApi(key: string, method: "searchNearby" | "searchText", body: object): Promise<any[]> {
 	const res = await fetch(`https://places.googleapis.com/v1/places:${method}`, {
@@ -112,6 +136,7 @@ function fromGoogle(p: any, from?: { latitude: number; longitude: number }): Goo
 		phone: p.nationalPhoneNumber,
 		hasHours: !!p.regularOpeningHours,
 		openingHours: p.regularOpeningHours?.weekdayDescriptions,
+		ghost: ghostLevel(p),
 	};
 }
 
@@ -125,7 +150,7 @@ async function withPhotos(key: string, list: GoogleBusiness[]): Promise<Business
 			b.photoUrl = b.photos[0];
 		}),
 	);
-	return list.map(({ photoNames: _, ...b }) => b);
+	return list.map(({ photoNames: _, ghost: __, ...b }) => b);
 }
 
 async function searchGoogle(key: string, latitude: number, longitude: number): Promise<Business[]> {
@@ -139,7 +164,7 @@ async function searchGoogle(key: string, latitude: number, longitude: number): P
 	// so every card can be an image.
 	// 0 m: pinned to the very point searched, i.e. a listing with no address of its own (Google puts it on
 	// the neighbourhood's centre: "Voluntário da pátria número 1", no photo, no phone). Not a shop to visit.
-	const pool = rank(places.map((p) => fromGoogle(p, { latitude, longitude })).filter((b) => b.distanceM !== 0)).slice(0, POOL);
+	const pool = liveFirst(rank(places.map((p) => fromGoogle(p, { latitude, longitude })).filter((b) => b.distanceM !== 0))).slice(0, POOL);
 	return preferPhotos(await withPhotos(key, pool));
 }
 
@@ -171,7 +196,7 @@ export async function searchByName(
 		// the city doesn't count, every result shares it).
 		const place = query.split(",")[1] ?? "";
 		const there = found.filter((p) => sharesWord(place, p.shortFormattedAddress ?? ""));
-		const pool = rank((there.length ? there : found).map((p) => fromGoogle(p, near))).slice(0, POOL);
+		const pool = liveFirst(rank((there.length ? there : found).map((p) => fromGoogle(p, near)))).slice(0, POOL);
 		return preferPhotos(await withPhotos(env.GOOGLE_PLACES_API_KEY, pool));
 	}
 	return withPhotos(env.GOOGLE_PLACES_API_KEY, found.slice(0, PICK).map((p) => fromGoogle(p, near)));
@@ -204,8 +229,8 @@ export async function searchCompetitors(
 	const key = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 	return places
 		.map((p) => fromGoogle(p))
-		.filter((c) => key(c.name) !== key(b.name))
-		.map(({ photoNames: _, ...c }) => c);
+		.filter((c) => key(c.name) !== key(b.name) && c.ghost < 2)
+		.map(({ photoNames: _, ghost: __, ...c }) => c);
 }
 
 async function photoUri(key: string, name: string): Promise<string | undefined> {
