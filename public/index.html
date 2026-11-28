@@ -12,7 +12,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='3' width='58' height='58' fill='%23ff1e1e' stroke='%23111' stroke-width='5'/%3E%3Ctext x='32' y='47' font-family='Impact,sans-serif' font-size='40' text-anchor='middle' fill='%23ffd400' stroke='%23111' stroke-width='2'%3EH%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@700&family=Archivo:wght@500;700;800&family=Archivo+Black&family=Inter:wght@500;600;700;800&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@700&family=Archivo:wght@500;700;800&family=Archivo+Black&family=Roboto:wght@400;500;700&family=Inter:wght@500;600;700;800&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
 <link rel="preload" href="/assets/fonts/medio-vintage.woff2" as="font" type="font/woff2" crossorigin>
 <script>
   // Animações só quando o navegador aguenta e ninguém pediu ?static.
@@ -126,6 +126,114 @@ a{color:inherit}
 }
 @media (prefers-reduced-motion:reduce){.faixa .track{animation:none}}
 html:not(.js) .faixa .track{animation-play-state:running}
+
+/* ======================= HERO ANIMADO (celular + cards) =======================
+   Foto real do iPhone (hero-iphone-frame.webp, tela recortada) por cima de uma tela
+   em HTML colada no vidro por matrix3d (homografia dos 4 cantos do vidro).
+   Cards estilo Google Maps sincronizados com a conversa. Timeline em HS_STEPS.
+   ?static / reduced-motion: estado final. ?t=N: congela no segundo N. */
+:root{--sp:.69;--g:"Roboto",Arial,sans-serif;--g-text:#202124;--g-sub:#5f6368;--g-red:#d93025;--g-star:#fbbc04;--wa-bg:#efeae2;--wa-me:#d9fdd3;--wa-tick:#53bdeb;--wa-head:#f6f5f3}
+/* ---------- palco ---------- */
+.hs-stage{position:relative;height:calc(var(--sp) * 940px);margin-top:calc(var(--k) * 8);max-width:1440px;margin-left:auto;margin-right:auto}
+
+/* celular: foto real + tela HTML colada no vidro */
+.hs-phone{position:absolute;left:calc(50% - var(--sp) * 400px);top:0;width:calc(var(--sp) * 1382px);height:calc(var(--sp) * 940px);overflow:hidden;pointer-events:none}
+.hs-ph{position:absolute;left:0;top:calc(var(--sp) * -118px);width:1382px;height:1128px;transform:scale(var(--sp));transform-origin:0 0}
+.hs-ph .hs-frame{position:absolute;inset:0;width:1382px;height:1128px;z-index:2}
+/* 393×852 (pontos do iPhone) levados aos 4 cantos do vidro na foto */
+.hs-screen{position:absolute;left:0;top:0;width:393px;height:852px;transform-origin:0 0;
+  transform:matrix3d(1.33959946,-0.188919111,0,3.71334128e-06,0.307009765,1.26557532,0,-3.33830983e-05,0,0,1,0,350.875821,191.942358,0,1);
+  background:var(--wa-head);overflow:hidden;font-family:var(--ui);z-index:1;border-radius:58px 58px 0 0}
+.hs-island{position:absolute;left:50%;top:11px;width:124px;height:36px;margin-left:-62px;border-radius:20px;background:#000;z-index:6}
+.hs-status{position:absolute;left:0;right:0;top:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0 44px;font:600 17px var(--ui);color:#000}
+.hs-status .hs-ic{display:flex;gap:6px;align-items:center}
+.hs-status svg{height:12px;fill:#000}
+.hs-wahead{position:absolute;left:0;right:0;top:54px;height:58px;display:flex;align-items:center;gap:9px;padding:0 14px 0 10px;border-bottom:1px solid #e3e1dd;background:var(--wa-head)}
+.hs-wahead .hs-back{width:13px;height:13px;border-left:2.5px solid #007aff;border-bottom:2.5px solid #007aff;transform:rotate(45deg);margin:0 4px 0 10px}
+.hs-wahead .hs-av{width:40px;height:40px;border-radius:50%;background:var(--yellow);display:grid;place-items:center;overflow:hidden;flex:none}
+.hs-wahead .hs-av img{width:30px;margin-top:2px}
+.hs-wahead .hs-nm{flex:1;line-height:1.15}
+.hs-wahead .hs-nm b{display:block;font:600 16px var(--ui);color:#000}
+.hs-wahead .hs-nm small{font:400 13px var(--ui);color:#667781}
+.hs-wahead svg{width:24px;height:24px;fill:none;stroke:#007aff;stroke-width:1.6;margin-left:14px}
+/* a foto do celular é cortada embaixo: a conversa termina antes do corte */
+.hs-chat{position:absolute;left:0;right:0;top:112px;height:458px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:10px 12px 10px;
+  background-color:var(--wa-bg);background-size:110px 110px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%23e2dacd' stroke-width='1'%3E%3Ccircle cx='20' cy='22' r='7'/%3E%3Cpath d='M70 14l8 8-8 8-8-8z'/%3E%3Cpath d='M100 60c6-8 14-2 8 6-4 6-12 4-8-6z'/%3E%3Crect x='14' y='76' width='16' height='12' rx='3'/%3E%3Cpath d='M58 92q6-10 12 0t12 0'/%3E%3Ccircle cx='96' cy='104' r='3'/%3E%3Cpath d='M44 48l4 9 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z'/%3E%3C/svg%3E")}
+.hs-inputbar{position:absolute;left:0;right:0;top:570px;bottom:0;background:var(--wa-head);display:flex;align-items:flex-start;gap:12px;padding:9px 14px 0}
+.hs-inputbar .hs-plus{font:300 30px/34px var(--ui);color:#007aff}
+.hs-inputbar .hs-f{flex:1;height:36px;border-radius:18px;background:#fff;border:1px solid #e3e1dd}
+.hs-inputbar i{width:24px;height:24px;border-radius:50%;border:1.6px solid #007aff;margin-top:6px}
+.hs-msg{max-width:80%;padding:7px 9px 5px 10px;border-radius:10px;font:400 16px/1.34 var(--ui);color:#111b21;position:relative;box-shadow:0 1px .5px rgba(11,20,26,.13);animation:msgIn .28s ease-out}
+.hs-msg.hs-me{align-self:flex-end;background:var(--wa-me);border-top-right-radius:2px}
+.hs-msg.hs-him{align-self:flex-start;background:#fff;border-top-left-radius:2px}
+.hs-msg.hs-me::before,.hs-msg.hs-him::before{content:"";position:absolute;top:0;border:6px solid transparent}
+.hs-msg.hs-me::before{right:-8px;border-top-color:var(--wa-me);border-left-color:var(--wa-me)}
+.hs-msg.hs-him::before{left:-8px;border-top-color:#fff;border-right-color:#fff}
+.hs-msg .hs-t{float:right;margin:7px 0 -2px 10px;font:400 11.5px var(--ui);color:#667781}
+.hs-msg.hs-me .hs-t::after{content:" ✓✓";color:var(--wa-tick);letter-spacing:-3px}
+.hs-msg b{font-weight:600}
+.hs-msg.hs-loc{padding:3px 3px 4px;width:230px}
+.hs-msg.hs-loc .hs-mp{height:110px;border-radius:7px;background:url("/assets/lab-mapa.webp") 38% 52%/400px auto}
+.hs-msg.hs-loc .hs-addr{padding:5px 7px 0;font:500 14px var(--ui)}
+.hs-msg.hs-owner{font-size:14.5px;border-left:3px solid #06cf9c;border-top-left-radius:10px}
+.hs-msg.hs-owner::before{display:none}
+.hs-msg.hs-owner small{display:block;font:600 12px var(--ui);color:#06cf9c;margin-bottom:2px}
+.hs-typing{align-self:flex-start;background:#fff;border-radius:10px;border-top-left-radius:2px;padding:11px 13px;display:flex;gap:4px;box-shadow:0 1px .5px rgba(11,20,26,.13)}
+.hs-typing i{width:8px;height:8px;border-radius:50%;background:#8696a0;animation:dot 1.2s infinite}
+.hs-typing i:nth-child(2){animation-delay:.2s}.hs-typing i:nth-child(3){animation-delay:.4s}
+@keyframes dot{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+@keyframes msgIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.hs-notif{position:absolute;left:10px;right:10px;top:-110px;z-index:7;background:rgba(245,245,247,.94);border-radius:22px;padding:13px 14px;display:flex;gap:11px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.18);transition:top .6s cubic-bezier(.2,.9,.3,1.2)}
+.hs-notif.hs-on{top:52px}
+.hs-notif .hs-ap{width:40px;height:40px;border-radius:10px;background:#32bcad;display:grid;place-items:center;color:#fff;font:700 14px var(--ui);flex:none}
+.hs-notif b{display:block;font:600 15px var(--ui);color:#000}
+.hs-notif span{font:400 14px/1.3 var(--ui);color:#3c3c43}
+.hs-notif em{margin-left:auto;align-self:flex-start;font:400 12px var(--ui);color:#8e8e93;font-style:normal}
+
+/* ---------- cards flutuantes (estilo Google Maps) ---------- */
+.hs-cards{position:absolute;left:calc(50% - var(--k) * 760);top:calc(var(--k) * 20);width:calc(var(--k) * 700);height:100%;font-family:var(--g);color:var(--g-text)}
+.hs-card{position:absolute;width:calc(var(--k) * 430);min-width:260px;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 2px 6px rgba(60,64,67,.12),0 24px 48px -16px rgba(67,55,0,.4);opacity:0;transform:translateY(28px) rotate(var(--r)) scale(.96);transition:opacity .6s,transform .7s cubic-bezier(.2,.8,.2,1)}
+.hs-card.hs-on{opacity:1;transform:rotate(var(--r))}
+.hs-card .hs-ph-img{height:calc(var(--k) * 250);min-height:150px;background:center/cover;margin:9px 9px 0;border-radius:11px}
+.hs-card .hs-bd{padding:calc(var(--k) * 18 + 4px) calc(var(--k) * 22 + 8px) calc(var(--k) * 20 + 8px)}
+.hs-card h3{text-transform:none;letter-spacing:normal;color:var(--g-text);margin:0;font:500 max(16px,calc(var(--k) * 26))/1.2 var(--g)}
+.hs-card .hs-meta{margin-top:3px;font:400 max(13px,calc(var(--k) * 18))/1.4 var(--g);color:var(--g-sub)}
+.hs-card .hs-meta b{color:var(--g-text);font-weight:400}
+.hs-card .hs-meta span{color:var(--g-star);letter-spacing:-1px}
+.hs-issues{list-style:none;margin:calc(var(--k) * 12) 0 0;padding:0;display:grid;gap:calc(var(--k) * 8)}
+.hs-issues li{display:flex;align-items:center;gap:10px;font:500 max(13px,calc(var(--k) * 19))/1.3 var(--g);color:#9aa0a6;transition:color .35s}
+.hs-issues li::before{content:"";width:max(18px,calc(var(--k) * 24));height:max(18px,calc(var(--k) * 24));border-radius:50%;border:1.5px solid #dadce0;flex:none;transition:all .35s;display:grid;place-items:center;font:700 max(11px,calc(var(--k) * 13))/1 var(--g);color:#fff}
+.hs-issues li.hs-on{color:var(--g-text)}
+.hs-issues li.hs-on::before{content:"✕";background:var(--g-red);border-color:var(--g-red)}
+.hs-c1{--r:-3deg;left:calc(var(--k) * 210);top:calc(var(--k) * 70);z-index:3}
+.hs-c2{--r:5deg;left:0;top:0;z-index:2;width:calc(var(--k) * 360);min-width:230px}
+.hs-c2.hs-on{opacity:.96}
+.hs-c2 .hs-ph-img{height:calc(var(--k) * 200)}
+/* chip da proposta que salta do card */
+.hs-prop{position:absolute;z-index:4;left:calc(var(--k) * 520);top:calc(var(--k) * 545);background:#0f3d24;color:#fff;border-radius:16px;padding:calc(var(--k) * 16) calc(var(--k) * 22);box-shadow:0 18px 36px -10px rgba(15,61,36,.6);opacity:0;transform:translate(-30px,20px) scale(.6) rotate(3deg);transition:opacity .4s,transform .6s cubic-bezier(.2,1.5,.4,1)}
+.hs-prop.hs-on{opacity:1;transform:rotate(3deg)}
+.hs-prop small{display:block;font:500 max(12px,calc(var(--k) * 15))/1.2 var(--g);color:#a8e6bf;letter-spacing:.04em;text-transform:uppercase}
+.hs-prop strong{display:block;font:700 max(22px,calc(var(--k) * 38))/1.15 var(--g)}
+.hs-prop span{display:inline-block;margin-top:6px;font:500 max(13px,calc(var(--k) * 16))/1 var(--g);background:#d0ec1a;color:#0f3d24;border-radius:999px;padding:6px 10px}
+.hs-ill{position:absolute;left:calc(var(--k) * 210);bottom:calc(var(--k) * 6);font:400 12px var(--g);color:rgba(67,55,0,.7)}
+
+/* instantâneo (?t, ?static): sem transições */
+.hs-instant *,.hs-instant *::before,.hs-instant *::after{transition:none!important;animation:none!important}
+.hs-stage{transition:opacity .6s}
+.hs-stage.hs-out{opacity:0}
+
+@media (max-width:760px){
+  .hs-stage{height:auto;margin-top:14px;display:flex;flex-direction:column}
+  .hs-phone{order:-1}
+  .hs-phone{position:relative;left:auto;margin-left:calc(50vw - var(--sp) * 760px);height:calc(var(--sp) * 1010px)}
+  .hs-cards{position:relative;left:auto;top:auto;width:auto;height:auto;padding:24px 16px 72px;display:grid;gap:18px;justify-items:center}
+  .hs-card,.hs-c1,.hs-c2{position:relative;left:auto;top:auto;width:min(340px,100%);min-width:0}
+  .hs-c1{order:1}.hs-prop{order:2}.hs-c2{order:3}
+  .hs-card .hs-ph-img,.hs-c2 .hs-ph-img{height:180px}
+  .hs-prop{position:relative;left:auto;top:auto;justify-self:center}
+  .hs-ill{position:relative;left:auto;bottom:auto;order:4;text-align:center}
+}
 
 /* ======================================================================
    SEÇÕES ABAIXO DA FAIXA (branding do topo: Mango, Butter, Forest, Lime,
@@ -357,7 +465,51 @@ html.js .rv.on .mf-text mark,html.js .mf-block.on mark{background-size:100% 100%
     <p>Tem loja na sua rua que ninguém acha na internet. Você resolve isso hoje e sai com dinheiro no bolso.</p>
     <a class="btn-wa" data-wa href="#"><img src="/assets/icon-whatsapp.svg" width="24" height="24" alt="">Começar no WhatsApp</a>
   </div>
-  <div class="top-phone-wrap"><img class="top-phone" src="/assets/hero-iphone.webp" width="1382" height="1128" alt="Conversa no WhatsApp com o Herói do Bairro: ele pede a localização e mostra as lojas perto que não têm site." loading="eager" decoding="async"></div>
+  <div class="hs-stage" id="hs-stage">
+    <!-- CARDS -->
+    <div class="hs-cards" aria-hidden="true">
+      <article class="hs-card hs-c2" id="hs-c2">
+        <div class="hs-ph-img" style="background-image:url('/assets/lab-salao-card.webp')"></div>
+        <div class="hs-bd"><h3>Primavera</h3>
+          <div class="hs-meta"><b>4,9</b> <span>★</span> · Salão</div>
+          <ul class="hs-issues"><li class="hs-on">Sem agenda</li></ul></div>
+      </article>
+      <article class="hs-card hs-c1" id="hs-c1">
+        <div class="hs-ph-img" style="background-image:url('/assets/lab-padaria-card.webp')"></div>
+        <div class="hs-bd"><h3>Padaria Lamego</h3>
+          <div class="hs-meta"><b>4,8</b> <span>★★★★★</span> (212) · Padaria · 90 m</div>
+          <ul class="hs-issues" id="hs-issues"><li>Sem site</li><li>Ninguém sabe o horário</li></ul></div>
+      </article>
+      <div class="hs-prop" id="hs-prop"><small>Proposta</small><strong>R$ 350</strong><span>Site no ar ✓</span></div>
+      <div class="hs-ill">Lojas reais do Méier (OpenStreetMap). Notas ilustrativas.</div>
+    </div>
+
+    <!-- CELULAR -->
+    <div class="hs-phone">
+      <div class="hs-ph">
+        <div class="hs-screen" role="img" aria-label="Conversa no WhatsApp com o Herói do Bairro">
+          <div class="hs-island"></div>
+          <div class="hs-notif" id="hs-notif"><div class="hs-ap">pix</div><div><b>Pix recebido · R$ 350,00</b><span>Padaria Lamego te enviou um Pix.</span></div><em>agora</em></div>
+          <div class="hs-status"><span>14:02</span><span class="hs-ic"><svg viewBox="0 0 18 11"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg><svg viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="#000" opacity=".4"/><rect x="2" y="2" width="19" height="8" rx="2"/><rect x="23.5" y="4" width="2" height="4" rx="1" opacity=".4"/></svg></span></div>
+          <div class="hs-wahead"><span class="hs-back"></span><span class="hs-av"><img src="/assets/logo-capivara.svg" alt=""></span><span class="hs-nm"><b>Herói do Bairro</b><small id="hs-presence">online</small></span>
+            <svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3"/></svg>
+            <svg viewBox="0 0 24 24"><path d="M5 3h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></div>
+          <div class="hs-chat" id="hs-chat">
+            <div class="hs-msg hs-me" data-k="m1">Quero ser herói do meu bairro! 🦸‍♂️<span class="hs-t">14:02</span></div>
+            <div class="hs-msg hs-him" data-k="m2">Manda sua localização.<span class="hs-t">14:02</span></div>
+            <div class="hs-msg hs-me hs-loc" data-k="m3"><div class="hs-mp"></div><div class="hs-addr">📍 Rua Dias da Cruz, Méier<span class="hs-t">14:03</span></div></div>
+            <div class="hs-msg hs-him" data-k="m4">Achei <b>54 lojas sem site</b> a 600 m. A que mais precisa: <b>Padaria Lamego</b>.<span class="hs-t">14:03</span></div>
+            <div class="hs-msg hs-me" data-k="m5">Faz o site dela<span class="hs-t">14:04</span></div>
+            <div class="hs-msg hs-him" data-k="m6">Pronto, tá no ar ✓ Cobra <b>R$ 350</b>. A mensagem pro dono tá aqui 👇<span class="hs-t">14:06</span></div>
+            <div class="hs-msg hs-him hs-owner" data-k="m7"><small>Pra mandar pro dono</small>Seu Lamego, sou aqui do bairro. Fiz o site da padaria, com cardápio e pedido pelo WhatsApp. Posso te mostrar?<span class="hs-t">14:06</span></div>
+            <div class="hs-msg hs-me" data-k="m8">Fechou 🙌<span class="hs-t">14:07</span></div>
+          </div>
+          <div class="hs-inputbar"><span class="hs-plus">+</span><span class="hs-f"></span><i></i></div>
+        </div>
+        <img class="hs-frame" src="/assets/hero-iphone-frame.webp" width="1382" height="1128" alt="">
+      </div>
+    </div>
+  </div>
 </header>
 
 <div class="faixa" aria-hidden="true">
@@ -559,6 +711,83 @@ if (document.documentElement.classList.contains("js")) {
   // Sem animação: tudo aceso.
   document.querySelectorAll(".cf-step,.cf-shot").forEach(el => el.classList.add("is-on"));
 }
+/* ---- hero animado ---- */
+const HS = (() => { const q = location.search, m = q.match(/[?&]t=([\d.]+)/); const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches; return { freeze: m ? parseFloat(m[1]) : (/[?&]static\b/.test(q) || reduce ? 999 : null) }; })();
+(() => {
+/* escala da foto do celular: a mesma da index (k × .78); no celular, pela largura */
+function fit(){
+  const vw = innerWidth, vh = innerHeight;
+  let sp;
+  if (vw <= 760) sp = Math.min(.62, (vw * .96) / 830);
+  else sp = Math.max(.5, Math.min(.86, vw * .000494, vh * .00079)) * .78 * 1.25;
+  document.documentElement.style.setProperty("--sp", sp.toFixed(4));
+}
+addEventListener("resize", fit); fit();
+
+/* ---- timeline ---- */
+const $ = s => document.querySelector(s);
+const chat = $("#hs-chat"), stage = $("#hs-stage");
+const msgs = {}; chat.querySelectorAll(".hs-msg").forEach(m => { msgs[m.dataset.k] = m; });
+let typingEl = null;
+const show = k => () => { hideTyping(); msgs[k].style.display = ""; };
+const typing = () => { hideTyping(); typingEl = document.createElement("div"); typingEl.className = "hs-typing"; typingEl.innerHTML = "<i></i><i></i><i></i>"; chat.appendChild(typingEl); $("#hs-presence").textContent = "digitando…"; };
+function hideTyping(){ if (typingEl) { typingEl.remove(); typingEl = null; } $("#hs-presence").textContent = "online"; }
+const on = sel => () => $(sel).classList.add("hs-on");
+const issue = i => () => $("#hs-issues").children[i].classList.add("hs-on");
+
+const HS_STEPS = [
+  [0.3,  show("m1")],
+  [1.0,  typing],
+  [2.0,  show("m2")],
+  [3.0,  show("m3")],
+  [3.5,  on("#hs-c1")],
+  [4.5,  issue(0)],
+  [5.1,  issue(1)],
+  [5.5,  typing],
+  [6.7,  show("m4")],
+  [8.0,  show("m5")],
+  [8.6,  typing],
+  [10.0, show("m6")],
+  [10.3, on("#hs-prop")],
+  [11.3, on("#hs-c2")],
+  [12.0, typing],
+  [13.0, show("m7")],
+  [14.2, show("m8")],
+  [15.2, on("#hs-notif")],
+];
+const LOOP = 20;
+
+function reset(){
+  hideTyping();
+  Object.values(msgs).forEach(m => m.style.display = "none");
+  ["#hs-c1","#hs-c2","#hs-prop","#hs-notif"].forEach(s => $(s).classList.remove("hs-on"));
+  [...$("#hs-issues").children].forEach(li => li.classList.remove("hs-on"));
+}
+function applyUpTo(t){
+  document.body.classList.add("hs-instant");
+  reset();
+  for (const [at, fn] of HS_STEPS) if (at <= t) fn();
+  if (t >= 999) hideTyping();
+  void document.body.offsetHeight;
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("hs-instant")));
+}
+let timers = [], t0 = 0, startedAt = 0;
+function clearTimers(){ timers.forEach(clearTimeout); timers = []; }
+function runFrom(t){
+  clearTimers(); applyUpTo(t); startedAt = performance.now() - t * 1000;
+  for (const [at, fn] of HS_STEPS) if (at > t) timers.push(setTimeout(fn, (at - t) * 1000));
+  timers.push(setTimeout(() => { stage.classList.add("hs-out"); timers.push(setTimeout(() => { stage.classList.remove("hs-out"); runFrom(0); }, 650)); }, (LOOP - t) * 1000));
+}
+if (HS.freeze !== null) applyUpTo(HS.freeze);
+else {
+  runFrom(0);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { clearTimers(); t0 = (performance.now() - startedAt) / 1000; }
+    else runFrom(Math.min(t0, LOOP - .1));
+  });
+}
+
+})();
 </script>
 </body>
 
