@@ -1,0 +1,175 @@
+// Raio-x of one nearby business across the 4 fronts: visual identity (Google
+// photos, read by the model), website (classified + fetched), Instagram (handle
+// only: found in the site link or page) and Google reviews (up to 5 samples).
+// Facts are gathered in code; the model only writes the 6 lines from them.
+
+import type { Env } from "./db.ts";
+import { type ChatMessage, complete } from "./llm.ts";
+import type { Business } from "./places.ts";
+
+export type SiteKind = "none" | "social" | "booking" | "delivery" | "own";
+
+export interface Site {
+	kind: SiteKind;
+	url?: string;
+	host?: string;
+	ok?: boolean; // answered < 400
+	https?: boolean;
+	mobile?: boolean; // has a viewport meta
+	whatsapp?: boolean; // links to WhatsApp
+	title?: string;
+}
+
+const HOSTS: [SiteKind, RegExp][] = [
+	["social", /(^|\.)(instagram\.com|facebook\.com|fb\.com|linktr\.ee|linktree\.com|wa\.me|whatsapp\.com|tiktok\.com|beacons\.ai|bio\.link|linkbio\.co)$/],
+	["booking", /(^|\.)(trinks\.com|booksy\.com|avec\.app|salaovip\.com\.br|simplesagenda\.com\.br|agendor\.com\.br|appbarber\.com\.br|gendo\.app|calendly\.com)$/],
+	["delivery", /(^|\.)(ifood\.com\.br|goomer\.app|anota\.ai|menudino\.com|aiqfome\.com|rappi\.com\.br|cardapioweb\.com|deliverydireto\.com\.br|ola\.click)$/],
+];
+
+const NOT_HANDLES = new Set(["p", "reel", "reels", "explore", "accounts", "stories", "sharer", "tv", "direct", "share"]);
+
+/** `@handle` from an instagram.com URL or any text with one. */
+export function instagramHandle(text?: string): string | undefined {
+	for (const m of (text ?? "").matchAll(/instagram\.com\/([A-Za-z0-9_.]{2,30})/gi)) {
+		const h = m[1].replace(/\.+$/, "");
+		if (!NOT_HANDLES.has(h.toLowerCase())) return h;
+	}
+}
+
+export function classify(url?: string): Site {
+	if (!url) return { kind: "none" };
+	let host = "";
+	try {
+		host = new URL(url).hostname.replace(/^www\./, "").toLowerCase();
+	} catch {
+		return { kind: "none" };
+	}
+	const kind = HOSTS.find(([, re]) => re.test(host))?.[0] ?? "own";
+	return { kind, url, host };
+}
+
+/** Classify the Google "website", fetch it when it's a real page, and look for the Instagram handle. */
+export async function checkSite(url?: string): Promise<{ site: Site; instagram?: string }> {
+	const site = classify(url);
+	let instagram = instagramHandle(url);
+	if (site.kind === "own" || site.kind === "booking" || site.kind === "delivery") {
+		try {
+			const res = await fetch(site.url!, {
+				redirect: "follow",
+				signal: AbortSignal.timeout(5_000),
+				headers: { "user-agent": "Mozilla/5.0 (compatible; HeroiDoBairro/1.0; +https://heroidobairro.com.br)" },
+			});
+			const html = (await res.text()).slice(0, 300_000);
+			site.ok = res.status < 400;
+			site.https = new URL(res.url || site.url!).protocol === "https:";
+			site.mobile = /<meta[^>]+name=["']?viewport/i.test(html);
+			site.whatsapp = /wa\.me\/|api\.whatsapp\.com|whatsapp:\/\//i.test(html);
+			site.title = /<title[^>]*>([^<]{1,120})/i.exec(html)?.[1]?.trim();
+			instagram ??= instagramHandle(html);
+		} catch {
+			site.ok = false;
+		}
+	}
+	return { site, instagram };
+}
+
+/** Low-rated samples (≤ 3★): what clients complain about. */
+const complaints = (b: Business) => (b.reviewSamples ?? []).filter((r) => r.rating <= 3);
+
+function siteLine(site: Site): string {
+	switch (site.kind) {
+		case "none":
+			return "sem site";
+		case "social":
+			return `só link de rede social (${site.host})`;
+		case "booking":
+			return `só página de agendamento (${site.host})`;
+		case "delivery":
+			return `só cardápio de delivery (${site.host})`;
+		case "own": {
+			if (!site.ok) return `site próprio (${site.host}) fora do ar`;
+			const gaps = [!site.https && "sem HTTPS", !site.mobile && "não adaptado ao celular", !site.whatsapp && "sem botão de WhatsApp"].filter(Boolean);
+			return `site próprio (${site.host})${gaps.length ? `, ${gaps.join(", ")}` : ""}`;
+		}
+	}
+}
+
+/** The raio-x from facts alone: used without OPENROUTER_API_KEY and when the model fails. */
+export function plainRaioX(b: Business, i: number, site: Site, instagram?: string): string {
+	const photos = b.photoCount
+		? `${b.photoCount} fotos no Google, ${b.ownerPhotos ? `${b.ownerPhotos} ${b.ownerPhotos > 1 ? "postadas" : "postada"} pelo próprio negócio` : "todas de clientes"}`
+		: "sem fotos no Google";
+	const bad = complaints(b);
+	const reviews = b.rating
+		? `${b.rating.toFixed(1).replace(".", ",")} (${b.reviews ?? 0})${bad.length ? `, ${bad.length} reclamação${bad.length > 1 ? "ões" : ""} entre as avaliações em destaque` : ""}`
+		: "sem avaliações no Google";
+	const pick =
+		site.kind === "none" || site.kind === "social"
+			? "Site: endereço, horário, fotos e WhatsApp num lugar só"
+			: bad.length
+				? "Sistema interno: resolver o que os clientes reclamam"
+				: !instagram
+					? "Posts: o negócio não aparece no Instagram"
+					: "Identidade visual: padronizar logo e cores";
+	return [
+		`*${i + 1}. ${b.name}*`,
+		`🎨 ${photos}`,
+		`🌐 ${siteLine(site)}`,
+		`📸 ${instagram ? `@${instagram}` : "Instagram não encontrado"}`,
+		`⭐ ${reviews}`,
+		`👉 ${pick}`,
+	].join("\n");
+}
+
+const PROMPT = `Você faz o raio-x de um comércio de bairro para o herói, a pessoa que vai ajudar esse negócio com IA.
+Recebe fatos coletados (site, Instagram, nota e avaliações do Google) e algumas fotos do negócio no Google.
+
+Responda exatamente 6 linhas, formatação de WhatsApp, nada antes nem depois:
+*{número}. {nome}*
+🎨 Identidade visual: o que as fotos mostram de logo, letreiro, fachada, cores e embalagem. Concreto, até 14 palavras. Sem fotos, diga isso.
+🌐 Site: resuma o fato do site, sem contradizer os fatos. Até 12 palavras.
+📸 Instagram: "@perfil encontrado" se veio um perfil (não sabemos a frequência de posts), senão "não encontrado".
+⭐ Avaliações: nota e quantidade, o que elogiam e do que reclamam (das avaliações dadas). Até 18 palavras.
+👉 Oportunidade: UMA das 4 vertentes (Identidade visual, Site, Posts, Sistema interno), a de caso mais forte, e por quê. Até 15 palavras.
+
+Regras: só use os fatos e o que está visível nas fotos. Não invente nomes, números, posts nem reclamações. Português do Brasil, direto, decimais com vírgula (4,6).`;
+
+/** One business, 6 lines. Never throws: falls back to the plain version. */
+export async function raioX(env: Env, b: Business, i: number): Promise<string> {
+	const { site, instagram } = await checkSite(b.website);
+	if (!env.OPENROUTER_API_KEY) return plainRaioX(b, i, site, instagram);
+
+	const facts = {
+		numero: i + 1,
+		nome: b.name,
+		categoria: b.category,
+		distancia_m: b.distanceM,
+		site: { resumo: siteLine(site), ...site },
+		instagram: instagram ? `@${instagram}` : null,
+		fotos_no_google: b.photoCount ?? 0,
+		fotos_postadas_pelo_dono: b.ownerPhotos ?? 0,
+		nota: b.rating ?? null,
+		avaliacoes: b.reviews ?? 0,
+		avaliacoes_em_destaque: (b.reviewSamples ?? []).map((r) => ({ nota: r.rating, quando: r.when, texto: r.text.slice(0, 500) })),
+		telefone_no_google: !!b.phone,
+		horario_no_google: !!b.hasHours,
+	};
+	const messages: ChatMessage[] = [
+		{ role: "system", content: PROMPT },
+		{
+			role: "user",
+			content: [
+				{ type: "text", text: JSON.stringify(facts) },
+				...(b.photos ?? []).slice(0, 3).map((url) => ({ type: "image_url" as const, image_url: { url } })),
+			],
+		},
+	];
+	try {
+		const text = await complete(env, messages, { maxTokens: 2_000, timeoutMs: 15_000 }); // thinking counts against max_tokens
+		if (text?.includes("👉")) return text;
+		console.warn("raio-x off format", { name: b.name, text: text?.slice(0, 300) });
+	} catch (err) {
+		console.error("raio-x model failed", { name: b.name, err: String(err) });
+	}
+	return plainRaioX(b, i, site, instagram);
+}

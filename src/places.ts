@@ -11,6 +11,13 @@ export interface Business {
 	website?: string;
 	photoUrl?: string; // public image URL, no API key in it
 	mapsUrl?: string;
+	// For the raio-x (Google only):
+	photos?: string[]; // up to 4 public image URLs; photos[0] === photoUrl
+	ownerPhotos?: number; // how many of the place's photos the business uploaded itself
+	photoCount?: number;
+	reviewSamples?: { rating: number; text: string; when?: string }[]; // up to 5, Google's "most relevant"
+	phone?: string;
+	hasHours?: boolean;
 }
 
 const RADIUS_M = 1500;
@@ -29,10 +36,14 @@ export async function searchNearby(
 	latitude: number,
 	longitude: number,
 ): Promise<Business[]> {
-	const found = env.GOOGLE_PLACES_API_KEY
-		? await searchGoogle(env.GOOGLE_PLACES_API_KEY, latitude, longitude)
-		: await searchOsm(latitude, longitude);
-	return rank(found);
+	if (env.GOOGLE_PLACES_API_KEY) {
+		try {
+			return await searchGoogle(env.GOOGLE_PLACES_API_KEY, latitude, longitude);
+		} catch (err) {
+			console.error("google places failed, trying OpenStreetMap", { err: String(err) });
+		}
+	}
+	return rank(await searchOsm(latitude, longitude));
 }
 
 /** The hero's best shot: places without a website first, then the closest. */
@@ -57,7 +68,7 @@ async function searchGoogle(key: string, latitude: number, longitude: number): P
 			"content-type": "application/json",
 			"x-goog-api-key": key,
 			"x-goog-fieldmask":
-				"places.displayName,places.primaryTypeDisplayName,places.location,places.rating,places.userRatingCount,places.websiteUri,places.googleMapsUri,places.photos.name,places.photos.authorAttributions,places.businessStatus",
+				"places.displayName,places.primaryTypeDisplayName,places.location,places.rating,places.userRatingCount,places.websiteUri,places.googleMapsUri,places.photos.name,places.photos.authorAttributions,places.businessStatus,places.reviews,places.nationalPhoneNumber,places.regularOpeningHours.weekdayDescriptions",
 		},
 		body: JSON.stringify({
 			includedTypes: GOOGLE_TYPES,
@@ -71,7 +82,7 @@ async function searchGoogle(key: string, latitude: number, longitude: number): P
 	if (!res.ok) throw new Error(`places ${res.status}: ${(await res.text()).slice(0, 300)}`);
 	const { places = [] } = (await res.json()) as { places?: any[] };
 
-	const all: (Business & { photoName?: string })[] = places
+	const all: (Business & { photoNames: string[] })[] = places
 		.filter((p) => p.businessStatus === undefined || p.businessStatus === "OPERATIONAL")
 		.map((p) => ({
 			name: p.displayName?.text ?? "?",
@@ -81,25 +92,43 @@ async function searchGoogle(key: string, latitude: number, longitude: number): P
 			reviews: p.userRatingCount,
 			website: p.websiteUri,
 			mapsUrl: p.googleMapsUri,
-			photoName: pickPhoto(p.photos, p.displayName?.text),
+			// The business's own photo first (Gui's #9: storefront/logo over customer snapshots), then the rest.
+			photoNames: [pickPhoto(p.photos, p.displayName?.text), ...(p.photos ?? []).map((f: PlacePhoto) => f.name)]
+				.filter((n, i, all): n is string => !!n && all.indexOf(n) === i)
+				.slice(0, 4),
+			photoCount: p.photos?.length ?? 0,
+			ownerPhotos: (p.photos ?? []).filter((f: PlacePhoto) =>
+				f.authorAttributions?.some((a) => !!p.displayName?.text && norm(a.displayName) === norm(p.displayName.text)),
+			).length,
+			reviewSamples: (p.reviews ?? [])
+				.filter((r: any) => r.text?.text)
+				.map((r: any) => ({ rating: r.rating, text: r.text.text, when: r.relativePublishTimeDescription })),
+			phone: p.nationalPhoneNumber,
+			hasHours: !!p.regularOpeningHours,
 		}));
 	// Photos only for the ones we'll show: the media endpoint with skipHttpRedirect
 	// returns a googleusercontent URL that is safe to hand to WhatsApp (no key in it).
 	const picked = rank(all);
 	await Promise.all(
 		picked.map(async (b) => {
-			if (!b.photoName) return;
-			try {
-				const r = await fetch(
-					`https://places.googleapis.com/v1/${b.photoName}/media?maxWidthPx=800&skipHttpRedirect=true&key=${encodeURIComponent(key)}`,
-					{ signal: AbortSignal.timeout(5_000) },
-				);
-				if (r.ok) b.photoUrl = ((await r.json()) as { photoUri?: string }).photoUri;
-			} catch {}
+			const urls = await Promise.all(b.photoNames.map((name) => photoUri(key, name)));
+			b.photos = urls.filter((u): u is string => !!u);
+			b.photoUrl = b.photos[0];
 		}),
 	);
-	return picked.map(({ photoName: _, ...b }) => b);
+	return picked.map(({ photoNames: _, ...b }) => b);
 }
+
+async function photoUri(key: string, name: string): Promise<string | undefined> {
+	try {
+		const r = await fetch(
+			`https://places.googleapis.com/v1/${name}/media?maxWidthPx=800&skipHttpRedirect=true&key=${encodeURIComponent(key)}`,
+			{ signal: AbortSignal.timeout(5_000) },
+		);
+		if (r.ok) return ((await r.json()) as { photoUri?: string }).photoUri;
+	} catch {}
+}
+
 
 // Overpass: named shops/amenities/crafts around the point, chains (brand tag) out.
 // Public instances are often slow or down, so ask a few at once and take the first answer.
@@ -120,7 +149,7 @@ async function searchOsm(latitude: number, longitude: number): Promise<Business[
 	const ask = async (url: string) => {
 		const res = await fetch(url, {
 			method: "POST",
-			signal: AbortSignal.timeout(15_000),
+			signal: AbortSignal.timeout(8_000), // it's the fallback: fail fast
 			headers: {
 				accept: "application/json",
 				"content-type": "application/x-www-form-urlencoded",

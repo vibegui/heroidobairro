@@ -5,10 +5,12 @@ One Cloudflare Worker (Hono + D1). Inbound WhatsApp via Tyxter, admin as an MCP 
 
 ## Map
 - `src/index.ts` — routes: `GET /`, `GET /health`, `POST /tyxter/webhook`, `/mcp` (token-gated)
-- `src/reply.ts` — **the agent**: `reply(env, text, history)` → `Outbound[]` (text or image+caption, sent in order). A location message also runs the nearby search. OpenRouter chat completions (default `anthropic/claude-opus-5.5`, override with `OPENROUTER_MODEL`), plain `fetch`; echoes when `OPENROUTER_API_KEY` is unset.
+- `src/reply.ts` — **the agent**: `reply(env, text, history, send)`: sends `Outbound` (text or image+caption) one at a time, in order. A location runs: greeting ∥ nearby search → list → raio-x of the 5 (parallel, ~9s) → "qual desses?". OpenRouter chat completions (default `anthropic/claude-opus-5.5`, override with `OPENROUTER_MODEL`), plain `fetch`; echoes when `OPENROUTER_API_KEY` is unset.
 - `src/dev.ts` — `/dev` playground: chat with `reply()` in the browser, no WhatsApp. 404 unless `DEV_CHAT=1` and the host is localhost
 - `src/location.ts` — WhatsApp location: Tyxter sends it as `unknown`/`location`; coordinates come from `GET /v1/messages/{id}`, reverse geocoded with Nominatim into `[localização enviada: bairro, cidade · rua · lat, lng]` for the agent
 - `src/places.ts` — nearby businesses for a location: Google Places (New) with `GOOGLE_PLACES_API_KEY` (photo via `skipHttpRedirect`, no key in the URL), else OpenStreetMap Overpass (mirrors raced). 5 picks: no website first, then closest
+- `src/raiox.ts` — raio-x of each nearby business: 🎨 identity (Google photos → vision), 🌐 site (classified none/social/booking/delivery/own, own ones fetched), 📸 Instagram (handle from the site link or page only), ⭐ reviews (Google's 5 samples) → 👉 the strongest of the 4 fronts. Facts in code, model writes the lines; plain fallback without the model
+- `src/llm.ts` — `complete()`: one OpenRouter chat completion (text or images by URL). Thinking counts against `max_tokens`: don't go below ~2000
 - `src/tyxter.ts` — Tyxter client (`sendText`, `markRead`), signature verify, E.164 fix
 - `src/db.ts` — D1 schema (`ensureSchema`, `CREATE TABLE IF NOT EXISTS`) + queries
 - `src/mcp.ts` — MCP server (stateless Streamable HTTP): `list_conversations`, `get_conversation`, `send_message`, and the `ui://heroidobairro/admin` HTML (hand-rolled MCP Apps postMessage bridge)
