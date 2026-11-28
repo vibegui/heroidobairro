@@ -5,6 +5,7 @@ import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage, se
 import { dev } from "./dev.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { handleMcp } from "./mcp.ts";
+import { salesCommand } from "./sales.ts";
 import { asText, type Outbound, reply } from "./reply.ts";
 import { RESERVED, SITE_DOMAIN, siteKey } from "./site/generate.ts";
 import { inboundText, markRead, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
@@ -87,9 +88,10 @@ app.post("/tyxter/webhook", async (c) => {
 	await saveMessage(c.env.DB, contact, "in", text, name);
 	await grantPromo(c.env, contact); // once per contact (insert-or-ignore)
 
-	// "saldo", "comprar 10"…: answered here (src/credits.ts), the agent never sees them.
+	// "saldo", "comprar 10", "kit", "ele disse: …", "fechei 300"…: answered here (src/credits.ts, src/sales.ts), the agent never sees them.
 	c.executionCtx.waitUntil(
 		creditsCommand(c.env, contact, text)
+			.then((answer) => answer ?? salesCommand(c.env, contact, text))
 			.then((answer) => (answer ? notify(c.env, contact, answer) : respond(c.env, contact, text, data.message_id)))
 			.catch((err) => console.error("credits command failed", { contact, err: String(err) })),
 	);

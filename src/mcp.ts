@@ -7,7 +7,8 @@ import { type Env, ensureSchema, getConversation, listConversations, saveMessage
 import { abacatepay, paymentsOverview } from "./abacatepay.ts";
 import { ADMIN_HTML } from "./admin-ui.ts";
 import { nearbyLeads } from "./leads.ts";
-import { generateAndPublish, siteKey } from "./site/generate.ts";
+import { listDeals, salesKit, suggestedPrice } from "./sales.ts";
+import { generateAndPublish, SITE_DOMAIN, siteKey } from "./site/generate.ts";
 import { senderId, sendText, toE164, tyxter } from "./tyxter.ts";
 
 const UI = "ui://heroidobairro/admin";
@@ -230,6 +231,32 @@ function server(env: Env, origin: string) {
 				return { ...ok({ ok: false, error: String((err as Error).message ?? err) }), isError: true };
 			}
 		},
+	);
+
+	s.registerTool(
+		"deals",
+		{ description: "Sales pipeline: deals (hero contact × business), newest first. Status site_pronto → abordado → objecao → fechado | perdido.", inputSchema: { contact: z.string().optional() } },
+		async ({ contact }) => ok({ deals: (await listDeals(env.DB, contact && toE164(contact))).map(({ data, ...d }) => d) }),
+	);
+
+	s.registerTool(
+		"sales_kit",
+		{
+			description: "Sales kit for a business (approach, price R$100–1000, 4 objections, closing + Pix, follow-up), from the facts given only. slug = its generated site.",
+			inputSchema: {
+				business: z.object({
+					name: z.string().min(1),
+					category: z.string().optional(),
+					address: z.string().optional(),
+					phone: z.string().optional(),
+					rating: z.number().optional(),
+					reviews: z.number().optional(),
+					website: z.string().optional(),
+				}),
+				slug: z.string().optional(),
+			},
+		},
+		async ({ business, slug }) => ok({ price: suggestedPrice(business), kit: await salesKit(env, business, slug && `https://${slug}.${SITE_DOMAIN}`) }),
 	);
 
 	s.registerResource("admin", UI, { mimeType: MCP_APP_MIME, description: "Admin: conversations, payments, status" }, async () => ({

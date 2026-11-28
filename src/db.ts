@@ -56,6 +56,9 @@ export function ensureSchema(db: D1Database) {
 				`CREATE INDEX IF NOT EXISTS payments_contact ON payments (contact, at)`,
 				// The businesses last shown to a contact (src/pick.ts), so "2" maps back to the full Business.
 				`CREATE TABLE IF NOT EXISTS nearby (contact TEXT PRIMARY KEY, businesses TEXT NOT NULL, at INTEGER NOT NULL)`,
+				// Sales pipeline per hero+business (src/sales.ts); data = the Business JSON (facts for the kit).
+				`CREATE TABLE IF NOT EXISTS deals (id INTEGER PRIMARY KEY AUTOINCREMENT, contact TEXT NOT NULL, business TEXT NOT NULL, slug TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('site_pronto','abordado','objecao','fechado','perdido')), price INTEGER, notes TEXT, data TEXT, updated_at INTEGER NOT NULL, UNIQUE (contact, slug))`,
+				`CREATE INDEX IF NOT EXISTS deals_updated ON deals (updated_at)`,
 			].map((sql) => db.prepare(sql)),
 		)
 		.catch((err) => {

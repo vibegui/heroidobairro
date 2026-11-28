@@ -4,6 +4,7 @@ import { complete } from "./llm.ts";
 import { loadNearby, pickedNumber, saveNearby, siteInput, tapped } from "./pick.ts";
 import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, searchByName, searchNearby } from "./places.ts";
 import { raioX } from "./raiox.ts";
+import { afterSite } from "./sales.ts";
 import { generateAndPublish } from "./site/generate.ts";
 import type { ListRow } from "./tyxter.ts";
 
@@ -218,7 +219,7 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 	const r = await site;
 	if (r.ok) {
 		const left = who.charge ? await balance(env.DB, who.contact).catch(() => null) : null;
-		await send({ text: siteReady(b.name, who.origin ? r.preview_url : r.url) + (left === null ? "" : `\n\nUsou 1 crédito (saldo: ${left}).`) });
+		await send({ text: siteReady(b.name, who.origin ? r.preview_url : r.url) + (left === null ? "" : `\n\nUsou 1 crédito (saldo: ${left}).`) + (await afterSite(env, who.contact, b, r)) });
 	} else if (r.err instanceof NoCredits) {
 		await send({ text: r.err.message }); // spent in between (another pick at the same time)
 	} else {

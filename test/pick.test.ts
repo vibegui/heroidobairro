@@ -4,6 +4,7 @@ import { ensureSchema, type Message } from "../src/db.ts";
 import { loadNearby, pickedNumber, saveNearby, siteInput } from "../src/pick.ts";
 import type { Business } from "../src/places.ts";
 import { asText, IS_IT, type Outbound, PICK_ONE, reply, siteReady, type Who } from "../src/reply.ts";
+import { sellHint } from "../src/sales.ts";
 import { fakeD1 } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
@@ -84,7 +85,7 @@ test("pick → confirm, generate the site (1 credit), send the link", async () =
 	const out = await run(env, "2", history("2"), who);
 	expect(out).toEqual([
 		{ text: "Recebi: 2" }, // the agent's confirmation (echo offline)
-		{ text: `${siteReady("Cantinho da Angélica", "https://cantinho-da-angelica.heroidobairro.com.br")}\n\nUsou 1 crédito (saldo: 2).` },
+		{ text: `${siteReady("Cantinho da Angélica", "https://cantinho-da-angelica.heroidobairro.com.br")}\n\nUsou 1 crédito (saldo: 2).${sellHint(150)}` },
 	]);
 	expect(store.has("sites/cantinho-da-angelica/index.html")).toBe(true);
 	expect(await balance(env.DB, C)).toBe(2);
@@ -113,7 +114,7 @@ test("playground: no charge, link to /s/<slug> on the local origin", async () =>
 	const { env } = await setup();
 	await saveNearby(env.DB, "dev", found);
 	const out = await run(env, "1", history("1"), { contact: "dev", charge: false, origin: "http://localhost:8787" });
-	expect(out[1]).toEqual({ text: siteReady("Shell Helix Troca De Óleo", "http://localhost:8787/s/shell-helix-troca-de-oleo") });
+	expect(out[1]).toEqual({ text: siteReady("Shell Helix Troca De Óleo", "http://localhost:8787/s/shell-helix-troca-de-oleo") + sellHint(150) });
 });
 
 test("pickedNumber: one result (\"É esse?\"): a yes picks it, only right after it", () => {
