@@ -18,11 +18,13 @@ export interface Message {
 	at: number;
 }
 
-let schemaReady: Promise<unknown> | undefined;
+const schemaReady = new WeakMap<D1Database, Promise<unknown>>();
 
-/** Once per isolate. `CREATE ... IF NOT EXISTS` until migrations actually hurt. */
+/** Once per database per isolate. `CREATE ... IF NOT EXISTS` until migrations actually hurt. */
 export function ensureSchema(db: D1Database) {
-	schemaReady ??= db
+	let ready = schemaReady.get(db);
+	if (ready) return ready;
+	ready = db
 		.batch(
 			[
 				`CREATE TABLE IF NOT EXISTS contacts (phone TEXT PRIMARY KEY, name TEXT, last_at INTEGER NOT NULL)`,
@@ -33,10 +35,11 @@ export function ensureSchema(db: D1Database) {
 			].map((sql) => db.prepare(sql)),
 		)
 		.catch((err) => {
-			schemaReady = undefined;
+			schemaReady.delete(db);
 			throw err;
 		});
-	return schemaReady;
+	schemaReady.set(db, ready);
+	return ready;
 }
 
 /** True the first time an id is seen, false on a redelivery. */

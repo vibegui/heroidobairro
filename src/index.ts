@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage } from "./db.ts";
 import { dev } from "./dev.ts";
+import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { handleMcp } from "./mcp.ts";
 import { reply } from "./reply.ts";
 import { inboundText, markRead, sendText, toE164, verifySignature } from "./tyxter.ts";
@@ -42,13 +43,33 @@ app.post("/tyxter/webhook", async (c) => {
 	}
 
 	const contact = toE164(data.sender.id);
-	const text = inboundText(data.content);
 	const name = typeof data.metadata?.name === "string" ? data.metadata.name : undefined;
+	if (isLocation(data.content)) {
+		// Coordinates need a message read + reverse geocode: do it after the ack.
+		c.executionCtx.waitUntil(
+			describeLocation(c.env, data).then(async (text) => {
+				await saveMessage(c.env.DB, contact, "in", text, name);
+				await respond(c.env, contact, text, data.message_id);
+			}),
+		);
+		return c.text("ok");
+	}
+	const text = inboundText(data.content);
 	await saveMessage(c.env.DB, contact, "in", text, name);
 
 	c.executionCtx.waitUntil(respond(c.env, contact, text, data.message_id));
 	return c.text("ok");
 });
+
+async function describeLocation(env: Env, data: any): Promise<string> {
+	try {
+		const loc = await fetchLocation(env, data.message_id, data);
+		if (loc) return await locationText(loc);
+	} catch (err) {
+		console.error("location read failed", { err: String(err) });
+	}
+	return "[localização enviada, mas não deu pra ler as coordenadas]";
+}
 
 async function respond(env: Env, contact: string, text: string, messageId: string) {
 	try {

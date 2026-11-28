@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { Env, Message } from "./db.ts";
+import { locationText } from "./location.ts";
 import { DEFAULT_MODEL, reply } from "./reply.ts";
 
 /**
@@ -18,6 +19,13 @@ dev.use("*", async (c, next) => {
 dev.get("/", (c) => c.html(PAGE));
 
 dev.get("/config", (c) => c.json({ model: c.env.OPENROUTER_MODEL || DEFAULT_MODEL, llm: !!c.env.OPENROUTER_API_KEY }));
+
+// The same text the webhook builds for a WhatsApp location message.
+dev.post("/location", async (c) => {
+	const { latitude, longitude } = await c.req.json<{ latitude: number; longitude: number }>();
+	if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return c.json({ error: "latitude/longitude" }, 400);
+	return c.json({ text: await locationText({ latitude, longitude }) });
+});
 
 // Stateless: the page keeps the conversation and sends it whole; the last turn is the new inbound text.
 dev.post("/reply", async (c) => {
@@ -78,6 +86,7 @@ const PAGE = /* html */ `<!doctype html>
 <div id="log"></div>
 <form id="form">
 	<textarea id="text" placeholder="Mensagem (Enter envia, Shift+Enter quebra linha)" autofocus></textarea>
+	<button type="button" id="loc" title="Mandar localização (como o 📎 → Localização do WhatsApp). Shift+clique: digitar coordenadas">📍</button>
 	<button id="send" title="Enviar">➤</button>
 </form>
 <script>
@@ -91,9 +100,9 @@ const esc = (s) => s.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">"
 // WhatsApp formatting: *bold* _italic_ ~strike~ \`\`\`mono\`\`\`
 const wa = (s) => esc(s)
 	.replace(/\`\`\`([\\s\\S]+?)\`\`\`/g, "<code>$1</code>")
-	.replace(/(^|[\\s(])\\*(\\S[^*\\n]*?)\\*(?=[\\s.,!?)]|$)/g, "$1<b>$2</b>")
-	.replace(/(^|[\\s(])_(\\S[^_\\n]*?)_(?=[\\s.,!?)]|$)/g, "$1<i>$2</i>")
-	.replace(/(^|[\\s(])~(\\S[^~\\n]*?)~(?=[\\s.,!?)]|$)/g, "$1<s>$2</s>");
+	.replace(/(^|[\\s(])\\*(\\S[^*\\n]*?)\\*(?=[\\s.,!?)…:;]|$)/g, "$1<b>$2</b>")
+	.replace(/(^|[\\s(])_(\\S[^_\\n]*?)_(?=[\\s.,!?)…:;]|$)/g, "$1<i>$2</i>")
+	.replace(/(^|[\\s(])~(\\S[^~\\n]*?)~(?=[\\s.,!?)…:;]|$)/g, "$1<s>$2</s>");
 
 function save() { localStorage.setItem(KEY, JSON.stringify(history)); }
 
@@ -150,6 +159,23 @@ $("retry").onclick = () => {
 	if (busy) return;
 	while (history.length && history.at(-1).direction !== "in") history.pop();
 	if (history.length) { save(); ask(); }
+};
+async function sendLocation(latitude, longitude) {
+	const res = await fetch("/dev/location", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ latitude, longitude }) });
+	const data = await res.json();
+	if (data.error) { history.push({ error: data.error }); save(); render(); return; }
+	history.push({ direction: "in", text: data.text });
+	save(); ask();
+}
+function askCoords() {
+	const v = prompt("latitude, longitude", "-22.9249, -43.2311");
+	const [lat, lng] = (v || "").split(",").map(Number);
+	if (Number.isFinite(lat) && Number.isFinite(lng)) sendLocation(lat, lng);
+}
+$("loc").onclick = (e) => {
+	if (busy) return;
+	if (e.shiftKey || !navigator.geolocation) return askCoords();
+	navigator.geolocation.getCurrentPosition((p) => sendLocation(p.coords.latitude, p.coords.longitude), askCoords, { timeout: 8000 });
 };
 $("model").onchange = () => localStorage.setItem(KEY + ":model", $("model").value.trim());
 
