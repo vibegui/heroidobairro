@@ -23,7 +23,7 @@ export interface SiteInput extends Omit<Business, "distanceM"> {
 	hours?: ({ days: string; time: string } | string)[];
 	photos?: string[];
 	/** Real review quotes only. */
-	quotes?: { text: string; author?: string }[];
+	quotes?: { text: string; author?: string; date?: string }[];
 	/** Free text from the hero or the owner: what they sell, prices, story. */
 	info?: string;
 	// ---- The shop's own brand (src/brand.ts reads it from the Instagram and the facade).

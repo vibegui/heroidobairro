@@ -9,6 +9,8 @@ export interface Quote {
 	text: string;
 	/** @title Autor */
 	author?: string;
+	/** @title Quando (ex.: "há 2 semanas", "março de 2026") */
+	date?: string;
 }
 
 export interface Props {
@@ -28,19 +30,66 @@ export interface Props {
 
 const fmt = (n: number) => n.toFixed(1).replace(".", ",");
 
+/** Five stars, filled to the rating (own SVG, currentColor). */
+const Stars = ({ rating }: { rating: number }) => {
+	const pct = Math.max(0, Math.min(100, (rating / 5) * 100));
+	const star = "M12 2.8l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 16.8 6.3 20l1.4-6.3L2.9 9.4l6.4-.7z";
+	const row = (
+		<>
+			{[0, 1, 2, 3, 4].map((i) => (
+				<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style={`left:${i * 20}px`}>
+					<path d={star} />
+				</svg>
+			))}
+		</>
+	);
+	return (
+		<span class="rv-stars" role="img" aria-label={`${fmt(rating)} de 5 estrelas`}>
+			<span class="rv-stars-bg">{row}</span>
+			<span class="rv-stars-fg" style={`width:${pct}%`}>
+				{row}
+			</span>
+		</span>
+	);
+};
+
 /**
- * Real quotes lead (generate.ts never invents them); the Google rating is one quiet line under them.
- * cards / score (title beside a column of quotes) · spotlight (one quote at display size, then the rest).
+ * Real quotes lead (generate.ts never invents them). When the rating is good enough to show, it is the
+ * anchor of the left column: the number large, five stars, the count as a link. No empty column.
+ * cards / score (rating beside a column of quotes) · spotlight (one quote at display size, then the rest).
  * A low or thin rating (below 4,0, or under 10 reviews) is left out; with no quotes either, the section doesn't render.
  */
 export default function Reviews({ variant = "cards", title = "Avaliações", rating: raw, reviews, mapsUrl, quotes = [] }: Props) {
 	const rating = trusted(raw, reviews) ? raw : undefined;
 	if (!rating && !quotes.length) return "";
 	const line = <RatingLine rating={rating} reviews={reviews} href={mapsUrl} />;
+	// The big number already says the rating: under it, only the count (linked), not the number again.
+	const count = reviews ? `${reviews.toLocaleString("pt-BR")} avaliações no Google` : "no Google";
+	const score = rating ? (
+		<div class="rv-score">
+			<b class="rv-num">{fmt(rating)}</b>
+			<Stars rating={rating} />
+			<p class="rating-line">
+				{mapsUrl ? (
+					<a href={mapsUrl} target="_blank" rel="noopener">
+						{count}
+					</a>
+				) : (
+					count
+				)}
+			</p>
+		</div>
+	) : null;
 	const item = (q: Quote) => (
 		<li>
 			<blockquote>{q.text}</blockquote>
-			{q.author && <cite>{q.author}</cite>}
+			{(q.author || q.date) && (
+				<cite>
+					{q.author}
+					{q.author && q.date ? " · " : ""}
+					{q.date && <time>{q.date}</time>}
+				</cite>
+			)}
 		</li>
 	);
 	if (!quotes.length)
@@ -48,10 +97,7 @@ export default function Reviews({ variant = "cards", title = "Avaliações", rat
 			<section id="avaliacoes" class="sec rv rv-only">
 				<div class="wrap">
 					<h2>{title}</h2>
-					<p class="rv-stat">
-						<b>{fmt(rating!)}</b> de 5
-					</p>
-					{line}
+					{score}
 				</div>
 			</section>
 		);
@@ -61,10 +107,22 @@ export default function Reviews({ variant = "cards", title = "Avaliações", rat
 				<div class="wrap">
 					<figure class="rv-big">
 						<blockquote>{quotes[0]!.text}</blockquote>
-						{quotes[0]!.author && <figcaption>{quotes[0]!.author}</figcaption>}
+						{(quotes[0]!.author || quotes[0]!.date) && (
+							<figcaption>{[quotes[0]!.author, quotes[0]!.date].filter(Boolean).join(" · ")}</figcaption>
+						)}
 					</figure>
 					{quotes.length > 1 && <ul class="rv-quotes rv-small">{quotes.slice(1, 3).map(item)}</ul>}
 					{line}
+				</div>
+			</section>
+		);
+	// Without a rating to anchor it, a two-column layout leaves the left half empty: one column instead.
+	if (!rating)
+		return (
+			<section id="avaliacoes" class="sec rv rv-v-list">
+				<div class="wrap rv-one">
+					<h2>{title}</h2>
+					<ul class="rv-quotes">{quotes.slice(0, 4).map(item)}</ul>
 				</div>
 			</section>
 		);
@@ -73,7 +131,7 @@ export default function Reviews({ variant = "cards", title = "Avaliações", rat
 			<div class="wrap rv-two">
 				<div class="rv-head">
 					<h2>{title}</h2>
-					{line}
+					{score}
 				</div>
 				<ul class="rv-quotes">{quotes.slice(0, 4).map(item)}</ul>
 			</div>
@@ -89,10 +147,17 @@ export const css = `
 .rv blockquote::before{content:open-quote}
 .rv blockquote::after{content:close-quote}
 .rv cite,.rv figcaption{display:block;margin-top:var(--s3);font:normal 500 15px var(--font-body);color:var(--muted)}
-.rv-head .rating-line{margin-top:calc(var(--s6)*-1 + var(--s3))}
+.rv cite time{font-weight:400}
+.rv-score{display:grid;justify-items:start;gap:var(--s2);margin-top:var(--s4)}
+.rv-num{font:var(--h-w) clamp(56px,7vw,88px)/.9 var(--font-heading);letter-spacing:var(--h-tr);color:var(--text)}
+.rv-stars{position:relative;display:inline-block;width:98px;height:18px;color:var(--accent)}
+.rv-stars-bg,.rv-stars-fg{position:absolute;inset:0;overflow:hidden;white-space:nowrap}
+.rv-stars-bg{color:var(--line)}
+.rv-stars svg{position:absolute;top:0;fill:currentColor}
+.rv-score .rating-line{margin:var(--s2) 0 0}
 .rv-two{display:grid;gap:var(--s6)}
-.rv-stat{margin:0 0 var(--s4);font-size:clamp(20px,2.4vw,26px)}
-.rv-stat b{font:var(--h-w) 1.6em/1 var(--font-heading)}
+.rv-one{max-width:760px}
+.rv-one h2{margin-bottom:var(--s6)}
 .rv-big{margin:0 0 var(--s7);max-width:30ch}
 .rv-big blockquote{font-size:clamp(28px,4.2vw,52px);line-height:1.15;text-wrap:balance}
 .rv-small{display:grid;gap:0 var(--s7);margin-bottom:var(--s6)}
