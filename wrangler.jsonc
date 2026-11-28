@@ -7,6 +7,12 @@
 	"observability": { "enabled": true },
 	// Landing and static site: edit public/ (index.html), deploy with `bun run deploy`.
 	"assets": { "directory": "./public" },
+	// Custom domains: the zone lives in the same Cloudflare account; DNS records and SSL are created on deploy.
+	// The webhook stays on *.workers.dev (registered at Tyxter).
+	"routes": [
+		{ "pattern": "heroidobairro.com.br", "custom_domain": true },
+		{ "pattern": "www.heroidobairro.com.br", "custom_domain": true }
+	],
 	"vars": {
 		"TYXTER_PHONE_NUMBER_ID": "cmtqa5qpm004d01pqk8ghtds6",
 		"TYXTER_API_BASE_URL": "https://api.tyxter.com"
