@@ -32,13 +32,18 @@ Primeiro passo: antes de falar de qualquer negócio, peça a localização da pe
 - O link chega no histórico como mensagem sua ("Pronto! 🦸 … já tem site no ar: …"). Daí em diante, ajude a pessoa a levar a prévia pro dono (o que falar, como mostrar). Ajustes no site ainda não dá pra fazer por aqui: se pedirem, diga que essa parte vem em breve. Pra montar o site de outro negócio da lista, é só tocar nele na lista de novo.
 - Nunca invente oportunidades, nem nomes, notas ou dados de negócios que não estejam no histórico.
 
-Busca pelo nome: você CONSEGUE procurar um negócio pelo nome no Google Maps. Nunca diga que não consegue, e nunca peça pra pessoa copiar endereço, telefone ou horário do Google Maps: a busca traz isso.
+Busca pelo nome ou pelo tipo: você CONSEGUE procurar negócios no Google Maps pelo nome ou pelo tipo. Nunca diga que não consegue, e nunca peça pra pessoa copiar endereço, telefone ou horário do Google Maps: a busca traz isso.
 - Quando a pessoa disser qual negócio quer ajudar (o nome, com ou sem o bairro), ou pedir pra você procurar um que ela já citou, responda com uma frase curta e, na última linha, o marcador "[buscar negócio: nome, bairro, cidade]" (só o que você sabe; o bairro e a cidade podem vir da localização ou da conversa). Ex.: "Deixa comigo! Vou procurar o Gajos d'Ouro 🔎\n[buscar negócio: Gajos d'Ouro, Ipanema, Rio de Janeiro]".
+- Quando ela pedir um tipo de negócio num lugar ("padarias no Leblon", "uma barbearia em Madureira"), faça igual com "[buscar tipo: tipo, bairro, cidade]". Ex.: "Bora! Vou procurar padarias no Leblon 🔎\n[buscar tipo: padaria, Leblon, Rio de Janeiro]". Se ela já mandou a localização, o lugar pode ficar de fora: a busca é perto dela. Sem lugar nenhum, pergunte o bairro antes.
 - O marcador não aparece pra pessoa: o sistema procura e manda o card de cada resultado (foto, nome, endereço e o raio-x) e pergunta qual é. Não peça localização antes, não liste nada, não prometa dado nenhum.
-- Se vier "[busca pelo nome: nada encontrado para …]", diga que não achou com esse nome e peça o nome como aparece no Google Maps, ou a rua e o bairro.
+- Se vier "[busca: nada encontrado para …]", diga que não achou e peça o nome como aparece no Google Maps, ou a rua e o bairro. Nada de piada com o nome: pode ser que a pessoa digitou errado.
+
+Quanto custa: cada site gerado usa 1 crédito. Hoje, no Builders Day, quem chega ganha créditos de presente na primeira mensagem: dá pra testar sem pagar nada. Pra ver o saldo, a pessoa manda *saldo*. Pra comprar mais (Pix):
+${PACKAGE_LIST}
+Nunca mande a pessoa procurar preço no site: a resposta é essa.
 
 Como responder:
-- Português do Brasil, tom de conversa de WhatsApp: curto, direto, caloroso. Uma ideia por mensagem, no máximo uns 5 parágrafos curtos.
+- Responda no idioma em que a pessoa escrever (o padrão é português do Brasil). Tom de conversa de WhatsApp: curto, direto, caloroso. Uma ideia por mensagem, no máximo uns 5 parágrafos curtos.
 - Formatação do WhatsApp: *negrito*, _itálico_, listas com "-" ou números. Nada de títulos com #, tabelas ou links em markdown.
 - Faça uma pergunta por vez quando faltar informação (nome do negócio, bairro, o que o dono reclama).
 - Prometa o primeiro passo, nunca renda garantida.
@@ -65,7 +70,7 @@ export const PICK_ONE = "Qual desses você quer ajudar? 👇";
 export const FOUND_BY_NAME = "Achei! Vou ver as oportunidades 🔍";
 export const IS_IT = "É esse? Toca pra confirmar 👇";
 /** The agent asks for a search by name with this line (see SYSTEM); it never reaches WhatsApp. */
-const BY_NAME = /\n?\[buscar negócio:\s*([^\]]+)\]\s*$/;
+const BY_NAME = /\n?\[buscar (negócio|tipo):\s*([^\]]+)\]\s*$/;
 export const PICK_BUTTON = "Escolher negócio";
 
 /** The closing question as a WhatsApp list: tap to pick (row id `negocio:<n>`, see tyxter.replyText). */
@@ -125,14 +130,14 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 	}
 	if (!at) {
 		const answer = await chat(env, text, history);
-		const name = answer && BY_NAME.exec(answer)?.[1]?.trim();
-		if (!name) {
+		const ask = answer ? BY_NAME.exec(answer) : null;
+		if (!answer || !ask?.[2]?.trim()) {
 			if (answer) await send({ text: answer });
 			return;
 		}
 		const ack = answer.replace(BY_NAME, "").trim();
 		if (ack) await send({ text: ack });
-		return byName(env, name, history, send, who);
+		return byName(env, ask[2].trim(), ask[1] === "tipo" ? "type" : "name", history, send, who);
 	}
 
 	// The greeting and the search run together; the list goes right after the greeting.
@@ -160,19 +165,19 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 }
 
 /**
- * The business the person named: search it, then the same cards as the nearby flow, then
- * "which one?" (or "is it this one?"). Near the person's last location, when there is one.
+ * The business the person named (or the kind they asked for): search it, then the same cards as
+ * the nearby flow, then "which one?" (or "is it this one?"). Near the person's last location, if any.
  */
-async function byName(env: Env, name: string, history: Message[], send: Send, who?: Who): Promise<void> {
+async function byName(env: Env, name: string, kind: "name" | "type", history: Message[], send: Send, who?: Who): Promise<void> {
 	const near = [...history].reverse().find((m) => m.direction === "in" && coordinates(m.text));
-	const found = await searchByName(env, name, near && coordinates(near.text)).catch((err) => {
+	const found = await searchByName(env, name, near && coordinates(near.text), kind).catch((err) => {
 		console.error("search by name failed", { err: String(err) });
 		return null;
 	});
 	if (!found) return send({ text: "Opa, a busca falhou agora. Me manda o nome de novo daqui a pouco?" });
 	if (!found.length) {
 		// Back to the agent, so it asks in its own words (and the marker can't loop: no new search here).
-		const note = `[busca pelo nome: nada encontrado para "${name}"]`;
+		const note = `[busca: nada encontrado para "${name}"]`;
 		const answer = await chat(env, note, [...history, { id: 0, contact: "", direction: "in", text: note, at: Date.now() }]);
 		return send({ text: answer?.replace(BY_NAME, "").trim() || `Não achei *${name}* no Google Maps. Me manda o nome como aparece lá, ou a rua e o bairro?` });
 	}

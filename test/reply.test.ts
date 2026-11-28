@@ -221,7 +221,7 @@ test("reply: by name near the shared location; nothing found goes back to the ag
 		}
 		if (u.startsWith("https://openrouter.ai")) {
 			const last = JSON.parse(init.body).messages.at(-1).content as string;
-			if (last.includes("[busca pelo nome:")) {
+			if (last.includes("[busca: nada")) {
 				note = last;
 				return Response.json({ choices: [{ message: { content: "Não achei com esse nome 😕 Como aparece no Google Maps?" } }] });
 			}
@@ -233,6 +233,31 @@ test("reply: by name near the shared location; nothing found goes back to the ag
 	const e = { ...env, OPENROUTER_API_KEY: "k", GOOGLE_PLACES_API_KEY: "g" };
 	const out = await run(e, "a padaria do zé", [msg(1, "in", loc), msg(2, "out", SEARCHING_DONE), msg(3, "in", "a padaria do zé")]);
 	expect(bias).toEqual({ circle: { center: { latitude: -22.9249, longitude: -43.2311 }, radius: 20000 } });
-	expect(note).toEndWith('[busca pelo nome: nada encontrado para "Padaria do Zé, Tijuca"]');
+	expect(note).toEndWith('[busca: nada encontrado para "Padaria do Zé, Tijuca"]');
 	expect(out).toEqual([{ text: "Vou procurar!" }, { text: "Não achei com esse nome 😕 Como aparece no Google Maps?" }]);
+});
+
+test("reply: a kind of business in a place (\"padarias no Leblon\") is searched by type, ranked like nearby", async () => {
+	let body: any;
+	const bakery = (n: string, extra = {}) => ({ displayName: { text: n }, types: ["bakery"], primaryTypeDisplayName: { text: "Padaria" }, shortFormattedAddress: `${n} - Leblon`, ...extra });
+	globalThis.fetch = mock(async (url: any, init: any) => {
+		const u = String(url);
+		if (u.endsWith("places:searchText")) {
+			const b = JSON.parse(init.body);
+			if (b.pageSize === 1) return Response.json({ places: [] });
+			body = b;
+			return Response.json({ places: [bakery("Com Site", { websiteUri: "https://x" }), bakery("Rio Bread"), bakery("Na Glória", { shortFormattedAddress: "R. do Catete, 22 - Glória, Rio de Janeiro" }), bakery("Pão do Leblon")] });
+		}
+		if (u.startsWith("https://openrouter.ai")) {
+			const main = !JSON.parse(init.body).plugins && JSON.parse(init.body).messages[0].content.startsWith("Você é o assistente");
+			return Response.json({ choices: [{ message: { content: main ? "Bora!\n[buscar tipo: padaria, Leblon, Rio de Janeiro]" : "x" } }] });
+		}
+		return Response.json({});
+	}) as any;
+	const out = await run({ ...env, OPENROUTER_API_KEY: "k", GOOGLE_PLACES_API_KEY: "g" }, "procura padarias no Leblon", [msg(1, "in", "procura padarias no Leblon")]);
+	expect(body.textQuery).toBe("padaria, Leblon, Rio de Janeiro");
+	expect(out[0]).toEqual({ text: "Bora!" });
+	// No name filter by type, but the place asked counts (Glória out); the one with a website goes last.
+	expect(out.slice(2, -1).map((m) => asText(m).split("\n")[0])).toEqual(["*1. Rio Bread*", "*2. Pão do Leblon*", "*3. Com Site*"]);
+	expect(out.at(-1)).toMatchObject({ list: { body: PICK_ONE } });
 });
