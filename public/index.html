@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Herói do Bairro · seu bairro precisa de você</title>
 <meta name="description" content="Tem loja na sua rua que ninguém acha na internet. Você resolve isso hoje e sai com dinheiro no bolso.">
-<meta name="theme-color" content="#ff1e1e">
+<meta name="theme-color" content="#ffc116">
 <meta property="og:title" content="Seu bairro precisa de você.">
 <meta property="og:description" content="Tem loja na sua rua que ninguém acha na internet. Você resolve isso hoje e sai com dinheiro no bolso.">
 <meta property="og:url" content="https://heroidobairro.com.br">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='3' width='58' height='58' fill='%23ff1e1e' stroke='%23111' stroke-width='5'/%3E%3Ctext x='32' y='47' font-family='Impact,sans-serif' font-size='40' text-anchor='middle' fill='%23ffd400' stroke='%23111' stroke-width='2'%3EH%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@700&family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@700&family=Archivo:wght@500;700;800&family=Archivo+Black&family=Inter:wght@500;600&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="preload" href="/assets/fonts/medio-vintage.woff2" as="font" type="font/woff2" crossorigin>
 <script>
   // Animações só quando o navegador aguenta e ninguém pediu ?static.
   // Sem esta classe, todo o conteúdo fica visível (fallback seguro).
@@ -24,15 +25,20 @@
 </script>
 <style>
 /* ======================================================================
-   Herói do Bairro · landing (gibi)
+   Herói do Bairro · landing
+   Topo (header, hero e faixa inclinada) segue o Figma "Landing · Desktop · Pomar"
+   (nó 20:9210). O resto da página ainda é a versão gibi.
    Um arquivo só. Cores e fontes nos tokens abaixo; textos direto no HTML.
+   Assets do topo em /assets (logo, raio, celular, ícone do WhatsApp).
+   FONTE: MEDIO VINTAGE (177Studio) servida de /assets/fonts/medio-vintage.woff2.
+   A licença de webfont da MEDIO VINTAGE PRECISA SER CONFIRMADA antes de lançar.
    O número do WhatsApp está em WA, no fim do arquivo.
    ?static na URL desliga as animações (bom pra print).
    ====================================================================== */
 :root{
   --red:#ff1e1e;       /* cor principal */
   --red-dk:#d40f0f;    /* retícula sobre o vermelho */
-  --yellow:#ffd400;    /* destaque, botões, estouros */
+  --yellow:#ffc116;    /* destaque, botões, estouros (= Mango do topo) */
   --blue:#1b3bff;      /* só em detalhe */
   --ink:#111;          /* traço */
   --paper:#fff8e7;     /* papel */
@@ -47,7 +53,7 @@
 *{box-sizing:border-box}
 html{overflow-x:clip}
 html,body{margin:0;background:var(--paper);color:var(--ink);color-scheme:light}
-body{font:500 18px/1.5 var(--body);-webkit-font-smoothing:antialiased;overflow-x:clip;background:var(--dots),var(--paper)}
+body{font:500 18px/1.5 var(--body);-webkit-font-smoothing:antialiased;overflow-x:clip;background:#fff}
 a{color:inherit}
 .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
 @media (max-width:480px){.wrap{padding:0 16px}}
@@ -159,6 +165,70 @@ h1,h2,h3{margin:0;font-family:var(--title);font-weight:400;letter-spacing:.02em;
 .final .pow .burst{width:120px;height:120px;font:400 34px/1 var(--title)}
 footer{border-top:var(--line) solid var(--ink);background:var(--ink);color:var(--paper);padding:22px 0 calc(22px + env(safe-area-inset-bottom));font:700 15px var(--body)}
 
+
+/* ======================= TOPO (Figma 20:9210) ======================= */
+@font-face{font-family:"MEDIO VINTAGE";src:url("/assets/fonts/medio-vintage.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+:root{
+  --pomar-yellow:#ffc116;  /* fundo do topo (Mango) */
+  --pomar-ink:#433700;     /* texto do topo (Tamarindo) */
+  --pomar-band:#1a7948;    /* faixa inclinada */
+  --display:"MEDIO VINTAGE","Archivo Black",Impact,sans-serif;
+  --ui:"Inter",ui-sans-serif,system-ui,sans-serif;
+}
+.top{position:relative;background:var(--pomar-yellow);color:var(--pomar-ink);overflow:clip;height:1800px;isolation:isolate}
+.top .raio{position:absolute;left:calc(50% - 1566px);top:-1484px;width:4714px;height:3867px;max-width:none;z-index:-1;pointer-events:none}
+.top-nav{max-width:1440px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:20px 80px}
+.logo{display:flex;align-items:flex-start;gap:7.8px;padding:9.6px;text-decoration:none;color:var(--pomar-ink)}
+.logo img{width:53.46px;height:51.31px;display:block}
+.logo span{display:flex;flex-direction:column;width:84px;line-height:1;font-family:"Bricolage Grotesque",var(--ui);font-variation-settings:"opsz" 14,"wdth" 100}
+.logo b{font-weight:800;font-size:35px;letter-spacing:-.03em;margin-bottom:-2.2px}
+.logo small{font-weight:600;font-size:14.58px;letter-spacing:-.01em}
+.top-links{display:flex;gap:64px;font:500 22px/1.4 var(--ui);letter-spacing:-.01em}
+.top-links a{text-decoration:none}
+.top-links a:hover{text-decoration:underline;text-underline-offset:4px}
+.top-hero{height:789px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;padding:80px 120px;text-align:center}
+.top-hero h1{margin:0;font:400 140px/.8 var(--display);letter-spacing:-.06em;color:var(--pomar-ink);text-transform:none}
+.top-hero h1 span{display:block;white-space:nowrap}
+.top-hero p{margin:0;width:600px;max-width:100%;font:500 24px/1.4 var(--ui);letter-spacing:-.01em}
+.btn-wa{display:inline-flex;align-items:center;gap:16px;background:#fff;color:var(--pomar-ink);border-radius:9999px;padding:18px 28px;font:600 24px/1 var(--ui);text-decoration:none;transition:transform .15s,box-shadow .15s}
+.btn-wa:hover{transform:translateY(-2px);box-shadow:0 8px 0 rgba(67,55,0,.18)}
+.btn-wa img{width:24px;height:24px;display:block}
+.top-phone{position:absolute;left:calc(50% - 662px);top:672px;width:1382px;height:1128px;max-width:none;pointer-events:none}
+
+/* faixa inclinada em carrossel infinito, quebrando o topo pra próxima seção */
+.faixa{position:relative;height:77px;z-index:5}
+.faixa .band{position:absolute;left:50%;top:-36px;width:max(140vw,3260px);transform:translate(-50%,-50%) rotate(-2deg);background:var(--pomar-band);color:var(--pomar-yellow);overflow:hidden;padding:26px 0 18px}
+.faixa .track{display:flex;width:max-content;animation:faixa 40s linear infinite;font:400 32px/1.2 var(--display);letter-spacing:-.07em;white-space:nowrap}
+.faixa .track span{padding-right:40px}
+@keyframes faixa{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+@media (max-width:1100px){
+  .top-nav{padding:16px 24px}
+  .top-links{gap:32px;font-size:18px}
+  .top-hero{padding:60px 24px}
+  .top-hero h1{font-size:clamp(56px,10.5vw,140px)}
+}
+@media (max-width:760px){
+  .top{height:auto}
+  .top .raio{left:calc(50% - 1100px);top:-1000px;width:3300px;height:2707px}
+  .top-nav{padding:12px 16px}
+  .top-links{display:none}
+  .logo{padding:4px}
+  .top-hero{height:auto;padding:48px 16px 28px;gap:28px}
+  .top-hero h1{font-size:clamp(44px,13.6vw,72px);line-height:.98}
+  .top-hero h1 span{white-space:normal}
+  .top-hero p{font-size:19px}
+  .btn-wa{font-size:19px;padding:16px 22px;gap:12px}
+  .top-phone{position:relative;display:block;left:auto;top:auto;width:160vw;height:auto;margin:0 0 0 -25vw}
+  .top-phone-wrap{height:100vw;overflow:hidden}
+  .faixa{height:40px}
+  .faixa .band{top:-18px;padding:16px 0 10px}
+  .faixa .track{font-size:22px}
+  .faixa .track span{padding-right:24px}
+}
+@media (prefers-reduced-motion:reduce){.faixa .track{animation:none}}
+html:not(.js) .faixa .track{animation-play-state:running}
+
 /* ---------- animação: pop escalonado ---------- */
 html.js .pop{opacity:0;scale:.92;transition:opacity .45s,scale .5s cubic-bezier(.3,1.6,.5,1)}
 html.js .pop.on{opacity:1;scale:1}
@@ -191,40 +261,33 @@ html.js .pop.on{opacity:1;scale:1}
 </head>
 <body>
 
-<header class="wrap">
-  <nav class="nav">
-    <a class="brand" href="#"><b>H</b>Herói do Bairro</a>
-    <a class="go" data-wa href="#">Começar no WhatsApp</a>
+<!-- ============ TOPO (Figma 20:9210) ============ -->
+<header class="top">
+  <img class="raio" src="/assets/raio-hero.svg" width="4714" height="3867" alt="" aria-hidden="true">
+  <nav class="top-nav" aria-label="Principal">
+    <a class="logo" href="#" aria-label="Herói do Bairro"><img src="/assets/logo-capivara.svg" width="53" height="51" alt=""><span><b>herói</b><small>do bairro</small></span></a>
+    <div class="top-links">
+      <a href="#como">Como Funciona</a>
+      <a href="#sobre">Sobre</a>
+      <a href="#faq">FAQ</a>
+    </div>
   </nav>
+  <div class="top-hero">
+    <h1><span>SEU BAIRRO</span> <span>PRECISA DE VOCÊ.</span></h1>
+    <p>Tem loja na sua rua que ninguém acha na internet. Você resolve isso hoje e sai com dinheiro no bolso.</p>
+    <a class="btn-wa" data-wa href="#"><img src="/assets/icon-whatsapp.svg" width="24" height="24" alt="">Começar no WhatsApp</a>
+  </div>
+  <div class="top-phone-wrap"><img class="top-phone" src="/assets/hero-iphone.webp" width="1382" height="1128" alt="Conversa no WhatsApp com o Herói do Bairro: ele pede a localização e mostra as lojas perto que não têm site." loading="eager" decoding="async"></div>
 </header>
 
-<main class="wrap">
+<div class="faixa" aria-hidden="true">
+  <div class="band"><div class="track">
+    <span>SEU BAIRRO PRECISA DE VOCÊ • TEM LOJA NA SUA RUA QUE NINGUÉM ACHA •</span><span>SEU BAIRRO PRECISA DE VOCÊ • TEM LOJA NA SUA RUA QUE NINGUÉM ACHA •</span><span>SEU BAIRRO PRECISA DE VOCÊ • TEM LOJA NA SUA RUA QUE NINGUÉM ACHA •</span>
+    <span>SEU BAIRRO PRECISA DE VOCÊ • TEM LOJA NA SUA RUA QUE NINGUÉM ACHA •</span><span>SEU BAIRRO PRECISA DE VOCÊ • TEM LOJA NA SUA RUA QUE NINGUÉM ACHA •</span><span>SEU BAIRRO PRECISA DE VOCÊ • TEM LOJA NA SUA RUA QUE NINGUÉM ACHA •</span>
+  </div></div>
+</div>
 
-<!-- ============ TOPO ============ -->
-<section class="hero">
-  <div class="panel main pop">
-    <div class="burst-wrap free" aria-hidden="true"><div class="burst">Grátis!</div></div>
-    <h1>Seu bairro precisa de você.</h1>
-    <p class="balloon">Tem loja na sua rua que ninguém acha na internet. Você resolve isso hoje e sai com dinheiro no bolso.</p>
-    <div class="cta">
-      <a class="btn" data-wa href="#"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4Z"/></svg>Começar no WhatsApp</a>
-      <span class="note">Grátis pra começar. Só precisa do celular.</span>
-    </div>
-  </div>
-  <div class="panel scene pop" aria-hidden="true">
-    <div class="phone">
-      <div class="screen">
-        <div class="bar"><i>H</i><div>Herói do Bairro<small>online</small></div></div>
-        <div class="msgs">
-          <div class="m me">📍 Rua Dias da Cruz, Méier</div>
-          <div class="m bot">Achei <b>9 lojas</b> aqui perto que não aparecem no Google.</div>
-          <div class="m me">Faz o da padaria</div>
-          <div class="m bot">Pronto! Site no ar. Preço sugerido: <b>R$&nbsp;350</b>.</div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
+<main class="wrap">
 
 <!-- ============ COMO FUNCIONA ============ -->
 <section class="sec" id="como">
@@ -266,7 +329,7 @@ html.js .pop.on{opacity:1;scale:1}
 </section>
 
 <!-- ============ PRA QUEM É / POR QUE A LOJA PRECISA ============ -->
-<section class="sec">
+<section class="sec" id="sobre">
   <div class="duo">
     <div class="panel who pop">
       <h2>Pra quem é</h2>
@@ -280,7 +343,7 @@ html.js .pop.on{opacity:1;scale:1}
 </section>
 
 <!-- ============ PERGUNTAS FREQUENTES ============ -->
-<section class="sec">
+<section class="sec" id="faq">
   <div class="sec-title pop"><h2>Perguntas frequentes</h2></div>
   <div class="faq">
     <div class="qa pop"><p class="q">Preciso saber programar?</p><p class="a">Não. A gente faz o site. Você escolhe a loja, confere o resultado e conversa com o dono.</p></div>
