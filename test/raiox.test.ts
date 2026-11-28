@@ -1,6 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import type { Business } from "../src/places.ts";
-import { checkSite, classify, fromModel, instagramHandle, plainRaioX } from "../src/raiox.ts";
+import { checkSite, classify, findInstagram, fromModel, instagramHandle, plainRaioX, raioX } from "../src/raiox.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -44,12 +44,12 @@ test("plain raio-x picks the strongest front from the facts", () => {
 	const b: Business = { name: "Salão da Ana", distanceM: 100, rating: 3.9, reviews: 40, photoCount: 6, ownerPhotos: 1 };
 	const own = { kind: "own" as const, host: "salaodaana.com.br", ok: true, https: true, mobile: false, whatsapp: false };
 	const complaint = { ...b, reviewSamples: [{ rating: 2, text: "demora demais" }, { rating: 5, text: "ótimo" }] };
-	expect(plainRaioX(complaint, 0, own, "salaodaana")).toBe(
+	expect(plainRaioX(complaint, 0, own, { handle: "salaodaana", via: "site" })).toBe(
 		[
 			"*1. Salão da Ana*",
 			"🎨 *Identidade visual*\n- 6 fotos no Google\n- 1 postada pelo próprio negócio",
 			"🌐 *Site*\n- site próprio (salaodaana.com.br)\n- não adaptado ao celular\n- sem botão de WhatsApp",
-			"📸 *Instagram*\n- @salaodaana",
+			"📸 *Instagram*\n- @salaodaana\n- link no site do negócio",
 			"⭐ *Avaliações*\n- 3,9 (40 avaliações)\n- 1 reclamação entre as avaliações em destaque",
 			"👉 *Oportunidade*\n- *Sistema interno*: resolver o que os clientes reclamam",
 		].join("\n\n"),
@@ -79,4 +79,48 @@ test("model JSON → layout; off-shape → undefined (plain fallback)", () => {
 	expect(fromModel(0, "X", "não é json")).toBeUndefined();
 	expect(fromModel(0, "X", JSON.stringify({ ...JSON.parse(json), oportunidade: { vertente: "Marketing" } }))).toBeUndefined();
 	expect(fromModel(0, "X", JSON.stringify({ ...JSON.parse(json), site: [] }))).toBeUndefined();
+});
+
+test("findInstagram: web search via OpenRouter, handle out of the answer", async () => {
+	let body: any;
+	globalThis.fetch = mock(async (_url: any, init: any) => {
+		body = JSON.parse(init.body);
+		return Response.json({ choices: [{ message: { content: "https://www.instagram.com/palmrj/" } }] });
+	}) as any;
+	const env = { DB: {} as any, OPENROUTER_API_KEY: "k" };
+	const b: Business = { name: "PALM Nail Bar Ipanema", distanceM: 40, address: "R. Visconde de Pirajá, 351 - Ipanema" };
+	expect(await findInstagram(env, b)).toBe("palmrj");
+	expect(body.model).toBe("anthropic/claude-haiku-5.5");
+	expect(body.plugins).toEqual([{ id: "web", max_results: 5 }]);
+	expect(body.messages.at(-1).content).toBe("instagram PALM Nail Bar Ipanema R. Visconde de Pirajá, 351 - Ipanema");
+
+	globalThis.fetch = mock(async () => Response.json({ choices: [{ message: { content: "nenhum" } }] })) as any;
+	expect(await findInstagram(env, b)).toBeUndefined();
+	globalThis.fetch = mock(async () => new Response("down", { status: 502 })) as any;
+	expect(await findInstagram(env, b)).toBeUndefined();
+	expect(await findInstagram({ DB: {} as any }, b)).toBeUndefined(); // no key, no search
+});
+
+test("raio-x: handle from the site skips the search; no site → searched, marked as such", async () => {
+	const calls: string[] = [];
+	globalThis.fetch = mock(async (url: any, init: any) => {
+		const u = String(url);
+		calls.push(u);
+		if (u.startsWith("https://openrouter.ai")) {
+			const req = JSON.parse(init.body);
+			if (req.plugins) return Response.json({ choices: [{ message: { content: "https://instagram.com/achado.na.busca" } }] });
+			return Response.json({ choices: [{ message: { content: "não é json" } }] }); // → plain fallback
+		}
+		return new Response('<a href="https://instagram.com/do.site">ig</a>'); // the business's site
+	}) as any;
+	const env = { DB: {} as any, OPENROUTER_API_KEY: "k" };
+
+	const withSite = await raioX(env, { name: "Com Site", distanceM: 10, website: "https://comsite.com.br" }, 0);
+	expect(withSite).toContain("📸 *Instagram*\n- @do.site\n- link no site do negócio");
+	expect(calls.filter((u) => u.startsWith("https://openrouter.ai")).length).toBe(1); // only the raio-x, no search
+
+	calls.length = 0;
+	const noSite = await raioX(env, { name: "Sem Site", distanceM: 10 }, 1);
+	expect(noSite).toContain("📸 *Instagram*\n- @achado.na.busca\n- achado na busca na web, vale conferir");
+	expect(calls.filter((u) => u.startsWith("https://openrouter.ai")).length).toBe(2); // search + raio-x
 });

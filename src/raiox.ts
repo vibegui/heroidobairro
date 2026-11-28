@@ -1,6 +1,6 @@
 // Raio-x of one nearby business across the 4 fronts: visual identity (Google
 // photos, read by the model), website (classified + fetched), Instagram (handle
-// only: found in the site link or page) and Google reviews (up to 5 samples).
+// only: from the site link or page, else a web search) and Google reviews (up to 5 samples).
 // Facts are gathered in code; the model only writes the bullets (JSON), the layout is ours.
 
 import type { Env } from "./db.ts";
@@ -73,6 +73,45 @@ export async function checkSite(url?: string): Promise<{ site: Site; instagram?:
 	return { site, instagram };
 }
 
+/** Where the handle came from: the business's own site (sure) or a web search (likely, worth checking). */
+export interface Instagram {
+	handle: string;
+	via: "site" | "busca";
+}
+
+// Cheap and fast: it only has to pick a URL out of search results.
+const SEARCH_MODEL = "anthropic/claude-haiku-5.5";
+
+const SEARCH_PROMPT = `Você recebe resultados de uma busca na web por um comércio de bairro.
+Responda só com a URL instagram.com do perfil oficial desse negócio, copiada exatamente de um dos resultados, e só se o nome (e o bairro, se houver) baterem claramente.
+Perfis de outros lugares com nome parecido não servem. Se não houver um perfil claro, responda apenas: nenhum`;
+
+/**
+ * The Instagram of a business without one on its site: OpenRouter's web search
+ * (plugin "web", ~US$ 0,01) and a small model picking the profile out of the results.
+ * Best effort: undefined on "nenhum", no key or any failure.
+ */
+export async function findInstagram(env: Env, b: Business): Promise<string | undefined> {
+	if (!env.OPENROUTER_API_KEY) return;
+	try {
+		const where = b.address ? ` ${b.address}` : "";
+		const out = await complete(
+			env,
+			[
+				{ role: "system", content: SEARCH_PROMPT },
+				{ role: "user", content: `instagram ${b.name}${where}` }, // the plugin searches the last user message
+			],
+			{ model: SEARCH_MODEL, plugins: [{ id: "web", max_results: 5 }], maxTokens: 1_000, timeoutMs: 7_000 },
+		);
+		return instagramHandle(out ?? undefined);
+	} catch (err) {
+		console.error("instagram search failed", { name: b.name, err: String(err) });
+	}
+}
+
+const instagramBullets = (ig?: Instagram) =>
+	!ig ? ["não encontrado"] : ig.via === "site" ? [`@${ig.handle}`, "link no site do negócio"] : [`@${ig.handle}`, "achado na busca na web, vale conferir"];
+
 /** Low-rated samples (≤ 3★): what clients complain about. */
 const complaints = (b: Business) => (b.reviewSamples ?? []).filter((r) => r.rating <= 3);
 
@@ -95,7 +134,7 @@ function siteLine(site: Site): string {
 }
 
 /** The raio-x from facts alone: used without OPENROUTER_API_KEY and when the model fails. */
-export function plainRaioX(b: Business, i: number, site: Site, instagram?: string): string {
+export function plainRaioX(b: Business, i: number, site: Site, instagram?: Instagram): string {
 	const photos = b.photoCount
 		? [`${b.photoCount} fotos no Google`, b.ownerPhotos ? `${b.ownerPhotos} ${b.ownerPhotos > 1 ? "postadas" : "postada"} pelo próprio negócio` : "todas de clientes"]
 		: ["sem fotos no Google"];
@@ -117,7 +156,7 @@ export function plainRaioX(b: Business, i: number, site: Site, instagram?: strin
 	return raioXText(i, b.name, [
 		["🎨", "Identidade visual", photos],
 		["🌐", "Site", siteLine(site).split(", ")],
-		["📸", "Instagram", [instagram ? `@${instagram}` : "não encontrado"]],
+		["📸", "Instagram", instagramBullets(instagram)],
 		["⭐", "Avaliações", reviews],
 		["👉", "Oportunidade", [`*${pick[0]}*: ${pick[1]}`]],
 	]);
@@ -132,28 +171,27 @@ const PROMPT = `Você faz o raio-x de um comércio de bairro para o herói, a pe
 Recebe fatos coletados (site, Instagram, nota e avaliações do Google) e algumas fotos do negócio no Google.
 
 Responda em JSON, nada antes nem depois:
-{"identidade": [...], "site": [...], "instagram": [...], "avaliacoes": [...], "oportunidade": {"vertente": "...", "porque": "..."}}
+{"identidade": [...], "site": [...], "avaliacoes": [...], "oportunidade": {"vertente": "...", "porque": "..."}}
 
 Cada lista tem de 1 a 3 tópicos curtos (até 10 palavras cada), sem ponto final:
 - identidade: o que as fotos mostram de logo, letreiro, fachada, cores e embalagem. Concreto. Sem fotos, diga isso.
 - site: o fato do site, sem contradizer os fatos (ex.: "não tem site", "só telefone e horário no Google").
-- instagram: "@perfil encontrado" se veio um perfil (não sabemos a frequência de posts), senão "não encontrado".
 - avaliacoes: primeiro "nota (quantidade avaliações)", depois "elogiam: ..." e "reclamam: ..." (das avaliações dadas; omita o que não houver).
-- oportunidade: a vertente é UMA de "Identidade visual", "Site", "Posts", "Sistema interno", a de caso mais forte; "porque" em até 15 palavras.
+- oportunidade: a vertente é UMA de "Identidade visual", "Site", "Posts", "Sistema interno", a de caso mais forte; "porque" em até 15 palavras. O Instagram está nos fatos (perfil e origem; não sabemos a frequência de posts): sem perfil, Posts é um caso forte.
 
 Regras: só use os fatos e o que está visível nas fotos. Não invente nomes, números, posts nem reclamações. Português do Brasil, direto, decimais com vírgula (4,6).`;
 
 const VERTENTES = ["Identidade visual", "Site", "Posts", "Sistema interno"];
 
 /** The model's JSON → the WhatsApp layout. Undefined when it's not the expected shape. */
-export function fromModel(i: number, name: string, raw: string): string | undefined {
+export function fromModel(i: number, name: string, raw: string, instagram?: Instagram): string | undefined {
 	try {
 		const j = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
 		const list = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().replace(/\.$/, "")) : []);
 		const sections: [string, string, string[]][] = [
 			["🎨", "Identidade visual", list(j.identidade)],
 			["🌐", "Site", list(j.site)],
-			["📸", "Instagram", list(j.instagram)],
+			["📸", "Instagram", instagramBullets(instagram)], // ours: the model doesn't get to rephrase where it came from
 			["⭐", "Avaliações", list(j.avaliacoes)],
 		];
 		const v = j.oportunidade?.vertente;
@@ -167,7 +205,11 @@ export function fromModel(i: number, name: string, raw: string): string | undefi
 
 /** One business. Never throws: falls back to the plain version. */
 export async function raioX(env: Env, b: Business, i: number): Promise<string> {
-	const { site, instagram } = await checkSite(b.website);
+	// No site to read the handle from → the web search starts right away, alongside.
+	const early = b.website ? undefined : findInstagram(env, b);
+	const { site, instagram: onSite } = await checkSite(b.website);
+	const found = onSite ?? (await (early ?? findInstagram(env, b)));
+	const instagram: Instagram | undefined = found ? { handle: found, via: onSite ? "site" : "busca" } : undefined;
 	if (!env.OPENROUTER_API_KEY) return plainRaioX(b, i, site, instagram);
 
 	const facts = {
@@ -176,7 +218,7 @@ export async function raioX(env: Env, b: Business, i: number): Promise<string> {
 		categoria: b.category,
 		distancia_m: b.distanceM,
 		site: { resumo: siteLine(site), ...site },
-		instagram: instagram ? `@${instagram}` : null,
+		instagram: instagram ? { perfil: `@${instagram.handle}`, origem: instagram.via === "site" ? "site do negócio" : "busca na web" } : null,
 		fotos_no_google: b.photoCount ?? 0,
 		fotos_postadas_pelo_dono: b.ownerPhotos ?? 0,
 		nota: b.rating ?? null,
@@ -197,7 +239,7 @@ export async function raioX(env: Env, b: Business, i: number): Promise<string> {
 	];
 	try {
 		const text = await complete(env, messages, { maxTokens: 2_000, timeoutMs: 15_000 }); // thinking counts against max_tokens
-		const out = text && fromModel(i, b.name, text);
+		const out = text && fromModel(i, b.name, text, instagram);
 		if (out) return out;
 		console.warn("raio-x off format", { name: b.name, text: text?.slice(0, 300) });
 	} catch (err) {

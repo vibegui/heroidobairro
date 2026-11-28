@@ -14,7 +14,17 @@ export type ChatMessage = {
 export async function complete(
 	env: Env,
 	messages: ChatMessage[],
-	{ maxTokens = 2048, timeoutMs = 25_000 }: { maxTokens?: number; timeoutMs?: number } = {},
+	{
+		maxTokens = 2048,
+		timeoutMs = 25_000,
+		model,
+		plugins,
+	}: {
+		maxTokens?: number;
+		timeoutMs?: number;
+		model?: string; // default: OPENROUTER_MODEL or DEFAULT_MODEL
+		plugins?: { id: string; [k: string]: unknown }[]; // e.g. [{ id: "web" }]: OpenRouter web search
+	} = {},
 ): Promise<string | null> {
 	const res = await fetch(ENDPOINT, {
 		method: "POST",
@@ -26,9 +36,10 @@ export async function complete(
 			"x-title": "Heroi do Bairro",
 		},
 		body: JSON.stringify({
-			model: env.OPENROUTER_MODEL || DEFAULT_MODEL,
+			model: model || env.OPENROUTER_MODEL || DEFAULT_MODEL,
 			max_tokens: maxTokens,
 			reasoning: { effort: "low" }, // chat: low latency
+			...(plugins ? { plugins } : {}),
 			messages,
 		}),
 	});
