@@ -212,3 +212,47 @@ export function caption(b: Business, i: number): string {
 	if (!b.website) lines.push("🌐 ainda sem site");
 	return lines.join("\n");
 }
+
+// What counts as "a place someone typed" in a Places text search: geography, not a business.
+const GEO_TYPES = new Set([
+	"postal_code", "street_address", "premise", "subpremise", "route", "neighborhood", "sublocality",
+	"sublocality_level_1", "sublocality_level_2", "locality", "administrative_area_level_2", "administrative_area_level_3",
+]);
+
+/** A CEP anywhere in the text: "18111160", "18111-160", "18.111-160". */
+export const cepIn = (text: string) => /\b(\d{2})\.?(\d{3})-?(\d{3})\b/.exec(text)?.slice(1).join("");
+
+/**
+ * A typed CEP, address or neighbourhood → coordinates (Places Text Search, ~350ms).
+ * Only geographic results count: "quero ajudar uma padaria" finds a bakery, not a place.
+ * Needs GOOGLE_PLACES_API_KEY; undefined when there's none, nothing geographic, or on failure.
+ */
+export async function geocodeText(env: { GOOGLE_PLACES_API_KEY?: string }, text: string): Promise<{ latitude: number; longitude: number } | undefined> {
+	if (!env.GOOGLE_PLACES_API_KEY) return;
+	const cep = cepIn(text);
+	const query = cep
+		? `${cep.slice(0, 5)}-${cep.slice(5)}`
+		: text
+				.trim()
+				.replace(/^(eu\s+)?(moro|estou|t[oô]|fico|sou|trabalho)\s+(em|no|na|de|do|da|perto d[oae])\s+/i, "")
+				.replace(/^(no |na )?bairro\s+(d[oae]\s+)?/i, "");
+	if (query.length < 3 || query.length > 120) return;
+	try {
+		const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+			method: "POST",
+			signal: AbortSignal.timeout(5_000),
+			headers: {
+				"content-type": "application/json",
+				"x-goog-api-key": env.GOOGLE_PLACES_API_KEY,
+				"x-goog-fieldmask": "places.location,places.types",
+			},
+			body: JSON.stringify({ textQuery: query, languageCode: "pt-BR", regionCode: "BR", pageSize: 1 }),
+		});
+		if (!res.ok) throw new Error(`places text ${res.status}: ${(await res.text()).slice(0, 200)}`);
+		const p = ((await res.json()) as { places?: any[] }).places?.[0];
+		if (!p?.location || !(p.types ?? []).some((t: string) => GEO_TYPES.has(t))) return;
+		return { latitude: p.location.latitude, longitude: p.location.longitude };
+	} catch (err) {
+		console.error("geocode failed", { err: String(err) });
+	}
+}
