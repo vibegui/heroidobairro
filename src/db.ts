@@ -9,6 +9,9 @@ export interface Env {
 	OPENROUTER_MODEL?: string;
 	DEV_CHAT?: string;
 	GOOGLE_PLACES_API_KEY?: string;
+	ADMIN_EMAILS?: string;
+	ABACATEPAY_API_KEY?: string;
+	SITES?: R2Bucket;
 }
 
 export interface Message {

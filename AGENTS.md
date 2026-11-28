@@ -4,7 +4,8 @@ Herói do Bairro (heroidobairro.com.br): WhatsApp agent built at Builders Day Ri
 One Cloudflare Worker (Hono + D1). Inbound WhatsApp via Tyxter, admin as an MCP App.
 
 ## Map
-- `src/index.ts` — routes: `GET /`, `GET /health`, `POST /tyxter/webhook`, `/mcp` (token-gated)
+- `src/index.ts` — routes: `GET /`, `GET /health`, `POST /tyxter/webhook`, `/mcp` (gated by `src/auth.ts`)
+- `src/auth.ts` — `/mcp` auth: deco.chat's `X-Vibebook-Identity` JWT (EdDSA, JWKS at chat.decocms.com, `aud` = this request's origin+path, email must be in the `ADMIN_EMAILS` var), else `MCP_AUTH_TOKEN`
 - `src/reply.ts` — **the agent**: `reply(env, text, history, send)`: sends `Outbound` (text, image+caption or WhatsApp list) one at a time, in order. A location (shared, or typed: a CEP any time; an address/neighbourhood while none came yet, via `places.geocodeText`, geographic results only) runs: greeting ∥ nearby search → list → raio-x of the 5 (parallel, ~9s) → "qual desses?" as an interactive list (the Cloud API has no polls); a tap comes back as `[escolheu o negócio N: …]` (`tyxter.replyText`), and a refused list goes out as text. OpenRouter chat completions (default `anthropic/claude-opus-5.5`, override with `OPENROUTER_MODEL`), plain `fetch`; echoes when `OPENROUTER_API_KEY` is unset.
 - `src/dev.ts` — `/dev` playground: chat with `reply()` in the browser, no WhatsApp. 404 unless `DEV_CHAT=1` and the host is localhost
 - `src/location.ts` — WhatsApp location: Tyxter sends it as `unknown`/`location`; coordinates come from `GET /v1/messages/{id}`, reverse geocoded with Nominatim into `[localização enviada: bairro, cidade · rua · lat, lng]` for the agent
@@ -13,7 +14,9 @@ One Cloudflare Worker (Hono + D1). Inbound WhatsApp via Tyxter, admin as an MCP 
 - `src/llm.ts` — `complete()`: one OpenRouter chat completion (text or images by URL). Thinking counts against `max_tokens`: don't go below ~2000
 - `src/tyxter.ts` — Tyxter client (`sendText`, `markRead`), signature verify, E.164 fix
 - `src/db.ts` — D1 schema (`ensureSchema`, `CREATE TABLE IF NOT EXISTS`) + queries
-- `src/mcp.ts` — MCP server (stateless Streamable HTTP): `list_conversations`, `get_conversation`, `send_message`, and the `ui://heroidobairro/admin` HTML (hand-rolled MCP Apps postMessage bridge)
+- `src/mcp.ts` — MCP server (stateless Streamable HTTP): `list_conversations`, `get_conversation`, `send_message`, `tyxter`, `abacatepay` (generic `/v2/` call), `payments_overview`, `status`, and the `ui://heroidobairro/admin` resource
+- `src/admin-ui.ts` — the admin MCP App (tabs Conversas / Pagamentos / Status; hand-rolled postMessage bridge, no external JS)
+- `src/abacatepay.ts` — AbacatePay v2 client + `paymentsOverview` (products, checkouts, PIX transparents)
 - `scripts/tyxter-setup.ts` — list numbers/endpoints, register `<worker>/tyxter/webhook`
 
 ## Run
@@ -31,14 +34,16 @@ bunx wrangler secret put TYXTER_API_KEY
 bunx wrangler secret put MCP_AUTH_TOKEN             # openssl rand -hex 32
 bunx wrangler secret put OPENROUTER_API_KEY
 bunx wrangler secret put GOOGLE_PLACES_API_KEY      # optional: photos + ratings in the nearby search
+bunx wrangler secret put ABACATEPAY_API_KEY         # Pagamentos tab
 bun run deploy
 TYXTER_API_KEY=... bun run tyxter:setup https://builders-day-2026.<sub>.workers.dev
 bunx wrangler secret put TYXTER_WEBHOOK_SIGNING_SECRET   # value printed once by the step above
 ```
-Schema is created on first request. Connect the MCP in deco.chat with
-`https://<worker>/mcp?token=<MCP_AUTH_TOKEN>` (or `Authorization: Bearer`).
+Schema is created on first request. Connect the MCP in deco.chat with plain `https://heroidobairro.com.br/mcp`:
+its identity JWT authenticates anyone listed in `ADMIN_EMAILS` (wrangler.jsonc vars). Other clients:
+`?token=<MCP_AUTH_TOKEN>`, `Authorization: Bearer` or `x-mcp-auth`.
 
 ## Rules
-- Secrets never in git or logs. `/mcp` fails closed without `MCP_AUTH_TOKEN`; the webhook fails closed without the signing secret.
+- Secrets never in git or logs. `/mcp` fails closed (no valid JWT for an admin email and no `MCP_AUTH_TOKEN` match → 401); the webhook fails closed without the signing secret.
 - Webhook acks fast and works in `waitUntil` (Tyxter: 10s deadline, at-least-once, 20 failures disable the endpoint). Dedupe is by envelope id in `webhook_events`.
 - Free-form sends only work inside the 24h window after the contact's last inbound message.

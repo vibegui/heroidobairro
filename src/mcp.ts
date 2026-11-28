@@ -3,7 +3,9 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import { type Env, ensureSchema, getConversation, listConversations, saveMessage } from "./db.ts";
-import { sendText, toE164, tyxter } from "./tyxter.ts";
+import { abacatepay, paymentsOverview } from "./abacatepay.ts";
+import { ADMIN_HTML } from "./admin-ui.ts";
+import { senderId, sendText, toE164, tyxter } from "./tyxter.ts";
 
 const UI = "ui://heroidobairro/admin";
 const MCP_APP_MIME = "text/html;profile=mcp-app";
@@ -75,7 +77,45 @@ function server(env: Env) {
 		},
 	);
 
-	s.registerResource("admin", UI, { mimeType: MCP_APP_MIME, description: "Conversations admin" }, async () => ({
+	s.registerTool(
+		"abacatepay",
+		{
+			description:
+				"Call the AbacatePay v2 API (https://api.abacatepay.com) with this project's key. Read-only lists: GET /v2/products/list, /v2/checkouts/list, /v2/transparents/list, /v2/customers/list, /v2/subscriptions/list, /v2/coupons/list, /v2/payouts/list. Writes create real charges/products: use them only when asked.",
+			inputSchema: {
+				method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
+				path: z.string().regex(/^\/v2\//),
+				body: z.record(z.string(), z.unknown()).optional(),
+			},
+		},
+		async ({ method, path, body }) => {
+			try {
+				return ok({ ok: true, result: await abacatepay(env, method, path, body) });
+			} catch (err) {
+				return { ...ok({ ok: false, error: String((err as Error).message ?? err) }), isError: true };
+			}
+		},
+	);
+
+	s.registerTool(
+		"payments_overview",
+		{ description: "AbacatePay products + recent payments (hosted checkouts and PIX), with paid/pending totals. Amounts in cents.", _meta: ui },
+		async () => {
+			try {
+				return ok(await paymentsOverview(env));
+			} catch (err) {
+				return { ...ok({ ok: false, error: String((err as Error).message ?? err) }), isError: true };
+			}
+		},
+	);
+
+	s.registerTool(
+		"status",
+		{ description: "Health of the integrations: Tyxter active number and webhook endpoints, OpenRouter/AbacatePay keys present, generated sites count.", _meta: ui },
+		async () => ok(await status(env)),
+	);
+
+	s.registerResource("admin", UI, { mimeType: MCP_APP_MIME, description: "Admin: conversations, payments, status" }, async () => ({
 		contents: [{ uri: UI, mimeType: MCP_APP_MIME, text: ADMIN_HTML }],
 	}));
 
@@ -93,74 +133,21 @@ export async function handleMcp(req: Request, env: Env): Promise<Response> {
 	return transport.handleRequest(req);
 }
 
-// Hand-rolled MCP Apps bridge (postMessage JSON-RPC to the host) instead of
-// bundling @modelcontextprotocol/ext-apps: no build step for one page.
-const ADMIN_HTML = /* html */ `<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-:root{color-scheme:light dark;font:14px/1.4 system-ui,sans-serif}
-body{margin:0;display:grid;grid-template-columns:minmax(180px,1fr) 2fr;height:100vh}
-#list{border-right:1px solid #8884;overflow:auto}
-#list button{display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-bottom:1px solid #8882;background:none;color:inherit;cursor:pointer}
-#list button.on{background:#8882}
-small{opacity:.6;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#thread{display:flex;flex-direction:column;min-height:0}
-#msgs{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:6px}
-.m{max-width:75%;padding:6px 10px;border-radius:10px;background:#8882;white-space:pre-wrap}
-.out{align-self:flex-end;background:#2a7d4f;color:#fff}
-form{display:flex;gap:6px;padding:8px;border-top:1px solid #8884}
-input{flex:1;padding:6px;font:inherit}
-#err{color:#d33;padding:0 10px}
-</style></head><body>
-<div id="list"></div>
-<div id="thread"><div id="msgs"><small>Selecione uma conversa</small></div><div id="err"></div>
-<form id="f" hidden><input id="t" placeholder="Mensagem" autocomplete="off"><button>Enviar</button></form></div>
-<script>
-let seq = 0, current = null;
-const pending = new Map(), $ = (id) => document.getElementById(id);
-const post = (m) => parent.postMessage({ jsonrpc: "2.0", ...m }, "*");
-const rpc = (method, params) => new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); post({ id, method, params }); });
-addEventListener("message", (e) => {
-  const m = e.data;
-  if (e.source !== parent || !m || m.jsonrpc !== "2.0") return;
-  if (m.id != null && !m.method && pending.has(m.id)) {
-    const p = pending.get(m.id); pending.delete(m.id);
-    return m.error ? p.rej(new Error(m.error.message)) : p.res(m.result);
-  }
-  if (m.id != null && m.method) post({ id: m.id, result: {} }); // ping, teardown
-});
-async function tool(name, args = {}) {
-  const r = await rpc("tools/call", { name, arguments: args });
-  if (r.isError) throw new Error(r.structuredContent?.error ?? "tool error");
-  return r.structuredContent;
+const failed = (err: unknown) => ({ error: String((err as Error)?.message ?? err) });
+
+async function status(env: Env) {
+	const [number, webhooks, sites] = await Promise.all([
+		(async () => {
+			const id = await senderId(env);
+			const { data } = await tyxter<{ data: { id: string; phone: string; status: string }[] }>(env, "GET", "/v1/phone-numbers");
+			const n = data.find((x) => x.id === id);
+			return { id, phone: n?.phone ?? null, status: n?.status ?? null };
+		})().catch(failed),
+		tyxter<{ data: { id: string; url: string; status: string }[] }>(env, "GET", "/v1/webhook-endpoints")
+			.then(({ data }) => data.map(({ id, url, status }) => ({ id, url, status })))
+			.catch(failed),
+		// ponytail: counts up to 1000 sites (one list page), paginate if we ever get there.
+		env.SITES ? env.SITES.list({ prefix: "sites/", delimiter: "/", limit: 1000 }).then((r) => r.delimitedPrefixes.length).catch(() => null) : null,
+	]);
+	return { number, webhooks, openrouter: !!env.OPENROUTER_API_KEY, abacatepay: !!env.ABACATEPAY_API_KEY, sites };
 }
-const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-async function loadList() {
-  const { conversations } = await tool("list_conversations");
-  $("list").replaceChildren(...conversations.map((c) => {
-    const b = el("button", c.contact === current ? "on" : "", c.name || c.contact);
-    b.append(el("small", "", c.last_text ?? ""));
-    b.onclick = () => open(c.contact);
-    return b;
-  }));
-}
-async function open(contact) {
-  current = contact; $("err").textContent = ""; $("f").hidden = false;
-  const { messages } = await tool("get_conversation", { contact });
-  $("msgs").replaceChildren(...messages.map((m) => el("div", "m " + m.direction, m.text)));
-  $("msgs").scrollTop = 1e9;
-  loadList();
-}
-$("f").onsubmit = async (e) => {
-  e.preventDefault();
-  const text = $("t").value.trim(); if (!text || !current) return;
-  try { await tool("send_message", { contact: current, text }); $("t").value = ""; open(current); }
-  catch (err) { $("err").textContent = err.message; }
-};
-(async () => {
-  await rpc("ui/initialize", { appInfo: { name: "heroidobairro-admin", version: "0.1.0" }, appCapabilities: {}, protocolVersion: "2026-01-26" });
-  post({ method: "ui/notifications/initialized", params: {} });
-  new ResizeObserver(() => post({ method: "ui/notifications/size-changed", params: { height: Math.max(420, document.documentElement.scrollHeight) } })).observe(document.body);
-  loadList().catch((err) => ($("err").textContent = err.message));
-})();
-</script></body></html>`;
