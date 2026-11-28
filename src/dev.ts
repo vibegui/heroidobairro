@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Env, Message } from "./db.ts";
 import { locationText } from "./location.ts";
-import { DEFAULT_MODEL, reply } from "./reply.ts";
+import { DEFAULT_MODEL, type Outbound, reply } from "./reply.ts";
 
 /**
  * Local playground for the agent: `bun run dev`, open http://localhost:8787/dev.
@@ -38,7 +38,8 @@ dev.post("/reply", async (c) => {
 	const label = c.env.OPENROUTER_API_KEY ? model : "eco (sem OPENROUTER_API_KEY)";
 	const started = Date.now();
 	try {
-		const messages = await reply({ ...c.env, OPENROUTER_MODEL: model }, last.text, history);
+		const messages: Outbound[] = [];
+		await reply({ ...c.env, OPENROUTER_MODEL: model }, last.text, history, async (m) => void messages.push(m));
 		return c.json({ messages, ms: Date.now() - started, model: label });
 	} catch (err) {
 		return c.json({ error: String(err), ms: Date.now() - started, model: label }, 500);

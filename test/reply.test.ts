@@ -1,6 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import type { Message } from "../src/db.ts";
-import { coordinates, reply, SEARCHING_DONE } from "../src/reply.ts";
+import { coordinates, type Outbound, PICK_ONE, reply, SEARCHING_DONE } from "../src/reply.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -8,10 +8,16 @@ afterEach(() => {
 });
 
 const env = { DB: {} as any, TYXTER_PHONE_NUMBER_ID: "cm_phone" };
+/** reply() with the sends collected. */
+const run = async (...args: Parameters<typeof reply> extends [infer A, infer B, infer C, any] ? [A, B, C] : never) => {
+	const out: Outbound[] = [];
+	await reply(...args, async (m) => void out.push(m));
+	return out;
+};
 const msg = (id: number, direction: "in" | "out", text: string): Message => ({ id, contact: "+55", direction, text, at: id });
 
 test("reply: echoes without OPENROUTER_API_KEY", async () => {
-	expect(await reply(env, "oi", [msg(1, "in", "oi")])).toEqual([{ text: "Recebi: oi" }]);
+	expect(await run(env, "oi", [msg(1, "in", "oi")])).toEqual([{ text: "Recebi: oi" }]);
 });
 
 test("reply: calls OpenRouter with the conversation as turns", async () => {
@@ -25,7 +31,7 @@ test("reply: calls OpenRouter with the conversation as turns", async () => {
 	}) as any;
 
 	const history = [msg(1, "out", "template de boas-vindas"), msg(2, "in", "oi"), msg(3, "out", "Oi!"), msg(4, "in", "quero ajudar"), msg(5, "in", "a padaria")];
-	expect(await reply({ ...env, OPENROUTER_API_KEY: "sk-or-test" }, "a padaria", history)).toEqual([{ text: "Bora! Qual negócio?" }]);
+	expect(await run({ ...env, OPENROUTER_API_KEY: "sk-or-test" }, "a padaria", history)).toEqual([{ text: "Bora! Qual negócio?" }]);
 	expect(headers?.get("authorization")).toBe("Bearer sk-or-test");
 	expect(sent.model).toBe("anthropic/claude-opus-5.5");
 	expect(sent.messages[0].role).toBe("system");
@@ -43,7 +49,7 @@ test("reply: OPENROUTER_MODEL overrides, HTTP errors throw", async () => {
 		return new Response("rate limited", { status: 429 });
 	}) as any;
 	const e = { ...env, OPENROUTER_API_KEY: "k", OPENROUTER_MODEL: "anthropic/claude-sonnet-5.5" };
-	await expect(reply(e, "oi", [msg(1, "in", "oi")])).rejects.toThrow("openrouter 429");
+	await expect(run(e, "oi", [msg(1, "in", "oi")])).rejects.toThrow("openrouter 429");
 	expect(model).toBe("anthropic/claude-sonnet-5.5");
 });
 
@@ -72,10 +78,14 @@ test("reply: a location greets, lists 5 nearby businesses (photo when there is o
 		return Response.json({});
 	}) as any;
 
-	const out = await reply({ ...env, GOOGLE_PLACES_API_KEY: "g-key" }, loc, [msg(1, "in", loc)]);
+	const out = await run({ ...env, GOOGLE_PLACES_API_KEY: "g-key" }, loc, [msg(1, "in", loc)]);
 	expect(out[0]).toEqual({ text: `Recebi: ${loc}` }); // echo greeting: no OPENROUTER_API_KEY
-	expect(out.at(-1)).toEqual({ text: SEARCHING_DONE });
-	const list = out.slice(1, -1);
+	expect(out.at(-1)).toEqual({ text: PICK_ONE });
+	const done = out.findIndex((m) => "text" in m && m.text === SEARCHING_DONE);
+	const list = out.slice(1, done);
+	const raios = out.slice(done + 1, -1).map((m) => ("text" in m ? m.text : ""));
+	expect(raios.map((t) => t.split("\n")[0])).toEqual(["*1. Negócio 2*", "*2. Negócio 3*", "*3. Negócio 4*", "*4. Negócio 5*", "*5. Negócio 6*"]);
+	expect(raios[1]).toContain("🎨 *Identidade visual*\n- sem fotos no Google"); // Negócio 3 has no photos
 	expect(list.length).toBe(5);
 	expect(list.map((m) => ("image" in m ? m.caption : m.text).split("\n")[0])).toEqual([
 		"*1. Negócio 2* · 220 m",

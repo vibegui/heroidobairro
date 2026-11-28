@@ -2,7 +2,7 @@ import { afterEach, expect, mock, test } from "bun:test";
 import { findLocation, isLocation } from "../src/location.ts";
 import { fakeD1, sign } from "./helpers.ts";
 import app from "../src/index.ts";
-import { SEARCHING_DONE } from "../src/reply.ts";
+import { PICK_ONE, SEARCHING_DONE } from "../src/reply.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -55,6 +55,19 @@ test("webhook: location → message read + reverse geocode → agent text", asyn
 		{ direction: "out", text: `Recebi: ${loc}` }, // echo: no OPENROUTER_API_KEY
 		{ direction: "out", text: "*1. Padaria da Esquina* · 10 m\nPadaria\n🌐 ainda sem site" }, // OSM: no GOOGLE_PLACES_API_KEY
 		{ direction: "out", text: SEARCHING_DONE },
+		{
+			direction: "out",
+			text: [
+				"*1. Padaria da Esquina*",
+				"🎨 *Identidade visual*\n- sem fotos no Google",
+				"🌐 *Site*\n- sem site",
+				"📸 *Instagram*\n- não encontrado",
+				"⭐ *Avaliações*\n- sem avaliações no Google",
+				"👉 *Oportunidade*\n- *Site*: endereço, horário, fotos e WhatsApp num lugar só",
+			].join("\n\n"),
+		}, // raio-x from facts: no OPENROUTER_API_KEY
+		{ direction: "out", text: PICK_ONE },
 	]);
 	expect(urls.some((u) => u.endsWith("/v1/messages/msg_loc"))).toBe(true);
+	expect(urls.filter((u) => u.endsWith("/v1/messages/msg_out")).length).toBe(0); // text after text: no dispatch wait
 });
