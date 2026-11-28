@@ -146,6 +146,6 @@ test("found by name → \"É esse?\" → \"sim\" makes the site", async () => {
 	globalThis.fetch = realFetch;
 	const h: Message[] = [ask, { id: 2, contact: C, direction: "out", text: asText(list), at: 2 }, { id: 3, contact: C, direction: "in", text: "sim", at: 3 }];
 	const site = await run(env, "sim", h, who);
-	expect(site.at(-1)).toEqual({ text: `${siteReady("Gajos d'Ouro", "https://gajos-d-ouro.heroidobairro.com.br")}\n\nUsou 1 crédito (saldo: 2).` });
+	expect(site.at(-1)).toEqual({ text: `${siteReady("Gajos d'Ouro", "https://gajos-d-ouro.heroidobairro.com.br")}\n\nUsou 1 crédito (saldo: 2).${sellHint(150)}` });
 	expect([...store.keys()].some((k) => k.endsWith("/index.html"))).toBe(true);
 });
