@@ -157,3 +157,23 @@ test("searchNearby: the loved ones without a site first (reviews × rating, less
 	}) as any;
 	expect((await searchNearby({ GOOGLE_PLACES_API_KEY: "k" }, -22.95, -43.18)).map((b) => b.name)).toEqual(["Padaria Famosa", "Barbearia", "Salão da Galeria"]);
 });
+
+test("searchNearby: one popularity search per group of trades; a place in two groups once, a group down doesn't matter", async () => {
+	const bodies: any[] = [];
+	globalThis.fetch = mock(async (url: any, init: any) => {
+		const u = String(url);
+		if (u.endsWith("places:searchNearby")) {
+			const body = JSON.parse(init.body);
+			bodies.push(body);
+			if (body.includedTypes.includes("laundry")) return new Response("boom", { status: 500 });
+			const cafe = { id: "cafe", displayName: { text: "Café da Esquina" }, location: { latitude: -22.951, longitude: -43.18 }, nationalPhoneNumber: "1", userRatingCount: 50, rating: 4.5 };
+			const salon = { id: `salon-${bodies.length}`, displayName: { text: `Salão ${bodies.length}` }, location: { latitude: -22.952, longitude: -43.18 }, nationalPhoneNumber: "2", userRatingCount: 5, rating: 5 };
+			return Response.json({ places: body.includedTypes.includes("bakery") ? [cafe, salon] : body.includedTypes.includes("cafe") ? [cafe] : [] });
+		}
+		return Response.json({});
+	}) as any;
+	const found = await searchNearby({ GOOGLE_PLACES_API_KEY: "k" }, -22.95, -43.18);
+	expect(bodies.length).toBe(3);
+	expect(bodies.every((b) => b.rankPreference === "POPULARITY")).toBe(true);
+	expect(found.map((b) => b.name)).toEqual(["Café da Esquina", expect.stringMatching(/^Salão/)]);
+});

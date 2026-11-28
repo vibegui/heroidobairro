@@ -96,12 +96,12 @@ export default function Hero(p: Props) {
 export const css = `
 .hero{position:relative;overflow:hidden;isolation:isolate}
 .hero-copy{max-width:600px}
-.hero-kind{margin:0 0 var(--s3);font-size:15px;font-weight:600;opacity:.8}
+.hero-kind{margin:0 0 var(--s3);font-size:15px;font-weight:600}
 .hero h1{font-size:var(--h1);max-width:12ch;overflow-wrap:break-word;line-height:max(var(--h-lh),1.04)}
 .hero.hero-long h1{font-size:calc(var(--h1)*.68);max-width:16ch}
 .hero.hero-xlong h1{font-size:calc(var(--h1)*.5);max-width:24ch}
 .hero-title{margin:var(--s4) 0 0;max-width:36ch;font:400 clamp(18px,1.8vw,21px)/1.5 var(--font-body)}
-.hero .lead{margin-top:var(--s2);max-width:42ch;font-size:16px;opacity:.85}
+.hero .lead{margin-top:var(--s2);max-width:42ch;font-size:16px}
 .hero .actions{margin-top:var(--s5)}
 .hero-meta{list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s5);margin:var(--s4) 0 0;padding:0;font-size:15px;line-height:1.45}
 .hero-meta li{margin:0;padding:0;min-width:0}
@@ -123,10 +123,11 @@ export const css = `
 @media (min-width:860px){
 .hero-photo,.hero-card{display:flex;align-items:flex-end;min-height:min(calc(100svh - 61px),960px);color:var(--on-photo)}
 .hero-photo .hero-bg,.hero-card .hero-bg{position:absolute;inset:0;height:100%;z-index:-2}
-.hero-photo::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,color-mix(in srgb,var(--scrim) 92%,transparent) 0%,color-mix(in srgb,var(--scrim) 60%,transparent) 34%,transparent 64%),linear-gradient(0deg,color-mix(in srgb,var(--scrim) 50%,transparent),transparent 40%)}
+.hero-photo::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--scrim) 0,var(--scrim) calc(max(var(--gutter),(100vw - var(--maxw))/2) + 640px),transparent calc(max(var(--gutter),(100vw - var(--maxw))/2) + 900px)),linear-gradient(0deg,color-mix(in srgb,var(--scrim) 50%,transparent),transparent 40%)}
 .hero-photo .hero-in,.hero-card .hero-in{width:100%;padding-block:var(--s8) var(--s7)}
 .hero-photo .btn-main{background:var(--on-photo);color:var(--hb-ink)}
 .hero-photo .btn-ghost{color:var(--on-photo)}
+.hero-photo .hero-copy{text-shadow:0 1px 14px var(--scrim)}
 .hero-card .hero-copy{padding:var(--s7) var(--s6);border-radius:var(--card-r);background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
 .hero-card h1{font-size:calc(var(--h1)*.66)}
 .hero-split{padding:var(--s8) 0}
