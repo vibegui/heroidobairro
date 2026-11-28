@@ -42,9 +42,9 @@ export default function Header({ variant = "simple", name, whatsapp, phone, ctaL
 export const css = `
 .hd{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 84%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(12px);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
 .hd-in{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--space)*1.5);min-height:64px}
-.logo{display:flex;align-items:center;gap:calc(var(--space)*1.25);min-width:0;text-decoration:none;font:700 19px/1.1 var(--font-heading)}
+.logo{display:flex;align-items:center;gap:calc(var(--space)*1.25);min-width:0;text-decoration:none;font:var(--h-w) 20px/1.1 var(--font-heading);letter-spacing:var(--h-tr)}
 .logo-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mark{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:calc(var(--radius)*.6);background:var(--primary);color:var(--primary-contrast);font-size:19px}
+.mark{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:min(var(--card-r),10px);background:var(--primary);color:var(--primary-contrast);font-size:19px}
 @media (max-width:420px){.hd .btn-sm span{display:none}.hd .btn-sm{width:44px;padding:0}}
 .hd-bar{background:var(--primary);color:var(--primary-contrast);border:0}
 .hd-bar .mark{background:var(--primary-contrast);color:var(--primary)}

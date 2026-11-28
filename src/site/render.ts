@@ -11,6 +11,7 @@ import * as LocationHours from "./sections/LocationHours.tsx";
 import * as Reviews from "./sections/Reviews.tsx";
 import * as Services from "./sections/Services.tsx";
 import { OPEN_SCRIPT } from "./hours.ts";
+import { FONT_SPECS, fallbackFor, PERSONALITIES, type PersonalityName, SINGLE_WEIGHT } from "./personality.ts";
 import { mapsSearch, PhoneIcon, PinIcon, telLink, WhatsIcon, waLink } from "./ui.tsx";
 
 type Section = { default: (props: any) => unknown; css: string };
@@ -27,8 +28,10 @@ export const SECTIONS: Record<string, Section> = {
 	"site/sections/Custom.tsx": Custom,
 };
 
-export const HEADING_FONTS = ["Fraunces", "Playfair Display", "Lora", "Bricolage Grotesque", "Poppins", "Outfit", "Space Grotesk", "Archivo"];
-export const BODY_FONTS = ["Inter", "DM Sans", "Nunito Sans", "Work Sans", "Manrope", "Source Sans 3"];
+const uniq = (xs: string[]) => [...new Set(xs)];
+const P = Object.values(PERSONALITIES);
+export const HEADING_FONTS = uniq(["Fraunces", "Playfair Display", "Lora", "Bricolage Grotesque", "Poppins", "Outfit", "Space Grotesk", "Archivo", ...P.flatMap((p) => p.heading)]);
+export const BODY_FONTS = uniq(["Inter", "DM Sans", "Nunito Sans", "Work Sans", "Manrope", "Source Sans 3", ...P.flatMap((p) => p.body)]);
 export const SPACING = { compact: 7, normal: 8, airy: 9.5 } as const;
 
 export interface Theme {
@@ -45,6 +48,8 @@ export interface Theme {
 	fontHeading: string;
 	fontBody: string;
 	spacing: keyof typeof SPACING;
+	/** Sets paper, ink, type, radius and the structural style; the model only brings the brand colors. */
+	personality?: PersonalityName;
 }
 
 export const DEFAULT_THEME: Theme = {
@@ -79,6 +84,7 @@ export interface Page {
 /** Any input → a valid, readable theme (bad colors, fonts or contrast fall back). */
 export function normalizeTheme(t: any = {}): Theme {
 	const hex = (v: unknown, d: string) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d);
+	if (t.personality && t.personality in PERSONALITIES) return withPersonality(t, t.personality as PersonalityName, hex);
 	const background = hex(t.background, DEFAULT_THEME.background);
 	const dark = luminance(background) < 0.3;
 	let text = hex(t.text, dark ? "#f4f1ec" : DEFAULT_THEME.text);
@@ -104,6 +110,48 @@ export function normalizeTheme(t: any = {}): Theme {
 	};
 }
 
+/**
+ * Personality theme: paper, ink, fonts (from its short list), radius and spacing come from the
+ * personality; primary/accent from the input. The paper takes a hint of the primary, and the
+ * primary is pushed until it reads on the paper, so any brand color works.
+ */
+function withPersonality(t: any, name: PersonalityName, hex: (v: unknown, d: string) => string): Theme {
+	const p = PERSONALITIES[name];
+	const pal = p.palette;
+	const dark = luminance(pal.background) < 0.3;
+	let primary = hex(t.primary, pal.primary);
+	for (let i = 0; i < 12 && contrast(primary, pal.background) < 3.2; i++) primary = mix(primary, pal.text, 0.18);
+	let accent = hex(t.accent, pal.accent);
+	if (contrast(accent, primary) < 1.6) accent = pal.accent;
+	const background = mix(pal.background, primary, pal.tint);
+	return {
+		personality: name,
+		primary,
+		primaryContrast: onColor(primary),
+		accent,
+		background,
+		surface: dark ? mix(pal.surface, primary, pal.tint) : pal.surface,
+		text: pal.text,
+		muted: pal.muted,
+		radius: p.radius,
+		fontHeading: (p.heading as string[]).includes(t.fontHeading) ? t.fontHeading : p.heading[0]!,
+		fontBody: (p.body as string[]).includes(t.fontBody) ? t.fontBody : p.body[0]!,
+		spacing: p.spacing,
+	};
+}
+
+/** Mix two #rrggbb colors (t = share of b). */
+export function mix(a: string, b: string, t: number): string {
+	const c = (h: string, i: number) => Number.parseInt(h.slice(i, i + 2), 16);
+	return `#${[1, 3, 5].map((i) => Math.round(c(a, i) * (1 - t) + c(b, i) * t).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Google Fonts URL for the two families, only the weights in use. */
+function fontsUrl(heading: string, body: string): string {
+	const spec = (f: string) => FONT_SPECS[f] ?? `${f.replaceAll(" ", "+")}:wght@400;600;700`;
+	return `https://fonts.googleapis.com/css2?family=${spec(heading)}${body === heading ? "" : `&family=${spec(body)}`}&display=swap`;
+}
+
 export async function renderPage(page: Page): Promise<string> {
 	const t = normalizeTheme(page.theme);
 	const used = new Set<string>();
@@ -115,7 +163,9 @@ export async function renderPage(page: Page): Promise<string> {
 		if (mod === Custom) p = { ...p, html: await Custom.sanitizeHtml(String(p.html ?? "")) };
 		if (mod === Footer) p = { ...p, preview: page.seo.noIndexing }; // the ribbon follows noindex, whatever the block says
 		try {
-			parts.push(String(mod.default(p)));
+			const out = mod.default(p);
+			if (out == null || out === false || out === "") continue; // a section can decide it has nothing worth showing
+			parts.push(String(out));
 			used.add(type);
 		} catch (err) {
 			console.error("section failed to render", { type, err: String(err) }); // bad props from an edit: skip it
@@ -124,9 +174,11 @@ export async function renderPage(page: Page): Promise<string> {
 	const { seo } = page;
 	const f = pageFacts(page);
 	const bar = mobileBar(f);
-	const family = (f: string, w: string) => `family=${f.replaceAll(" ", "+")}:wght@${w}`;
-	const fontsUrl = `https://fonts.googleapis.com/css2?${family(t.fontHeading, "600;700")}${t.fontBody === t.fontHeading ? "" : `&${family(t.fontBody, "400;500;600")}`}&display=swap`;
+	const fonts = fontsUrl(t.fontHeading, t.fontBody);
 	const dark = luminance(t.background) < 0.3;
+	const persona = t.personality ? PERSONALITIES[t.personality] : undefined;
+	const weight = SINGLE_WEIGHT.has(t.fontHeading) ? 400 : (persona?.weight ?? 700);
+	const bodyClass = [persona ? `p-${t.personality}` : "", bar ? "has-mbar" : ""].filter(Boolean).join(" ");
 
 	return `<!doctype html>
 <html lang="pt-BR">
@@ -142,15 +194,15 @@ ${seo.noIndexing ? '<meta name="robots" content="noindex,nofollow">\n' : ""}<met
 ${seo.image ? `<meta property="og:image" content="${esc(seo.image)}">\n<meta name="twitter:card" content="summary_large_image">\n` : ""}<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(favicon(page.name, t.primary, t.primaryContrast!))}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="${esc(fontsUrl)}">
+<link rel="stylesheet" href="${esc(fonts)}">
 <script type="application/ld+json">${jsonLd(page, f)}</script>
 <style>
-:root{--primary:${t.primary};--primary-contrast:${t.primaryContrast};--accent:${t.accent};--accent-contrast:${onColor(t.accent)};--bg:${t.background};--surface:${t.surface};--text:${t.text};--muted:${t.muted};--radius:${t.radius}px;--space:${SPACING[t.spacing]}px;--font-heading:"${t.fontHeading}",Georgia,serif;--font-body:"${t.fontBody}",system-ui,-apple-system,sans-serif;color-scheme:${dark ? "dark" : "light"}}
-${BASE}
+:root{--primary:${t.primary};--primary-contrast:${t.primaryContrast};--accent:${t.accent};--accent-contrast:${onColor(t.accent)};--bg:${t.background};--surface:${t.surface};--text:${t.text};--muted:${t.muted};--radius:${t.radius}px;--space:${SPACING[t.spacing]}px;--font-heading:"${t.fontHeading}",${fallbackFor(t.fontHeading)};--font-body:"${t.fontBody}",system-ui,-apple-system,sans-serif;--h-w:${weight};color-scheme:${dark ? "dark" : "light"}}
+${BASE}${persona ? `:root{${persona.vars}}${persona.css}` : ""}
 ${[...used].map((k) => SECTIONS[k].css).join("")}
 </style>
 </head>
-<body${bar ? ' class="has-mbar"' : ""}>
+<body${bodyClass ? ` class="${bodyClass}"` : ""}>
 ${parts.join("\n")}
 ${bar}${f.hours ? `<script>${OPEN_SCRIPT}</script>` : ""}
 </body>
@@ -159,6 +211,7 @@ ${bar}${f.hours ? `<script>${OPEN_SCRIPT}</script>` : ""}
 
 // Derived tokens + fixed ones (photo scrim, stars, the Herói ribbon) live here, once; then the shared primitives.
 const BASE = `
+:root{--h-lh:1.08;--h-tr:-.01em;--h-case:none;--h1:clamp(40px,8.6vw,80px);--h2:clamp(32px,5vw,50px);--btn-r:calc(var(--radius)*3);--img-r:calc(var(--radius)*1.4);--card-r:var(--radius);--shadow:0 30px 60px -32px var(--scrim);--shadow-sm:0 18px 36px -28px var(--scrim);--card-bg:var(--surface);--card-bd:1px solid var(--line);--eb-case:uppercase;--eb-tr:.12em;--eb-size:13px;--eb-font:var(--font-body);--eb-style:normal}
 :root{--line:color-mix(in srgb,var(--text) 13%,transparent);--tint:color-mix(in srgb,var(--primary) 7%,var(--bg));--accent-ink:color-mix(in srgb,var(--accent) 55%,var(--text));--on-photo:#fff;--scrim:rgb(14 11 8/.8);--star:#f5a623;--hb-yellow:#ffd400;--hb-yellow-2:#ffc700;--hb-ink:#111;--ok:#1f9d55;--sec-y:calc(var(--space)*10)}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text)}
@@ -167,19 +220,21 @@ body{font:400 17px/1.6 var(--font-body);-webkit-font-smoothing:antialiased;overf
 img{display:block;max-width:100%}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-h1,h2,h3{margin:0;font-family:var(--font-heading);font-weight:700;line-height:1.08;letter-spacing:-.01em;text-wrap:balance}
+h1,h2,h3{margin:0;font-family:var(--font-heading);font-weight:var(--h-w);line-height:var(--h-lh);letter-spacing:var(--h-tr);text-wrap:balance}
+h1,h2{text-transform:var(--h-case)}
+p,li,blockquote{text-wrap:pretty}
 .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
 .sec{padding:var(--sec-y) 0}
 .sec-tint{background:var(--tint)}
 .sec-tint+.sec-tint{padding-top:0}
-.sec h2{max-width:20ch;margin-bottom:calc(var(--space)*3.5);font-size:clamp(32px,5vw,50px)}
-.eyebrow{margin:0 0 calc(var(--space)*1.25);font:600 13px/1.3 var(--font-body);letter-spacing:.12em;text-transform:uppercase;color:var(--primary)}
+.sec h2{max-width:20ch;margin-bottom:calc(var(--space)*3.5);font-size:var(--h2)}
+.eyebrow{margin:0 0 calc(var(--space)*1.5);font:var(--eb-style) 600 var(--eb-size)/1.3 var(--eb-font);letter-spacing:var(--eb-tr);text-transform:var(--eb-case);color:var(--primary)}
 .lead{margin:calc(var(--space)*2) 0 0;font-size:clamp(18px,2.2vw,21px);opacity:.92}
 .prose{max-width:60ch;margin:0 0 calc(var(--space)*2);font-size:clamp(17px,1.9vw,19px)}
 .chips{list-style:none;display:flex;flex-wrap:wrap;gap:var(--space);margin:calc(var(--space)*2.75) 0 0;padding:0}
-.chips li{padding:8px 14px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:15px;font-weight:500}
+.chips li{padding:8px 14px;border-radius:var(--btn-r);background:var(--card-bg);border:1px solid var(--line);font-size:15px;font-weight:500}
 .actions{display:flex;flex-wrap:wrap;gap:calc(var(--space)*1.5)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 calc(var(--space)*3);border:2px solid transparent;border-radius:calc(var(--radius)*3);background:var(--primary);color:var(--primary-contrast);font:600 17px/1 var(--font-body);text-decoration:none;transition:transform .15s}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 calc(var(--space)*3);border:2px solid transparent;border-radius:var(--btn-r);background:var(--primary);color:var(--primary-contrast);font:600 17px/1 var(--font-body);text-decoration:none;transition:transform .15s}
 .btn:hover{transform:translateY(-2px)}
 .btn-sm{min-height:44px;padding:0 calc(var(--space)*2);font-size:15px}
 .btn-ghost{background:transparent;color:inherit;border-color:color-mix(in srgb,currentColor 55%,transparent)}

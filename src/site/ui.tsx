@@ -41,6 +41,9 @@ export const Stars = ({ rating }: { rating: number }) => (
 
 const fmt = (n: number) => n.toFixed(1).replace(".", ",");
 
+/** A rating worth showing: 4,0 or more, and not from a handful of reviews. Below that it hurts more than it helps. */
+export const trusted = (rating?: number, reviews?: number) => !!rating && rating >= 4 && (reviews == null || reviews >= 10);
+
 /** "★★★★★ 4,6 · 212 avaliações no Google" */
 export const RatingChip = ({ rating, reviews }: { rating?: number; reviews?: number }) =>
 	rating ? (

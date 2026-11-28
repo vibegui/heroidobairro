@@ -50,7 +50,7 @@ export default function LocationHours({ variant = "map", title = "Como chegar", 
 		<table class="lh-hours">
 			<tbody>
 				{hours.map((h) => (
-					<tr>
+					<tr class={/fechad/i.test(h.time) ? "lh-closed" : undefined}>
 						<th scope="row">{h.days}</th>
 						<td>{h.time}</td>
 					</tr>
@@ -75,7 +75,6 @@ export default function LocationHours({ variant = "map", title = "Como chegar", 
 	);
 	const head = (
 		<>
-			<p class="eyebrow">Onde estamos</p>
 			<h2>{title}</h2>
 		</>
 	);
@@ -154,15 +153,16 @@ export const css = `
 .lh-go{margin-top:calc(var(--space)*3.5)}
 .lh-hours th{text-align:left;font-weight:500;padding:0 calc(var(--space)*2.75) 6px 0;color:var(--muted)}
 .lh-hours td{padding:0 0 6px;font-weight:600}
+.lh-closed th,.lh-closed td{color:var(--muted);font-weight:400}
 .lh-contact{display:flex;flex-wrap:wrap;gap:var(--space) calc(var(--space)*3)}
 .lh-contact a{display:inline-flex;align-items:center;gap:var(--space);font-weight:600}
-.lh-map{display:block;width:100%;aspect-ratio:4/3;border:0;border-radius:var(--radius);background:var(--surface);box-shadow:0 20px 50px -30px var(--scrim)}
+.lh-map{display:block;width:100%;aspect-ratio:4/3;border:0;border-radius:var(--img-r);background:var(--surface);box-shadow:var(--shadow-sm);filter:saturate(.85)}
 .lh-facts{list-style:none;margin:0;padding:0;display:grid;gap:calc(var(--space)*2.25)}
 .lh-facts li{display:flex;gap:calc(var(--space)*1.75);align-items:flex-start;font-size:18px}
 .lh-facts svg{margin-top:3px}
 .lh-v-map .lh-wrap{display:grid;gap:calc(var(--space)*5)}
 .lh-grid{display:grid;gap:calc(var(--space)*2);grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
-.lh-card{display:flex;flex-direction:column;gap:var(--space);padding:calc(var(--space)*3.5);border-radius:var(--radius);background:var(--surface);border:1px solid var(--line)}
+.lh-card{display:flex;flex-direction:column;gap:var(--space);padding:calc(var(--space)*3.5);border-radius:var(--card-r);background:var(--card-bg);border:var(--card-bd);box-shadow:var(--shadow-sm)}
 .lh-card svg{width:28px;height:28px;margin-bottom:var(--space)}
 .lh-card h3{font-size:21px}
 .lh-card p{margin:0}
@@ -170,12 +170,12 @@ export const css = `
 .lh-card.lh-contact{flex-direction:column;flex-wrap:nowrap}
 .lh-card a svg{display:none}
 .lh-v-banner .lh-wrap{position:relative;display:grid;gap:calc(var(--space)*3)}
-.lh-v-banner .lh-info{padding:calc(var(--space)*4);border-radius:var(--radius);background:var(--surface);border:1px solid var(--line)}
+.lh-v-banner .lh-info{padding:calc(var(--space)*4);border-radius:var(--card-r);background:var(--surface);border:var(--card-bd)}
 .lh-v-banner h2{font-size:clamp(28px,4vw,40px);margin-bottom:calc(var(--space)*3)}
 .lh-v-banner .lh-map{aspect-ratio:4/3}
 @media (min-width:860px){
 .lh-v-map .lh-wrap{grid-template-columns:1fr 1.1fr;align-items:center;gap:calc(var(--space)*7)}
 .lh-v-banner .lh-map{aspect-ratio:auto;height:560px}
-.lh-v-banner .lh-info{position:absolute;right:56px;top:50%;translate:0 -50%;max-width:440px;box-shadow:0 30px 60px -30px var(--scrim)}
+.lh-v-banner .lh-info{position:absolute;z-index:1;right:56px;top:50%;translate:0 -50%;max-width:440px;box-shadow:var(--shadow)}
 }
 `;

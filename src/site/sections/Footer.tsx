@@ -76,7 +76,7 @@ export const css = `
 .ft-light{background:var(--surface);color:var(--text);border-top:1px solid var(--line)}
 .ft-brand{background:var(--primary);color:var(--primary-contrast)}
 .ft-in{display:grid;gap:calc(var(--space)*3)}
-.ft-name{margin:0;font:700 clamp(26px,3.4vw,34px)/1.1 var(--font-heading)}
+.ft-name{margin:0;font:var(--h-w) clamp(26px,3.4vw,36px)/1.05 var(--font-heading);letter-spacing:var(--h-tr);text-transform:var(--h-case)}
 .ft-tag{margin:var(--space) 0 0;opacity:.7}
 .ft-links{list-style:none;margin:0;padding:0;display:grid;gap:calc(var(--space)*1.25)}
 .ft-links a{text-decoration:none;opacity:.85}

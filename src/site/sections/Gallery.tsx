@@ -18,12 +18,11 @@ export interface Props {
 }
 
 /** Photos. mosaic (1 big + 2) · grid (even squares, 3 or 6) · strip (swipeable row). */
-export default function Gallery({ variant = "mosaic", title = "Dá uma olhada", photos }: Props) {
+export default function Gallery({ variant = "mosaic", title = "Fotos", photos }: Props) {
 	const shown = variant === "mosaic" ? photos.slice(0, 3) : variant === "grid" ? photos.slice(0, photos.length >= 6 ? 6 : 3) : photos;
 	return (
 		<section id="fotos" class={`sec gl gl-${variant}`}>
 			<div class="wrap">
-				<p class="eyebrow">Fotos</p>
 				<h2>{title}</h2>
 			</div>
 			<div class={variant === "strip" ? "gl-row" : "wrap"}>
@@ -38,7 +37,7 @@ export default function Gallery({ variant = "mosaic", title = "Dá uma olhada", 
 }
 
 export const css = `
-.gl-items img{width:100%;height:100%;object-fit:cover;border-radius:calc(var(--radius)*.8)}
+.gl-items img{width:100%;height:100%;object-fit:cover;border-radius:var(--img-r)}
 .gl-mosaic .gl-items{display:grid;gap:calc(var(--space)*1.25);grid-template-columns:1fr 1fr}
 .gl-mosaic img{aspect-ratio:1}
 .gl-mosaic img:first-child{grid-column:span 2;aspect-ratio:16/10}
