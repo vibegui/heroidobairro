@@ -6,9 +6,10 @@
 	"compatibility_flags": ["nodejs_compat"],
 	"observability": { "enabled": true },
 	// Landing and static site: edit public/ (index.html), deploy with `bun run deploy`.
-	// The Worker runs first on "/" so <slug>.heroidobairro.com.br can serve a generated site;
-	// the apex falls through to public/index.html via the ASSETS binding.
-	"assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/"] },
+	// The Worker runs first on "/" and "/og.jpg" so <slug>.heroidobairro.com.br can serve a generated
+	// site and its own link preview (else public/og.jpg, the landing's card, wins on every subdomain);
+	// the apex falls through to public/ via the ASSETS binding.
+	"assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/", "/og.jpg"] },
 	// Custom domains: the zone lives in the same Cloudflare account; DNS records and SSL are created on deploy.
 	// The webhook stays on *.workers.dev (registered at Tyxter).
 	// Keep *.workers.dev on: the Tyxter webhook and the deco.chat admin connection point there.

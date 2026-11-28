@@ -114,9 +114,12 @@ p{margin:16px 0 0}</style></head><body><main>
 </main></body></html>`),
 );
 
-// GET / on the main hosts: the landing in public/ (the Worker runs first on "/", see wrangler.jsonc).
-// The rest of public/ is served by wrangler "assets" before the Worker.
-app.get("/", (c) => (c.env.ASSETS ? c.env.ASSETS.fetch(c.req.raw) : c.notFound()));
+// GET / and /og.jpg on the main hosts: the landing in public/ (the Worker runs first on both, see
+// wrangler.jsonc, so a <slug>. host gets its own og.jpg above). The rest of public/ is served before the Worker.
+const asset = (c: { env: Env; req: { raw: Request }; notFound: () => Response | Promise<Response> }) =>
+	c.env.ASSETS ? c.env.ASSETS.fetch(c.req.raw) : c.notFound();
+app.get("/", asset);
+app.get("/og.jpg", asset);
 
 app.get("/health", (c) =>
 	c.json({
