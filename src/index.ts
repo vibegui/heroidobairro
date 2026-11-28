@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { mcpAuthorized } from "./auth.ts";
-import { creditsCommand, grantPromo, notify, onPaymentPaid } from "./credits.ts";
+import { creditsCommand, grantPromo, notify, onPaymentPaid, reconcilePending } from "./credits.ts";
 import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage, setName } from "./db.ts";
 import { dev } from "./dev.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
@@ -213,4 +213,10 @@ app.all("/mcp", async (c) => {
 	return handleMcp(c.req.raw, c.env);
 });
 
-export default app;
+export default {
+	fetch: app.fetch,
+	/** Every minute: credit Pix payments whose payment.paid never arrived. */
+	async scheduled(_e: ScheduledController, env: Env, ctx: ExecutionContext) {
+		ctx.waitUntil(ensureSchema(env.DB).then(() => reconcilePending(env)).then((done) => Promise.all(done.map((d) => notify(env, d.contact, d.text)))));
+	},
+};

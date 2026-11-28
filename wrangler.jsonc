@@ -13,6 +13,7 @@
 	// The webhook stays on *.workers.dev (registered at Tyxter).
 	// Keep *.workers.dev on: the Tyxter webhook and the deco.chat admin connection point there.
 	"workers_dev": true,
+	"triggers": { "crons": ["* * * * *"] },
 	"routes": [
 		{ "pattern": "heroidobairro.com.br", "custom_domain": true },
 		{ "pattern": "www.heroidobairro.com.br", "custom_domain": true },
