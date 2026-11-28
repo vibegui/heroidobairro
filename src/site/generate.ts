@@ -590,6 +590,10 @@ export const slugify = (s: string) =>
 
 export const siteKey = (slug: string, file: "pages-home.json" | "index.html") => `sites/${slug}/${file}`;
 
+/** Absolute base URL of a site: its subdomain, or `<origin>/s/<slug>` off the main domain (dev, workers.dev). */
+const siteBase = (slug: string, origin?: string) =>
+	origin && !new URL(origin).hostname.endsWith(SITE_DOMAIN) ? `${origin}/s/${slug}` : `https://${slug}.${SITE_DOMAIN}`;
+
 /**
  * Generate, render and store a preview site. Pass `slug` to overwrite an existing one;
  * otherwise a new slug (suffixed when taken). `origin` builds the /s/<slug> preview link.
@@ -606,6 +610,9 @@ export async function generateAndPublish(env: Env, input: SiteInput, opts: { slu
 	let source: "ai" | "template";
 	try {
 		({ page, source } = await generatePage(env, input));
+		// The link preview is our own card (og.ts), not the Places photo: that URL expires.
+		page.seo.image = `${siteBase(slug, opts.origin)}/og.jpg`;
+		if (opts.slug) await env.SITES.delete(`sites/${slug}/og.jpg`); // overwritten: the old card is stale
 		const meta = { customMetadata: { preview: page.seo.noIndexing ? "1" : "0", source } };
 		await Promise.all([
 			env.SITES.put(siteKey(slug, "pages-home.json"), JSON.stringify(page, null, 2), { httpMetadata: { contentType: "application/json" }, ...meta }),

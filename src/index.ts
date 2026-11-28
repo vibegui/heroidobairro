@@ -10,6 +10,7 @@ import { salesCommand } from "./sales.ts";
 import { asText, type Outbound, reply, type Send } from "./reply.ts";
 import { RESERVED, SITE_DOMAIN, siteKey } from "./site/generate.ts";
 import { lab } from "./site/lab.ts";
+import { ogKey, publishOg } from "./site/og.ts";
 import { inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -21,10 +22,12 @@ app.use("*", async (c, next) => {
 	if (!slug || RESERVED.has(slug)) return next();
 	if (c.req.path.startsWith("/m/")) return next(); // brand images, on every host
 	if (c.req.path === "/") return serveSite(c.env, slug);
+	if (c.req.path === "/og.jpg") return serveOg(c.env, slug);
 	const proposal = /^\/p\/([^/]+)$/.exec(c.req.path)?.[1];
 	return proposal ? serveProposal(c.env, slug, proposal) : notFound();
 });
 app.get("/s/:slug", (c) => serveSite(c.env, c.req.param("slug")));
+app.get("/s/:slug/og.jpg", (c) => serveOg(c.env, c.req.param("slug")));
 app.get("/s/:slug/p/:file", (c) => serveProposal(c.env, c.req.param("slug"), c.req.param("file")));
 
 /** The proposal (src/proposal.ts): <slug>/p/<token> (page) or <token>.pdf. Never indexed. */
@@ -59,6 +62,15 @@ async function serveSite(env: Env, slug: string) {
 	const headers = new Headers({ "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60", etag: obj.httpEtag });
 	if (obj.customMetadata?.preview !== "0") headers.set("x-robots-tag", "noindex, nofollow");
 	return new Response(obj.body, { headers });
+}
+
+/** The site's link preview card (site/og.ts). Made at publish; if it is missing, rendered now and kept. */
+async function serveOg(env: Env, slug: string) {
+	if (!/^[a-z0-9-]{1,60}$/.test(slug)) return notFound();
+	const obj = await env.SITES?.get(ogKey(slug));
+	const body = obj ? obj.body : await publishOg(env, slug);
+	if (!body) return notFound();
+	return new Response(body, { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=3600", ...(obj && { etag: obj.httpEtag }) } });
 }
 
 const notFound = () =>
