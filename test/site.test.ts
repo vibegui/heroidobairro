@@ -2,7 +2,7 @@ import { afterEach, expect, mock, test } from "bun:test";
 import app from "../src/index.ts";
 import { assemble, generateAndPublish, generatePage, type SiteInput, slugify, template, tidy } from "../src/site/generate.ts";
 import { FIXTURES } from "../src/site/fixtures.ts";
-import { openStatus } from "../src/site/hours.ts";
+import { formatAddress, groupHours, openStatus, prettyTime } from "../src/site/hours.ts";
 import { labPage, VARIANTS as LAB_VARIANTS } from "../src/site/lab.ts";
 import { ogFacts, ogHtml } from "../src/site/og.ts";
 import { normalizeTheme, type Page, renderPage, SECTIONS } from "../src/site/render.ts";
@@ -332,4 +332,38 @@ test("og card: own preview image, from the page block, served from R2", async ()
 		expect(res.status).toBe(200);
 		expect(res.headers.get("content-type")).toBe("image/jpeg");
 	}
+});
+
+test("groupHours: Google's per-day lines become ranges, missing days of a full week are closed", () => {
+	const g = (l: string[]) => l.map((s) => ({ days: s.split(": ")[0]!, time: s.split(": ")[1]! }));
+	const week = ["segunda-feira: 08:00–18:00", "terça-feira: 08:00–18:00", "quarta-feira: 08:00–18:00", "quinta-feira: 08:00–18:00", "sexta-feira: 08:00–18:00"];
+	expect(groupHours(g([...week, "sábado: 08:00–12:00", "domingo: Fechado"]))).toEqual([
+		{ days: "Seg a sex", time: "08:00–18:00" },
+		{ days: "Sáb", time: "08:00–12:00" },
+		{ days: "Dom", time: "Fechado" },
+	]);
+	// Few days known: don't invent "Fechado" for the rest.
+	expect(groupHours(g(["segunda-feira: 08:00–18:00", "sábado: 08:00–12:00"]))).toEqual([
+		{ days: "Seg", time: "08:00–18:00" },
+		{ days: "Sáb", time: "08:00–12:00" },
+	]);
+	// Already grouped labels pass through, and openStatus still reads the result.
+	const pre = [
+		{ days: "Segunda a quinta", time: "12h às 23h" },
+		{ days: "Sexta e sábado", time: "12h à 0h" },
+	];
+	expect(groupHours(pre)).toEqual(pre);
+	expect(openStatus(groupHours(g(week)), new Date(2026, 10, 25, 10, 0))?.open).toBe(true);
+});
+
+test("prettyTime: midnight and noon read as words, with a plain hyphen", () => {
+	expect(prettyTime("12h à 0h")).toBe("12h à meia-noite");
+	expect(prettyTime("08:00–12:00")).toBe("8h ao meio-dia");
+});
+
+test("formatAddress: street, number · neighborhood, without city, state, CEP or country", () => {
+	expect(formatAddress("Av. Atlântica, 1702 - Copacabana, Rio de Janeiro - RJ, 22021-001, Brazil")).toBe("Av. Atlântica, 1702 · Copacabana");
+	expect(formatAddress("Rua Dias da Cruz, 418 - Méier, Rio de Janeiro - RJ")).toBe("Rua Dias da Cruz, 418 · Méier");
+	expect(formatAddress("Praça Edmundo Rêgo, 12 - Grajaú")).toBe("Praça Edmundo Rêgo, 12 · Grajaú");
+	expect(formatAddress("")).toBeUndefined();
 });

@@ -7,6 +7,7 @@ import type { Business } from "../places.ts";
 import { DEFAULT_MODEL } from "../llm.ts";
 import { PERSONALITIES, PERSONALITY_NAMES, type PersonalityName } from "./personality.ts";
 import { hexToOklch } from "./color.ts";
+import { formatAddress, groupHours } from "./hours.ts";
 import { normalizeTheme, type Page, renderPage } from "./render.ts";
 import { trusted } from "./ui.tsx";
 
@@ -132,18 +133,19 @@ function facts(b: SiteInput) {
 			return i > 0 ? { days: cap(h.slice(0, i)), time: h.slice(i + 2) } : undefined;
 		})
 		.filter((h): h is { days: string; time: string } => !!h);
+	const grouped = groupHours(hours);
 	return {
 		name: b.name.trim(),
 		category: b.category,
 		neighborhood: b.neighborhood,
-		address: b.address?.trim() || undefined,
+		address: formatAddress(b.address),
 		phone: b.phone?.trim() || undefined,
 		whatsapp: b.whatsapp?.trim() || mobile,
 		instagram: b.instagram?.trim() || undefined,
 		mapsUrl: https(b.mapsUrl),
 		rating: b.rating,
 		reviews: b.reviews,
-		hours: hours.length ? hours : undefined,
+		hours: grouped.length ? grouped : undefined,
 		photos,
 		quotes: b.quotes?.filter((q) => q?.text?.trim()).slice(0, 6),
 		logo: undefined as string | undefined,

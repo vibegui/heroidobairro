@@ -572,7 +572,7 @@ const oficina = template({
 	phone: "(21) 2560-1144",
 	whatsapp: "(21) 99210-7788",
 	address: "Av. Brás de Pina, 1290 - Penha, Rio de Janeiro - RJ",
-	hours: ["segunda-feira: 08:00–18:00", "sábado: 08:00–12:00"],
+	hours: ["segunda-feira: 08:00–18:00", "terça-feira: 08:00–18:00", "quarta-feira: 08:00–18:00", "quinta-feira: 08:00–18:00", "sexta-feira: 08:00–18:00", "sábado: 08:00–12:00", "domingo: Fechado"],
 	mapsUrl: "https://www.google.com/maps/search/?api=1&query=Av.+Bras+de+Pina+1290",
 });
 

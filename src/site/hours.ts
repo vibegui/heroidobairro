@@ -130,3 +130,52 @@ export function prettyTime(time: string): string {
  * `__name` shim: wrangler bundles with esbuild keepNames, which wraps inner functions in __name(...).
  */
 export const OPEN_SCRIPT = `(function(){var __name=function(f){return f};var openStatus=${openStatus.toString()};var dayIndexes=${dayIndexes.toString()};var now=new Date();document.querySelectorAll("[data-hours]").forEach(function(el){try{var s=openStatus(JSON.parse(el.getAttribute("data-hours")),now);if(!s)return;el.querySelectorAll("[data-open]").forEach(function(o){o.textContent=s.label;o.classList.add(s.open?"is-open":"is-closed");o.hidden=false});}catch(e){}});document.querySelectorAll("[data-days]").forEach(function(r){try{if(dayIndexes(r.getAttribute("data-days")).indexOf(now.getDay())>=0)r.classList.add("is-today")}catch(e){}});})();`;
+
+const DAY_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+/**
+ * One line per day (Google's "segunda-feira: 08:00–18:00") → ranges of days with the same hours
+ * ("Seg a sex" · "8h às 18h", "Sáb" · "8h às 12h", "Dom" · "Fechado"). When the input is per-day and
+ * covers most of the week, a day missing from it is closed. Labels that already group days
+ * ("Segunda a quinta") pass through unchanged.
+ */
+export function groupHours(hours: DayHours[]): DayHours[] {
+	if (hours.length < 2 || !hours.every((h) => dayIndexes(h.days).length === 1)) return hours;
+	const byDay: (string | undefined)[] = Array(7).fill(undefined);
+	// The raw time stays (openStatus parses it); prettyTime only decides which days are equal.
+	for (const h of hours) byDay[dayIndexes(h.days)[0]!] = h.time.trim();
+	const known = byDay.filter((t) => t !== undefined).length;
+	const label = (t?: string) => (t === undefined || /fechad|closed/i.test(t) ? "Fechado" : t);
+	const same = (a?: string, b?: string) => prettyTime(label(a)) === prettyTime(label(b));
+	const skip = (t?: string) => t === undefined && known < 5; // too few days known to call the rest closed
+	const order = [1, 2, 3, 4, 5, 6, 0]; // Monday first, Sunday last
+	const out: DayHours[] = [];
+	for (let i = 0; i < order.length; ) {
+		const t = byDay[order[i]!];
+		if (skip(t)) {
+			i++;
+			continue;
+		}
+		let j = i;
+		while (j + 1 < order.length && !skip(byDay[order[j + 1]!]) && same(byDay[order[j + 1]!], t)) j++;
+		const a = DAY_SHORT[order[i]!]!;
+		const b = DAY_SHORT[order[j]!]!.toLowerCase();
+		out.push({ days: i === j ? a : j === i + 1 ? `${a} e ${b}` : `${a} a ${b}`, time: label(t) });
+		i = j + 1;
+	}
+	return out;
+}
+
+/** "Av. Atlântica, 1702 - Copacabana, Rio de Janeiro - RJ, 22021-001, Brasil" → "Av. Atlântica, 1702 · Copacabana". */
+export function formatAddress(address?: string): string | undefined {
+	if (!address) return undefined;
+	const a = address
+		.trim()
+		.replace(/\s+/g, " ")
+		.replace(/,?\s*(Brasil|Brazil)\s*$/i, "")
+		.replace(/,?\s*\d{5}-?\d{3}\s*$/, "")
+		.replace(/,\s*[^,]+?\s+-\s+[A-Z]{2}\s*$/u, "") // ", Rio de Janeiro - RJ"
+		.replace(/\s+-\s+/g, " · ")
+		.replace(/[,\s·]+$/, "");
+	return a || undefined;
+}
