@@ -237,16 +237,15 @@ export async function salesCommand(env: Env, contact: string, text: string): Pro
 	return `Faz parte, nem todo dono fecha 💪 Próximo da sua lista: *${next.name}*${next.category ? ` (${next.category})` : ""}${next.rating != null ? `, nota ${next.rating}` : ""}${next.website ? "" : ", sem site"}. Toca nele na lista lá em cima pra eu montar o site, ou manda uma nova localização.`;
 }
 
-export const sellHint = (price: number) =>
-	`\n\n💰 Agora é vender! Preço sugerido: *R$ ${price}*. Manda *kit* que eu te passo o que falar, o preço e as respostas pras objeções, ou *proposta* que eu monto um PDF pra mostrar pro dono.`;
+/** After the proposal PDF (reply.ts): what else the hero can ask for. */
+export const KIT_TIP = `\n\n💬 Quer o que falar com o dono e as respostas pras objeções? Manda *kit*.`;
 
-/** Called once a site is published in the chat (reply.ts): opens the deal, returns the text to append. */
-export async function afterSite(env: Env, contact: string, b: SalesBusiness, site: { slug: string }): Promise<string> {
+/** Called once a site is published in the chat (reply.ts): opens the deal (for the proposal sent next). */
+export async function afterSite(env: Env, contact: string, b: SalesBusiness, site: { slug: string }): Promise<Deal | undefined> {
 	try {
 		await upsertDeal(env.DB, contact, b, site.slug);
-		return sellHint(suggestedPrice(b));
+		return await latestDeal(env.DB, contact);
 	} catch (err) {
 		console.error("open deal failed", { contact, err: String(err) });
-		return "";
 	}
 }

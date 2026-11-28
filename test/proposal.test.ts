@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { ensureSchema } from "../src/db.ts";
-import { buildProposal, copyPrompt, formatPhone, gainsOf, isProposalCommand, pickRivals, proposalCommand, renderProposal, templateCopy } from "../src/proposal.ts";
+import { buildProposal, copyPrompt, formatPhone, gainsOf, isProposalCommand, pickRivals, proposalCommand, renderProposal, sendProposal, templateCopy } from "../src/proposal.ts";
 import type { Outbound } from "../src/reply.ts";
 import { afterSite, latestDeal } from "../src/sales.ts";
 import { normalizeTheme } from "../src/site/render.ts";
@@ -100,6 +100,17 @@ test("proposta over WhatsApp: no deal → hint; deal → link first, stored unde
 	expect(html).toContain("Padaria Estrela");
 	expect(html).toContain("212 pessoas"); // template copy (no key)
 	expect([...store.keys()].some((k) => k.endsWith(".pdf"))).toBe(false);
+});
+
+test("sendProposal after the site: one message; the PDF failing falls back to the link", async () => {
+	const { e } = await env({ BROWSER: {} }); // a binding that can't launch: toPdf throws
+	const deal = (await afterSite(e, C, padaria, { slug: "padaria-estrela" }))!;
+	const sent: Outbound[] = [];
+	await sendProposal(e, deal, async (m) => void sent.push(m), { tip: " TIP" });
+	expect(sent).toHaveLength(1);
+	expect((sent[0] as any).text).toMatch(/^\*Proposta pronta!\* 📄\nhttps:\/\/padaria-estrela\.heroidobairro\.com\.br\/p\/[a-f0-9]{12}\n/);
+	expect((sent[0] as any).text).toContain("Salvar PDF");
+	expect((sent[0] as any).text).toEndWith(" TIP");
 });
 
 test("buildProposal: Google rivals + model copy; bad JSON falls back to the template", async () => {
