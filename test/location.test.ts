@@ -69,4 +69,5 @@ test("webhook: location → message read + reverse geocode → agent text", asyn
 		{ direction: "out", text: PICK_ONE },
 	]);
 	expect(urls.some((u) => u.endsWith("/v1/messages/msg_loc"))).toBe(true);
+	expect(urls.filter((u) => u.endsWith("/v1/messages/msg_out")).length).toBe(0); // text after text: no dispatch wait
 });

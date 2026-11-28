@@ -74,14 +74,16 @@ async function describeLocation(env: Env, data: any): Promise<string> {
 async function respond(env: Env, contact: string, text: string, messageId: string) {
 	try {
 		await markRead(env, messageId).catch(() => {}); // cosmetic
-		// One at a time, as they're ready. Tyxter only enqueues, and an image can overtake
-		// the message before it, so each send waits for the previous one to leave the
-		// queue. History keeps the caption for images.
-		let prev = "";
+		// One at a time, as they're ready. Tyxter only enqueues, and a message can overtake
+		// an image before it (Meta downloads the link first), so after an image the next
+		// send waits for it to leave the queue. Text after text keeps its order without
+		// the wait, which keeps the ~13-message location flow inside waitUntil's ~30s.
+		// History keeps the caption for images.
+		let prevImage = "";
 		await reply(env, text, await getConversation(env.DB, contact, 30), async (m) => {
-			if (prev) await waitDispatched(env, prev);
+			if (prevImage) await waitDispatched(env, prevImage);
 			const sent = "image" in m ? await sendImage(env, contact, m.image, m.caption) : await sendText(env, contact, m.text);
-			prev = sent?.id ?? "";
+			prevImage = "image" in m ? (sent?.id ?? "") : "";
 			await saveMessage(env.DB, contact, "out", "image" in m ? m.caption : m.text);
 		});
 	} catch (err) {
