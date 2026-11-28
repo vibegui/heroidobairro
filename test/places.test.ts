@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { geocodeText, namesMatch, pickPhoto, searchNearby } from "../src/places.ts";
+import { geocodeText, ghostLevel, namesMatch, pickPhoto, searchNearby } from "../src/places.ts";
 
 const photo = (name: string, author: string) => ({ name, authorAttributions: [{ displayName: author }] });
 
@@ -85,10 +85,40 @@ test("searchNearby: a listing pinned to the very point searched (0 m, no address
 			return Response.json({
 				places: [
 					{ displayName: { text: "Fantasma" }, location: { latitude: -22.95, longitude: -43.18 } },
-					{ displayName: { text: "Padaria Real" }, location: { latitude: -22.951, longitude: -43.18 } },
+					{ displayName: { text: "Padaria Real" }, location: { latitude: -22.951, longitude: -43.18 }, nationalPhoneNumber: "(21) 2222-0000" },
 				],
 			});
 		return Response.json({});
 	}) as any;
 	expect((await searchNearby({ GOOGLE_PLACES_API_KEY: "k" }, -22.95, -43.18)).map((b) => b.name)).toEqual(["Padaria Real"]);
+});
+
+test("ghostLevel: a review saying it closed or no sign of life → out; old reviews or no phone → last", () => {
+	const now = Date.parse("2026-11-28T00:00:00Z");
+	const phone = "(21) 2222-0000";
+	const review = (publishTime: string, text = "bom") => ({ publishTime, rating: 5, text: { text } });
+	const recent = review("2026-10-01T00:00:00Z");
+	expect(ghostLevel({ nationalPhoneNumber: phone, reviews: [recent] }, now)).toBe(0);
+	expect(ghostLevel({ nationalPhoneNumber: phone, reviews: [recent, review("2026-09-01T00:00:00Z", "O salão fechou as portas, uma pena")] }, now)).toBe(2);
+	expect(ghostLevel({ nationalPhoneNumber: phone, reviews: [review("2026-09-01T00:00:00Z", "Não existe mais nesse endereço")] }, now)).toBe(2);
+	expect(ghostLevel({ nationalPhoneNumber: phone, reviews: [review("2026-09-01T00:00:00Z", "Estava fechado no domingo, voltei na segunda")] }, now)).toBe(0);
+	expect(ghostLevel({}, now)).toBe(2); // no reviews, photos or phone
+	expect(ghostLevel({ nationalPhoneNumber: phone, reviews: [review("2023-01-10T00:00:00Z"), review("2024-06-01T00:00:00Z")] }, now)).toBe(1);
+	expect(ghostLevel({ userRatingCount: 7, reviews: [review("2026-10-01T00:00:00Z", "Comida do chef, só para convidados")] }, now)).toBe(1); // no phone: someone's home
+});
+
+test("searchNearby: a closed one is left out, a doubtful one goes after the live ones", async () => {
+	const at = (text: string, days: number) => [{ publishTime: new Date(Date.now() - days * 86400_000).toISOString(), rating: 4, text: { text } }];
+	globalThis.fetch = mock(async (url: any) => {
+		if (String(url).endsWith("places:searchNearby"))
+			return Response.json({
+				places: [
+					{ displayName: { text: "Salão Fechado" }, location: { latitude: -22.9501, longitude: -43.18 }, reviews: at("fechou definitivamente", 60), userRatingCount: 9, nationalPhoneNumber: "1" },
+					{ displayName: { text: "Faz Tempo" }, location: { latitude: -22.9502, longitude: -43.18 }, reviews: at("ótimo", 1000), userRatingCount: 40, nationalPhoneNumber: "2" },
+					{ displayName: { text: "Padaria Viva" }, location: { latitude: -22.952, longitude: -43.18 }, reviews: at("ótimo", 30), userRatingCount: 12, nationalPhoneNumber: "3" },
+				],
+			});
+		return Response.json({});
+	}) as any;
+	expect((await searchNearby({ GOOGLE_PLACES_API_KEY: "k" }, -22.95, -43.18)).map((b) => b.name)).toEqual(["Padaria Viva", "Faz Tempo"]);
 });
