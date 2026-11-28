@@ -11,8 +11,6 @@ export interface Env {
 	GOOGLE_PLACES_API_KEY?: string;
 	ADMIN_EMAILS?: string;
 	ABACATEPAY_API_KEY?: string;
-	/** Our secret in the AbacatePay webhook (arrives as ?webhookSecret= and X-Webhook-Secret). */
-	ABACATEPAY_WEBHOOK_SECRET?: string;
 	/** Free credits on a contact's first message ("0" = off). */
 	PROMO_CREDITS?: string;
 	/** Instagram profiles in the raio-x (Apify's instagram-profile-scraper); without it, just the handle. */
@@ -51,7 +49,7 @@ export function ensureSchema(db: D1Database) {
 				`CREATE INDEX IF NOT EXISTS credits_contact ON credits (contact)`,
 				`CREATE INDEX IF NOT EXISTS credits_reason_at ON credits (reason, at)`,
 				`CREATE UNIQUE INDEX IF NOT EXISTS credits_once ON credits (reason, ref) WHERE reason IN ('promo_builders_day','purchase')`,
-				// AbacatePay hosted checkouts we created; id = the checkout id (bill_...).
+				// Pix we created for "comprar N"; id = the Tyxter payment_request id (older rows: AbacatePay bill_...).
 				`CREATE TABLE IF NOT EXISTS payments (id TEXT PRIMARY KEY, contact TEXT NOT NULL, package TEXT NOT NULL, credits INTEGER NOT NULL, amount INTEGER NOT NULL, status TEXT NOT NULL, url TEXT, pix_code TEXT, at INTEGER NOT NULL, paid_at INTEGER)`,
 				`CREATE INDEX IF NOT EXISTS payments_contact ON payments (contact, at)`,
 				// The businesses last shown to a contact (src/pick.ts), so "2" maps back to the full Business.

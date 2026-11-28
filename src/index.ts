@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { mcpAuthorized } from "./auth.ts";
-import { creditsCommand, grantPromo, notify, onAbacatepayEvent, verifyAbacatepay } from "./credits.ts";
+import { creditsCommand, grantPromo, notify, onPaymentPaid } from "./credits.ts";
 import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage, setName } from "./db.ts";
 import { dev } from "./dev.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
@@ -63,6 +63,13 @@ app.post("/tyxter/webhook", async (c) => {
 	} catch {
 		return c.text("bad json", 400);
 	}
+	if (event?.type === "payment.paid") {
+		// Our "comprar N" Pix (src/credits.ts). Credits granted before the 2xx (a failure gets retried), once per payment id.
+		await ensureSchema(c.env.DB);
+		const done = await onPaymentPaid(c.env, event.data);
+		if (done) c.executionCtx.waitUntil(notify(c.env, done.contact, done.text));
+		return c.text("ok");
+	}
 	const data = event?.type === "message.received" ? event.data : undefined;
 	if (!data?.sender?.id) return c.text("ok"); // test probes, status events, withheld sender
 
@@ -113,23 +120,6 @@ async function learnName(env: Env, contact: string, messageId: string) {
 		console.error("profile name read failed", { err: String(err) });
 	}
 }
-
-// AbacatePay (webhook v2, event checkout.completed): verify, grant credits once, tell the contact.
-// Configure in their dashboard: https://<host>/abacatepay/webhook, secret = ABACATEPAY_WEBHOOK_SECRET.
-app.post("/abacatepay/webhook", async (c) => {
-	const raw = await c.req.text(); // the signature covers the exact bytes
-	if (!(await verifyAbacatepay(raw, c.req.raw, c.env.ABACATEPAY_WEBHOOK_SECRET))) return c.text("unauthorized", 401);
-	let event: any;
-	try {
-		event = JSON.parse(raw);
-	} catch {
-		return c.text("bad json", 400);
-	}
-	await ensureSchema(c.env.DB);
-	const done = await onAbacatepayEvent(c.env, event); // credits granted before the 2xx: a failure here gets retried
-	if (done) c.executionCtx.waitUntil(notify(c.env, done.contact, done.text));
-	return c.text("ok");
-});
 
 async function describeLocation(env: Env, data: any): Promise<string> {
 	try {

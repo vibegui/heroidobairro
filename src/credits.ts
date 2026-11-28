@@ -1,17 +1,16 @@
 // Credits: 1 credit = 1 generated site. Ledger in D1 (`credits`, balance = SUM(delta)),
-// bought as AbacatePay hosted checkouts (Pix), confirmed by their webhook.
-import { abacatepay } from "./abacatepay.ts";
+// bought as Pix through Tyxter's Payments API (AbacatePay connected there), confirmed by Tyxter's payment.paid webhook.
 import { type Env, saveMessage } from "./db.ts";
-import { sendText } from "./tyxter.ts";
+import { sendText, TyxterError, tyxter, waitDispatched } from "./tyxter.ts";
 
 export type Reason = "promo_builders_day" | "purchase" | "site_generated" | "refund" | "admin";
 
-/** Package (R$) → credits, price in cents and the AbacatePay product (created 2026-11-28, production). */
+/** Package (R$) → credits and price in cents. */
 export const PACKAGES = {
-	"5": { credits: 2, amount: 500, product: "prod_3eQakdBNPenJYKQLrLPQAQxf" },
-	"10": { credits: 5, amount: 1000, product: "prod_zEY3Wc2xX3N0WjBLaM6EpWkq" },
-	"50": { credits: 30, amount: 5000, product: "prod_Z6nhnEWKYq3q5JbgPJBzbweT" },
-	"100": { credits: 70, amount: 10000, product: "prod_6CwzeHhaG4mgK06ysEHxjj2s" },
+	"5": { credits: 2, amount: 500 },
+	"10": { credits: 5, amount: 1000 },
+	"50": { credits: 30, amount: 5000 },
+	"100": { credits: 70, amount: 10000 },
 } as const;
 export type Package = keyof typeof PACKAGES;
 export const isPackage = (p: string): p is Package => Object.hasOwn(PACKAGES, p);
@@ -63,94 +62,121 @@ export interface Checkout {
 	package: Package;
 	credits: number;
 	amount: number;
-	url: string;
+	url: string | null;
 	pix_code: string | null;
 }
 
+/** The fields we use of a Tyxter payment_request (GET/POST /v1/payments). */
+interface TyxterPayment {
+	id: string;
+	status: string;
+	payment_link_url: string | null;
+	pix_copy_paste: string | null;
+}
+
+const TERMINAL = new Set(["paid", "failed", "expired", "cancelled"]);
+
 /**
- * Hosted AbacatePay checkout (Pix only) for a package. No customer data needed: the buyer fills it on the page.
- * A pending checkout for the same contact + package from the last 30 min is reused (caps spam).
+ * Tyxter mints the Pix code (or link) asynchronously: poll GET /v1/payments/{id} until one shows up.
+ * Bounded: `tries` reads, then it gives up (the row stays pending, the next "comprar" reads it again).
  */
-export async function buyCredits(env: Env, contact: string, pkg: Package): Promise<Checkout> {
+async function waitReady(env: Env, pay: TyxterPayment, tries = 10, stepMs = 1000): Promise<TyxterPayment> {
+	for (let i = 0; i < tries && !pay.pix_copy_paste && !pay.payment_link_url && !TERMINAL.has(pay.status); i++) {
+		await new Promise((r) => setTimeout(r, stepMs));
+		pay = await tyxter<TyxterPayment>(env, "GET", `/v1/payments/${encodeURIComponent(pay.id)}`);
+	}
+	return pay;
+}
+
+/**
+ * A payment request through Tyxter's Payments API (AbacatePay is the provider connected there):
+ * transparent Pix (copia e cola in the chat) when the project's provider accepts it, else the hosted link.
+ */
+async function createPayment(env: Env, contact: string, pkg: Package): Promise<TyxterPayment> {
+	const p = PACKAGES[pkg];
+	const body = {
+		amount_brl_centavos: p.amount,
+		description: `Herói do Bairro: ${p.credits} créditos (${pkg} reais)`, // AbacatePay rejects "$"
+		external_reference: `${contact}:${pkg}:${Date.now()}`,
+		metadata: { contact, package: pkg },
+	};
+	try {
+		return await tyxter<TyxterPayment>(env, "POST", "/v1/payments", { ...body, provider_options: { abacate_pay: { charge_type: "pix" } } });
+	} catch (err) {
+		if (!(err instanceof TyxterError && err.code === "payment_provider_options_unsupported")) throw err;
+		return tyxter<TyxterPayment>(env, "POST", "/v1/payments", body);
+	}
+}
+
+/**
+ * Pix for a credits package, created through Tyxter (no customer data). A pending one for the same
+ * contact + package from the last 30 min is reused (caps spam). Paid comes back as `payment.paid` on /tyxter/webhook.
+ */
+export async function buyCredits(env: Env, contact: string, pkg: Package, stepMs = 1000): Promise<Checkout> {
 	const p = PACKAGES[pkg];
 	const { results } = await env.DB.prepare(
 		`SELECT id, url, pix_code FROM payments WHERE contact = ? AND package = ? AND status = 'pending' AND at > ? ORDER BY at DESC LIMIT 1`,
 	)
 		.bind(contact, pkg, Date.now() - 30 * 60_000)
-		.all<{ id: string; url: string; pix_code: string | null }>();
-	if (results[0]) return { ...results[0], package: pkg, credits: p.credits, amount: p.amount };
+		.all<{ id: string; url: string | null; pix_code: string | null }>();
+	const cached = results[0];
+	if (cached?.url || cached?.pix_code) return { ...cached, package: pkg, credits: p.credits, amount: p.amount };
 
-	const c = await abacatepay(env, "POST", "/v2/checkouts/create", {
-		items: [{ id: p.product, quantity: 1 }],
-		methods: ["PIX"],
-		metadata: { contact, package: pkg },
-	});
-	if (!c?.id || !c?.url) throw new Error("AbacatePay checkout sem id/url");
-	await env.DB.prepare(`INSERT INTO payments (id, contact, package, credits, amount, status, url, pix_code, at) VALUES (?, ?, ?, ?, ?, 'pending', ?, NULL, ?)`)
-		.bind(c.id, contact, pkg, p.credits, p.amount, c.url, Date.now())
-		.run();
-	return { id: c.id, package: pkg, credits: p.credits, amount: p.amount, url: c.url, pix_code: null };
+	let pay: TyxterPayment;
+	if (cached) pay = await waitReady(env, { id: cached.id, status: "link_pending", payment_link_url: null, pix_copy_paste: null }, 3, stepMs);
+	else {
+		pay = await createPayment(env, contact, pkg);
+		if (!pay?.id) throw new Error("Tyxter payment sem id");
+		// Saved before the wait: payment.paid must find it even if the wait gives up.
+		await env.DB.prepare(`INSERT INTO payments (id, contact, package, credits, amount, status, url, pix_code, at) VALUES (?, ?, ?, ?, ?, 'pending', NULL, NULL, ?)`)
+			.bind(pay.id, contact, pkg, p.credits, p.amount, Date.now())
+			.run();
+		pay = await waitReady(env, pay, 10, stepMs);
+	}
+	if (TERMINAL.has(pay.status) && pay.status !== "paid") {
+		await env.DB.prepare(`UPDATE payments SET status = ? WHERE id = ?`).bind(pay.status, pay.id).run();
+		throw new Error(`Tyxter payment ${pay.status}`);
+	}
+	if (!pay.pix_copy_paste && !pay.payment_link_url) throw new Error("Tyxter payment ainda sem Pix/link");
+	await env.DB.prepare(`UPDATE payments SET url = ?, pix_code = ? WHERE id = ?`).bind(pay.payment_link_url, pay.pix_copy_paste, pay.id).run();
+	return { id: pay.id, package: pkg, credits: p.credits, amount: p.amount, url: pay.payment_link_url, pix_code: pay.pix_copy_paste };
 }
 
 /**
- * A paid checkout: mark it paid and grant its credits once (ref = checkout id, so replays and
- * manual resends with a new event id grant nothing). Returns the new balance, or null if nothing changed.
+ * A paid payment: mark it paid and grant its credits once (ref = payment id, so webhook retries and
+ * resends grant nothing). Returns the new balance, or null if nothing changed.
  */
-export async function checkoutPaid(env: Env, checkoutId: string, paidAmount: number): Promise<{ contact: string; credits: number; balance: number } | null> {
+export async function checkoutPaid(env: Env, paymentId: string, paidAmount: number): Promise<{ contact: string; credits: number; balance: number } | null> {
 	const { results } = await env.DB.prepare(`SELECT contact, credits, amount FROM payments WHERE id = ?`)
-		.bind(checkoutId)
+		.bind(paymentId)
 		.all<{ contact: string; credits: number; amount: number }>();
 	const pay = results[0];
-	if (!pay) return null; // not ours (e.g. a checkout made in the dashboard)
+	if (!pay) return null; // not ours (e.g. a payment made in the dashboard)
 	if (paidAmount < pay.amount) {
-		console.error("abacatepay: paid less than the package", { checkoutId, paidAmount, amount: pay.amount });
+		console.error("payment: paid less than the package", { paymentId, paidAmount, amount: pay.amount });
 		return null;
 	}
-	if (!(await grant(env.DB, pay.contact, pay.credits, "purchase", checkoutId))) return null;
-	await env.DB.prepare(`UPDATE payments SET status = 'paid', paid_at = ? WHERE id = ?`).bind(Date.now(), checkoutId).run();
+	if (!(await grant(env.DB, pay.contact, pay.credits, "purchase", paymentId))) return null;
+	await env.DB.prepare(`UPDATE payments SET status = 'paid', paid_at = ? WHERE id = ?`).bind(Date.now(), paymentId).run();
 	return { contact: pay.contact, credits: pay.credits, balance: await balance(env.DB, pay.contact) };
 }
 
-const ABACATEPAY_SIGNING_KEY =
-	"t9dXRhHHo3yDEj5pVDYz0frf7q6bMKyMRmxxCPIPp3RCplBfXRxqlC6ZpiWmOqj4L63qEaeUOtrCI8P0VMUgo6iIga2ri9ogaHFs0WIIywSMg0q7RmBfybe1E5XJcfC4IW3alNqym0tXoAKkzvfEjZxV6bE0oG2zJrNNYmUCKZyV0KZ3JS8Votf9EAWWYdiDkMkpbMdPggfh1EqHlVkMiTady6jOR3hyzGEHrIz2Ret0xHKMbiqkr9HS1JhNHDX9";
-
-const enc = new TextEncoder();
-async function safeEqual(a: string, b: string) {
-	// Compare digests: constant time regardless of where the strings differ, and of their lengths.
-	const [x, y] = await Promise.all([a, b].map((s) => crypto.subtle.digest("SHA-256", enc.encode(s))));
-	const A = new Uint8Array(x);
-	const B = new Uint8Array(y);
-	let diff = 0;
-	for (let i = 0; i < A.length; i++) diff |= A[i] ^ B[i];
-	return diff === 0;
-}
-
-/**
- * AbacatePay webhook auth (docs.abacatepay.com/pages/notificacoes/seguranca): our secret in
- * X-Webhook-Secret or ?webhookSecret= proves the origin; X-Webhook-Signature (HMAC-SHA256 of the raw
- * body with AbacatePay's public key, base64) proves the body is intact. Fails closed without the secret.
- */
-export async function verifyAbacatepay(raw: string, req: Request, secret: string | undefined): Promise<boolean> {
-	if (!secret) return false;
-	const got = req.headers.get("x-webhook-secret") ?? new URL(req.url).searchParams.get("webhookSecret") ?? "";
-	if (!(await safeEqual(got, secret))) return false;
-	const key = await crypto.subtle.importKey("raw", enc.encode(ABACATEPAY_SIGNING_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-	const mac = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(raw)))));
-	return safeEqual(req.headers.get("x-webhook-signature") ?? "", mac);
-}
-
-/** Handles a verified event; returns the WhatsApp confirmation to send, if any. */
-export async function onAbacatepayEvent(env: Env, event: any): Promise<{ contact: string; text: string } | null> {
-	const c = event?.data?.checkout;
-	if (event?.event !== "checkout.completed" || c?.status !== "PAID" || typeof c.id !== "string") return null;
-	const done = await checkoutPaid(env, c.id, Number(c.paidAmount ?? c.amount ?? 0));
+/** Tyxter `payment.paid` (data = payment_request snapshot, amount_brl a decimal string); returns the WhatsApp confirmation. */
+export async function onPaymentPaid(env: Env, data: any): Promise<{ contact: string; text: string } | null> {
+	if (data?.status !== "paid" || typeof data.id !== "string") return null;
+	const done = await checkoutPaid(env, data.id, Math.round(Number(data.amount_brl ?? 0) * 100));
 	return done && { contact: done.contact, text: `Pix confirmado! +${done.credits} créditos. Saldo: ${done.balance}` };
 }
 
-export async function notify(env: Env, contact: string, text: string) {
+/** Sends one or more texts in order (each waits for the previous to leave Tyxter's queue). */
+export async function notify(env: Env, contact: string, texts: string | string[]) {
 	try {
-		await sendText(env, contact, text);
-		await saveMessage(env.DB, contact, "out", text);
+		let prev = "";
+		for (const text of [texts].flat()) {
+			if (prev) await waitDispatched(env, prev);
+			prev = (await sendText(env, contact, text))?.id ?? "";
+			await saveMessage(env.DB, contact, "out", text);
+		}
 	} catch (err) {
 		console.error("credits notify failed", { contact, err: String(err) }); // e.g. outside the 24h window
 	}
@@ -166,9 +192,9 @@ const norm = (s: string) =>
 
 /**
  * WhatsApp commands handled before the agent: "saldo"/"créditos", "comprar", "comprar 10".
- * Returns the reply, or null to let reply() answer.
+ * Returns the reply (several messages: the Pix code goes alone, so a long-press copies just it), or null to let reply() answer.
  */
-export async function creditsCommand(env: Env, contact: string, text: string): Promise<string | null> {
+export async function creditsCommand(env: Env, contact: string, text: string): Promise<string | string[] | null> {
 	const t = norm(text);
 	if (t === "saldo" || t === "creditos") {
 		const b = await balance(env.DB, contact);
@@ -179,7 +205,9 @@ export async function creditsCommand(env: Env, contact: string, text: string): P
 	if (!m[1] || !isPackage(m[1])) return `Pacotes de créditos (1 crédito = 1 site), pagos no Pix:\n${PACKAGE_LIST}`;
 	try {
 		const c = await buyCredits(env, contact, m[1]);
-		return `*${c.credits} créditos por R$ ${m[1]}*. Paga no Pix por aqui:\n${c.url}${c.pix_code ? `\n\nPix copia e cola:\n${c.pix_code}` : ""}\n\nAssim que o Pix cair, eu te aviso e os créditos entram na hora.`;
+		const after = "Assim que o Pix cair, eu te aviso e os créditos entram na hora.";
+		if (c.pix_code) return [`*${c.credits} créditos por R$ ${m[1]}*. Copia o código Pix aqui embaixo e paga no app do seu banco (Pix copia e cola). ${after}`, c.pix_code];
+		return `*${c.credits} créditos por R$ ${m[1]}*. Paga no Pix por aqui:\n${c.url}\n\n${after}`;
 	} catch (err) {
 		console.error("buy credits failed", { contact, err: String(err) });
 		return "Não consegui gerar o Pix agora. Tenta de novo daqui a pouco?";

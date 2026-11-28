@@ -132,7 +132,7 @@ Tudo roda num único Cloudflare Worker, feito com [Hono](https://hono.dev):
 - **WhatsApp.** As mensagens chegam pela [Tyxter](https://tyxter.com) num webhook assinado (`/tyxter/webhook`), ficam salvas no D1 e são respondidas pelo agente em [`src/reply.ts`](src/reply.ts).
 - **Agente e raio-x.** Os negócios vêm do Google Places e do OpenStreetMap. O raio-x de cada um e as respostas do agente usam um modelo via OpenRouter.
 - **Sites.** O gerador monta seções e conteúdo e grava HTML estático no R2. Cada site sai em `<slug>.heroidobairro.com.br`, servido pelo próprio Worker, como prévia `noindex` até o dono comprar.
-- **Créditos e Pix.** Checkout e webhook da AbacatePay.
+- **Créditos e Pix.** Pix copia e cola pela API de pagamentos da Tyxter (AbacatePay), confirmado pelo webhook da Tyxter.
 - **Admin.** Um MCP App em `/mcp`, aberto dentro do deco.chat com login por JWT: conversas, sites, créditos e pagamentos.
 
 ```sh

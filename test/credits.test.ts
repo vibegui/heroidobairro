@@ -57,79 +57,92 @@ test("generateAndPublish with a contact: spends 1, refunds on failure, refuses a
 	expect(await balance(DB, C)).toBe(1);
 });
 
-function mockAbacate() {
-	const calls: { url: string; body: any }[] = [];
+/** Tyxter mock: POST /v1/payments → link_pending (or ready at once), GET /v1/payments/{id} → the Pix code; sends → msg ids. */
+function mockTyxter(opts: { ready?: boolean; refusePix?: boolean } = {}) {
+	const calls: { url: string; method: string; body: any }[] = [];
+	let n = 0;
 	globalThis.fetch = mock(async (url: any, init: any) => {
 		const u = String(url);
-		calls.push({ url: u, body: init?.body ? JSON.parse(init.body) : undefined });
-		if (u.endsWith("/v2/checkouts/create")) return Response.json({ success: true, data: { id: `bill_${calls.length}`, url: `https://app.abacatepay.com/pay/bill_${calls.length}`, status: "PENDING" } });
-		return Response.json({ id: "msg_out" }); // Tyxter send
+		const method = init?.method ?? "GET";
+		const body = init?.body ? JSON.parse(init.body) : undefined;
+		calls.push({ url: u, method, body });
+		if (u.endsWith("/v1/payments") && method === "POST") {
+			if (opts.refusePix && body.provider_options) return Response.json({ error: { code: "payment_provider_options_unsupported", message: "no" } }, { status: 400 });
+			const id = `pay_${++n}`;
+			const hosted = !body.provider_options;
+			return Response.json({ id, status: opts.ready ? "link_generated" : "link_pending", payment_link_url: opts.ready && hosted ? `https://pay.example/${id}` : null, pix_copy_paste: opts.ready && !hosted ? `00020101PIX${id}` : null });
+		}
+		const get = /\/v1\/payments\/(pay_\d+)$/.exec(u);
+		if (get) return Response.json({ id: get[1], status: "link_generated", payment_link_url: null, pix_copy_paste: `00020101PIX${get[1]}` });
+		return Response.json({ id: `msg_${calls.length}`, status: "sent" }); // Tyxter send / message read
 	}) as any;
 	return calls;
 }
 
-test("buy_credits: creates a Pix checkout for the package, saves it, reuses a fresh pending one", async () => {
+const TX = { TYXTER_API_KEY: "tx_test", TYXTER_PHONE_NUMBER_ID: "cm_phone" };
+
+test("buyCredits: Tyxter transparent Pix, polled until the code exists, saved, a fresh pending one reused", async () => {
 	const DB = await db();
-	const calls = mockAbacate();
-	const env = { DB, ABACATEPAY_API_KEY: "abc_test" } as any;
-	const c = await buyCredits(env, C, "5");
-	expect(c).toMatchObject({ credits: 2, amount: 500, url: "https://app.abacatepay.com/pay/bill_1" });
-	expect(calls[0].body).toMatchObject({ items: [{ id: "prod_3eQakdBNPenJYKQLrLPQAQxf", quantity: 1 }], methods: ["PIX"] });
-	expect((await buyCredits(env, C, "5")).id).toBe(c.id);
-	expect(calls.length).toBe(1);
-	expect(DB.raw.prepare("SELECT contact, package, credits, amount, status FROM payments").all()).toEqual([{ contact: C, package: "5", credits: 2, amount: 500, status: "pending" }]);
+	const calls = mockTyxter();
+	const env = { DB, ...TX } as any;
+	const c = await buyCredits(env, C, "5", 1);
+	expect(c).toMatchObject({ id: "pay_1", credits: 2, amount: 500, pix_code: "00020101PIXpay_1", url: null });
+	const create = calls.find((x) => x.method === "POST" && x.url.endsWith("/v1/payments"))!;
+	expect(create.url).toBe("https://api.tyxter.com/v1/payments");
+	expect(create.body).toMatchObject({ amount_brl_centavos: 500, metadata: { contact: C, package: "5" }, provider_options: { abacate_pay: { charge_type: "pix" } } });
+	expect(create.body.description).toContain("2 créditos");
+	expect(calls.filter((x) => x.url.endsWith("/v1/payments/pay_1")).length).toBe(1);
+	const before = calls.length;
+	expect((await buyCredits(env, C, "5", 1)).pix_code).toBe(c.pix_code); // reuse: no new call
+	expect(calls.length).toBe(before);
+	expect(DB.raw.prepare("SELECT id, contact, package, credits, amount, status, pix_code FROM payments").all()).toEqual([
+		{ id: "pay_1", contact: C, package: "5", credits: 2, amount: 500, status: "pending", pix_code: "00020101PIXpay_1" },
+	]);
 });
 
-async function abacateHeaders(raw: string, secret = "s3cret") {
-	const key = await crypto.subtle.importKey(
-		"raw",
-		new TextEncoder().encode(
-			"t9dXRhHHo3yDEj5pVDYz0frf7q6bMKyMRmxxCPIPp3RCplBfXRxqlC6ZpiWmOqj4L63qEaeUOtrCI8P0VMUgo6iIga2ri9ogaHFs0WIIywSMg0q7RmBfybe1E5XJcfC4IW3alNqym0tXoAKkzvfEjZxV6bE0oG2zJrNNYmUCKZyV0KZ3JS8Votf9EAWWYdiDkMkpbMdPggfh1EqHlVkMiTady6jOR3hyzGEHrIz2Ret0xHKMbiqkr9HS1JhNHDX9",
-		),
-		{ name: "HMAC", hash: "SHA-256" },
-		false,
-		["sign"],
-	);
-	const sig = Buffer.from(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(raw))).toString("base64");
-	return { "x-webhook-secret": secret, "x-webhook-signature": sig };
-}
-
-test("abacatepay webhook: paid → credits once (replay and resend ignored), then WhatsApp", async () => {
+test("buyCredits: provider refuses transparent Pix → hosted link", async () => {
 	const DB = await db();
-	const calls = mockAbacate();
-	const env = { DB, ABACATEPAY_API_KEY: "abc_test", ABACATEPAY_WEBHOOK_SECRET: "s3cret", TYXTER_API_KEY: "tx_test", TYXTER_PHONE_NUMBER_ID: "cm_phone" } as any;
+	const calls = mockTyxter({ ready: true, refusePix: true });
+	const c = await buyCredits({ DB, ...TX } as any, C, "10", 1);
+	expect(c).toMatchObject({ url: "https://pay.example/pay_1", pix_code: null, credits: 5 });
+	expect(calls.filter((x) => x.method === "POST" && x.url.endsWith("/v1/payments")).map((x) => !!x.body.provider_options)).toEqual([true, false]);
+});
+
+test("tyxter payment.paid: credits once (retries and resends ignored), less than the price ignored, then WhatsApp", async () => {
+	const DB = await db();
+	const calls = mockTyxter({ ready: true });
+	const env = { DB, ...TX, TYXTER_WEBHOOK_SIGNING_SECRET: SECRET } as any;
 	await grant(DB, C, 3, "admin");
-	const { id } = await buyCredits(env, C, "10");
-	const event = (logId: string) =>
-		JSON.stringify({ id: logId, event: "checkout.completed", apiVersion: 2, devMode: false, data: { checkout: { id, status: "PAID", amount: 1000, paidAmount: 1000 } } });
-	const post = async (raw: string, headers: Record<string, string>, query = "") => {
+	const { id } = await buyCredits(env, C, "10", 1);
+	const post = async (envelope: string, data: object) => {
+		const raw = JSON.stringify({ id: envelope, type: "payment.paid", occurred_at: new Date().toISOString(), data: { id, object: "payment_request", status: "paid", amount_brl: "10.00", currency: "BRL", ...data } });
+		const headers = await sign(raw);
+		headers.set("tyxter-webhook-id", envelope);
 		const waits: Promise<unknown>[] = [];
 		const ctx = { waitUntil: (p: Promise<unknown>) => waits.push(p), passThroughOnException() {} };
-		const res = await app.fetch(new Request(`https://x/abacatepay/webhook${query}`, { method: "POST", headers, body: raw }), env, ctx as any);
+		const res = await app.fetch(new Request("https://x/tyxter/webhook", { method: "POST", headers, body: raw }), env, ctx as any);
 		await Promise.all(waits);
 		return res.status;
 	};
 
-	const raw = event("log_1");
-	expect(await post(raw, await abacateHeaders(raw, "wrong"))).toBe(401);
-	expect(await post(raw, { ...(await abacateHeaders(raw)), "x-webhook-signature": "AAAA" })).toBe(401);
-	expect(await post(raw, await abacateHeaders(raw))).toBe(200);
-	expect(await post(raw, await abacateHeaders(raw))).toBe(200); // retry, same log id
-	const resend = event("log_2"); // manual resend from the dashboard: new log id, same checkout
-	const { "x-webhook-secret": _, ...sigOnly } = await abacateHeaders(resend);
-	expect(await post(resend, sigOnly, "?webhookSecret=s3cret")).toBe(200);
+	expect(await post("evt_a", { amount_brl: "9.99" })).toBe(200); // underpaid: nothing
+	expect(await balance(DB, C)).toBe(3);
+	expect(await post("evt_b", {})).toBe(200);
+	expect(await post("evt_b", {})).toBe(200); // retry
+	expect(await post("evt_c", {})).toBe(200); // resend, new envelope
+	expect(await post("evt_d", { id: "pay_not_ours" })).toBe(200);
 
 	expect(await balance(DB, C)).toBe(8);
 	expect(DB.raw.prepare("SELECT status FROM payments").get()).toEqual({ status: "paid" });
-	const sends = calls.filter((c) => c.url.endsWith("/v1/messages"));
+	const sends = calls.filter((c) => c.method === "POST" && c.url.endsWith("/v1/messages"));
 	expect(sends.length).toBe(1);
-	expect(sends[0].body.message.text.body ?? JSON.stringify(sends[0].body)).toContain("Pix confirmado! +5 créditos. Saldo: 8");
+	expect(sends[0].body.message.text.body).toBe("Pix confirmado! +5 créditos. Saldo: 8");
 });
 
 test("whatsapp: promo on first message, 'saldo' and 'comprar 5' answered before the agent", async () => {
 	const DB = fakeD1();
-	const calls = mockAbacate();
-	const env = { DB, TYXTER_API_KEY: "tx_sandbox_x", TYXTER_WEBHOOK_SIGNING_SECRET: SECRET, TYXTER_PHONE_NUMBER_ID: "cm_phone", ABACATEPAY_API_KEY: "abc_test" };
+	const calls = mockTyxter({ ready: true });
+	const env = { DB, TYXTER_API_KEY: "tx_sandbox_x", TYXTER_WEBHOOK_SIGNING_SECRET: SECRET, TYXTER_PHONE_NUMBER_ID: "cm_phone" };
 	let n = 0;
 	const say = async (text: string) => {
 		const body = JSON.stringify({
@@ -147,8 +160,9 @@ test("whatsapp: promo on first message, 'saldo' and 'comprar 5' answered before 
 	await say("comprar 5");
 	const out = DB.raw.prepare("SELECT text FROM messages WHERE direction = 'out' ORDER BY id").all().map((r: any) => r.text);
 	expect(out[0]).toContain("Seu saldo: *10 créditos*");
-	expect(out[1]).toContain("https://app.abacatepay.com/pay/bill_");
-	expect(calls.some((c) => c.url.endsWith("/v2/checkouts/create"))).toBe(true);
+	expect(out[1]).toContain("*2 créditos por R$ 5*");
+	expect(out[2]).toBe("00020101PIXpay_1"); // the code alone, easy to copy
+	expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/v1/payments"))).toBe(true);
 	expect(await balance(DB, C)).toBe(10);
 	expect(DB.raw.prepare("SELECT name FROM contacts").get()).toEqual({ name: "Ana" });
 });
