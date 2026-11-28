@@ -19,6 +19,7 @@ const SITE_HOST = new RegExp(`^([a-z0-9-]+)\\.${SITE_DOMAIN.replaceAll(".", "\\.
 app.use("*", async (c, next) => {
 	const slug = SITE_HOST.exec(new URL(c.req.url).hostname)?.[1];
 	if (!slug || RESERVED.has(slug)) return next();
+	if (c.req.path.startsWith("/m/")) return next(); // brand images, on every host
 	if (c.req.path === "/") return serveSite(c.env, slug);
 	const proposal = /^\/p\/([^/]+)$/.exec(c.req.path)?.[1];
 	return proposal ? serveProposal(c.env, slug, proposal) : notFound();
@@ -40,6 +41,17 @@ async function serveProposal(env: Env, slug: string, file: string) {
 		},
 	});
 }
+
+// The shop's brand images (src/brand.ts): R2 brands/<key>/<file>.
+app.get("/m/:key/:file", async (c) => {
+	const { key, file } = c.req.param();
+	if (!/^[a-f0-9]{20}$/.test(key) || !/^(logo|post-\d)\.(jpg|png|webp)$/.test(file)) return c.notFound();
+	const obj = await c.env.SITES?.get(`brands/${key}/${file}`);
+	if (!obj) return c.notFound();
+	return new Response(obj.body, {
+		headers: { "content-type": obj.httpMetadata?.contentType ?? "image/jpeg", "cache-control": "public, max-age=604800", etag: obj.httpEtag },
+	});
+});
 
 async function serveSite(env: Env, slug: string) {
 	const obj = /^[a-z0-9-]{1,60}$/.test(slug) ? await env.SITES?.get(siteKey(slug, "index.html")) : null;

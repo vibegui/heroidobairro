@@ -89,6 +89,7 @@ export interface InstagramProfile {
 	postsLast30d?: number; // among the latest 12
 	photo?: string; // profile picture, usually the logo (data: URL once downloaded)
 	postImages?: string[]; // covers of the 2 newest posts (data: URLs once downloaded)
+	bio?: string; // the profile's biography (for the site's copy)
 }
 
 const DAY = 86_400_000;
@@ -110,6 +111,7 @@ export function fromApify(item: any, now = Date.now()): InstagramProfile | undef
 		postsLast30d: latest.length ? latest.filter((p: { at: number }) => now - p.at <= 30 * DAY).length : undefined,
 		photo: typeof pic === "string" ? pic : undefined,
 		postImages: latest.flatMap((p: { img?: string }) => (p.img ? [p.img] : [])).slice(0, 2),
+		...(typeof item.biography === "string" && item.biography.trim() && { bio: item.biography.trim().slice(0, 300) }),
 	};
 }
 
@@ -308,12 +310,17 @@ export function fromModel(i: number, name: string, raw: string, instagram?: Inst
 
 /** One business. Never throws: falls back to the plain version. */
 export async function raioX(env: Env, b: Business, i: number): Promise<string> {
+	return (await raioXWithInstagram(env, b, i)).text;
+}
+
+/** The raio-x and the Instagram it read (for src/brand.ts: the site uses the same logo, colors and posts). */
+export async function raioXWithInstagram(env: Env, b: Business, i: number): Promise<{ text: string; instagram?: Instagram }> {
 	// No site to read the handle from → the web search starts right away, alongside.
 	const early = b.website ? undefined : findInstagram(env, b);
 	const { site, instagram: onSite } = await checkSite(b.website);
 	const found = onSite ?? (await (early ?? findInstagram(env, b)));
 	const instagram: Instagram | undefined = found ? { handle: found, via: onSite ? "site" : "busca", ...(await instagramProfile(env, found)) } : undefined;
-	if (!env.OPENROUTER_API_KEY) return plainRaioX(b, i, site, instagram);
+	if (!env.OPENROUTER_API_KEY) return { text: plainRaioX(b, i, site, instagram), instagram };
 
 	const igImages = [instagram?.photo, ...(instagram?.postImages ?? [])].filter((u): u is string => !!u);
 	const facts = {
@@ -355,10 +362,10 @@ export async function raioX(env: Env, b: Business, i: number): Promise<string> {
 	try {
 		const text = await complete(env, messages, { maxTokens: 2_000, timeoutMs: 15_000 }); // thinking counts against max_tokens
 		const out = text && fromModel(i, b.name, text, instagram);
-		if (out) return out;
+		if (out) return { text: out, instagram };
 		console.warn("raio-x off format", { name: b.name, text: text?.slice(0, 300) });
 	} catch (err) {
 		console.error("raio-x model failed", { name: b.name, err: String(err) });
 	}
-	return plainRaioX(b, i, site, instagram);
+	return { text: plainRaioX(b, i, site, instagram), instagram };
 }

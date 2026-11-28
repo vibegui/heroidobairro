@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { mcpAuthorized } from "../auth.ts";
 import type { Env } from "../db.ts";
 import { FIXTURES, type FixtureName } from "./fixtures.ts";
+import { marca } from "./lab-marca.ts";
 import { type Page, renderPage } from "./render.ts";
 import { PERSONALITIES, type PersonalityName } from "./personality.ts";
 
@@ -29,6 +30,9 @@ lab.use("*", async (c, next) => {
 	await next();
 	c.res.headers.set("x-robots-tag", "noindex, nofollow");
 });
+
+// The shop's brand read from its logo and posts (src/site/lab-marca.ts).
+lab.route("/marca", marca);
 
 const fixtureOf = (name?: string) => FIXTURES[(name && name in FIXTURES ? name : "brisa") as FixtureName];
 

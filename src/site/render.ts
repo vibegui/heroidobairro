@@ -10,6 +10,7 @@ import * as Hero from "./sections/Hero.tsx";
 import * as LocationHours from "./sections/LocationHours.tsx";
 import * as Reviews from "./sections/Reviews.tsx";
 import * as Services from "./sections/Services.tsx";
+import { shiftL } from "./color.ts";
 import { OPEN_SCRIPT } from "./hours.ts";
 import { FONT_SPECS, fallbackFor, PERSONALITIES, type PersonalityName, SINGLE_WEIGHT } from "./personality.ts";
 import { mapsSearch, PhoneIcon, PinIcon, telLink, WhatsIcon, waLink } from "./ui.tsx";
@@ -120,7 +121,8 @@ function withPersonality(t: any, name: PersonalityName, hex: (v: unknown, d: str
 	const pal = p.palette;
 	const dark = luminance(pal.background) < 0.3;
 	let primary = hex(t.primary, pal.primary);
-	for (let i = 0; i < 12 && contrast(primary, pal.background) < 3.2; i++) primary = mix(primary, pal.text, 0.18);
+	// Move only the lightness (OKLCH) until it reads on the paper: the brand's hue and chroma stay.
+	for (let i = 0; i < 20 && contrast(primary, pal.background) < 3.2; i++) primary = shiftL(primary, dark ? 1 : -1);
 	let accent = hex(t.accent, pal.accent);
 	if (contrast(accent, primary) < 1.6) accent = pal.accent;
 	const background = mix(pal.background, primary, pal.tint);

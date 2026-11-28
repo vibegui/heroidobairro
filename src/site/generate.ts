@@ -6,6 +6,7 @@ import type { Env } from "../db.ts";
 import type { Business } from "../places.ts";
 import { DEFAULT_MODEL } from "../llm.ts";
 import { PERSONALITIES, PERSONALITY_NAMES, type PersonalityName } from "./personality.ts";
+import { hexToOklch } from "./color.ts";
 import { normalizeTheme, type Page, renderPage } from "./render.ts";
 import { trusted } from "./ui.tsx";
 
@@ -24,6 +25,19 @@ export interface SiteInput extends Omit<Business, "distanceM"> {
 	quotes?: { text: string; author?: string }[];
 	/** Free text from the hero or the owner: what they sell, prices, story. */
 	info?: string;
+	// ---- The shop's own brand (src/brand.ts reads it from the Instagram and the facade).
+	/** Brand colors read from the logo/facade/posts, strongest first (#rrggbb). Win over the model's. */
+	brandColors?: string[];
+	/** The logo is black/white: brandColors[0] is its ink. */
+	brandMono?: boolean;
+	/** The Instagram profile picture, https (served from R2). Shown in the header only if it is a logo. */
+	logoUrl?: string;
+	/** Heuristic (few colors, flat background); the model's own yes/no wins when it answers. */
+	logoLooksLikeLogo?: boolean;
+	/** Newest Instagram posts (https), after Google's photos. */
+	instagramPosts?: string[];
+	instagramFollowers?: number;
+	instagramBio?: string;
 }
 
 const NAMES = ["Header", "Hero", "Services", "About", "Gallery", "Reviews", "LocationHours", "Cta", "Footer", "Custom"] as const;
@@ -90,8 +104,8 @@ function clean(v: unknown, s: Schema): unknown {
 // ---- facts: straight from the input, per section. A section whose facts are missing is dropped.
 type Facts = ReturnType<typeof facts>;
 function facts(b: SiteInput) {
-	const https = (u?: string) => (u && /^https:\/\//.test(u) ? u : undefined);
-	const photos = [...new Set([b.photoUrl, ...(b.photos ?? [])].map(https).filter((u): u is string => !!u))];
+	const https = (u?: string) => (u && ownImage(u) ? u : undefined);
+	const photos = [...new Set([b.photoUrl, ...(b.photos ?? []), ...(b.instagramPosts ?? [])].map(https).filter((u): u is string => !!u))];
 	const mobile = b.phone && /^(55)?\d{2}9\d{8}$/.test(b.phone.replace(/\D/g, "")) ? b.phone : undefined;
 	const hours = (b.hours ?? [])
 		.map((h) => {
@@ -114,12 +128,28 @@ function facts(b: SiteInput) {
 		hours: hours.length ? hours : undefined,
 		photos,
 		quotes: b.quotes?.filter((q) => q?.text?.trim()).slice(0, 6),
+		logo: undefined as string | undefined,
 	};
 }
+
+/** The brand's colors (algorithm, src/site/brand.ts) over the model's: primary = strongest, accent = a clearly different hue. */
+export function brandTheme(input: SiteInput): { primary?: string; accent?: string } {
+	const [primary, ...rest] = (input.brandColors ?? []).filter((c) => /^#[0-9a-f]{6}$/i.test(c));
+	if (!primary) return {};
+	if (input.brandMono) return { primary };
+	const [, , H] = hexToOklch(primary);
+	const accent = rest.find((c) => {
+		const [, , h] = hexToOklch(c);
+		return Math.abs(Math.atan2(Math.sin(h - H), Math.cos(h - H))) > 0.6;
+	});
+	return accent ? { primary, accent } : { primary };
+}
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** An image a page may show: https, or one of our own assets (/assets/…, the lab's examples). */
+const ownImage = (u: string) => /^https:\/\//.test(u) || /^\/assets\/[\w./-]+$/.test(u);
 
 const FACTS: Record<Name, (f: Facts) => Record<string, unknown> | null> = {
-	Header: (f) => ({ name: f.name, whatsapp: f.whatsapp, phone: f.phone }),
+	Header: (f) => ({ name: f.name, logo: f.logo, whatsapp: f.whatsapp, phone: f.phone }),
 	Hero: (f) => ({ name: f.name, photo: f.photos[0], whatsapp: f.whatsapp, phone: f.phone, mapsUrl: f.mapsUrl, rating: f.rating, reviews: f.reviews, address: f.address, hours: f.hours }),
 	Services: () => ({}),
 	About: (f) => ({ photo: f.photos[1] }),
@@ -135,7 +165,13 @@ const FACTS: Record<Name, (f: Facts) => Record<string, unknown> | null> = {
 };
 
 type Block = Page["sections"][number];
-type Draft = { theme?: unknown; seo?: { title?: unknown; description?: unknown }; sections?: unknown };
+type Draft = {
+	theme?: unknown;
+	seo?: { title?: unknown; description?: unknown };
+	sections?: unknown;
+	/** The model's look at the profile picture: is it a logo? */
+	logo?: unknown;
+};
 
 /**
  * Model draft (or template) + facts → a valid preview page. Keeps the draft's order and variants;
@@ -143,6 +179,8 @@ type Draft = { theme?: unknown; seo?: { title?: unknown; description?: unknown }
  */
 export function assemble(input: SiteInput, draft: Draft): Page {
 	const f = facts(input);
+	const isLogo = typeof draft.logo === "boolean" ? draft.logo : !!input.logoLooksLikeLogo;
+	if (isLogo && input.logoUrl && ownImage(input.logoUrl)) f.logo = input.logoUrl;
 	const raw: any[] = Array.isArray(draft.sections) ? draft.sections.filter((x) => x && typeof x === "object").slice(0, 14) : [];
 	const build = (n: Name, from: any = {}): Block | null => {
 		const fact = FACTS[n](f);
@@ -188,7 +226,7 @@ export function assemble(input: SiteInput, draft: Draft): Page {
 			...(f.photos[0] && { image: f.photos[0] }),
 			noIndexing: true,
 		},
-		theme: normalizeTheme(draft.theme),
+		theme: normalizeTheme({ ...(draft.theme && typeof draft.theme === "object" ? draft.theme : {}), ...brandTheme(input) }),
 		sections,
 	};
 }
@@ -395,13 +433,20 @@ const SYSTEM = `Você monta o site de um pequeno negócio de bairro no Brasil a 
 Seu trabalho: escolher a personalidade visual e as cores, as seções e variantes, e escrever o texto. Devolva SÓ um objeto JSON, sem markdown:
 {"theme":{"personality":"<${PERSONALITY_NAMES.join("|")}>","primary":"#rrggbb","accent":"#rrggbb","fontHeading":"(uma da lista da personalidade)","fontBody":"(uma da lista da personalidade)"},
  "seo":{"title":"até 60 caracteres","description":"até 155 caracteres"},
- "sections":[{"__resolveType":"site/sections/<Nome>.tsx","variant":"…", ...props}]}
+ "sections":[{"__resolveType":"site/sections/<Nome>.tsx","variant":"…", ...props}],
+ "logo":true|false (só quando vier a foto de perfil)}
 
 Personalidades (cada uma já define papel, tinta, tipografia, cantos e o jeito das fotos; você só escolhe a cor da marca):
 ${PERSONAS}
 
 Cores: primary é a cor da marca (pegue das fotos, da fachada ou do tipo de negócio; evite roxo genérico). accent é a segunda cor, pra botões e destaques; precisa contrastar com a primary. O sistema ajusta o contraste.
 Escolha a personalidade pelo que o negócio é e pelo bairro, não pelo óbvio: uma padaria pode ser clássica ou editorial; um quiosque de praia pode ser feira ou boteco. Dois negócios do mesmo tipo não precisam parecer iguais.
+
+Quando vierem imagens da marca (a foto de perfil do Instagram, a fachada, posts), elas mandam: o site tem de parecer a loja que está nelas.
+- Escolha a personalidade pelo que você VÊ: letreiro pintado à mão e azulejo puxam boteco; logo serifado fino e tons claros puxam delicado ou clássico; letra condensada e cor chapada puxam feira; logo geométrico e limpo puxa moderno; fachada escura e neon puxam noturno.
+- Escolha fontHeading e fontBody da lista da personalidade pelo tipo de letra do logo ou do letreiro (serifa, condensada, grotesca, cursiva).
+- As cores o sistema tira das imagens; mesmo assim devolva primary e accent (servem quando a leitura falha).
+- Some "logo": true no JSON se a primeira imagem (a foto de perfil) for de fato um logo ou a marca da loja; false se for foto de comida, de pessoa, da fachada ou qualquer outra coisa.
 
 Seções, na ordem que você quiser (Header e Footer o sistema põe nas pontas; o Hero vem logo depois do Header). Props que você escreve (JSON Schema):
 ${JSON.stringify(Object.fromEntries(NAMES.map((n) => [type(n), COPY[n]])))}
@@ -431,7 +476,37 @@ Como escrever:
 - ctaLabel: texto curto do botão de WhatsApp com o verbo certo (Reservar, Encomendar, Agendar, Pedir orçamento).
 - Ritmo: alterne seções claras e coloridas; não repita a variante de Cta.`;
 
+/**
+ * The brand images for the model, in order: profile picture, facade, up to 2 posts. Our own R2
+ * images (the /m/ route) go as data URLs, so the model never has to reach our domain.
+ */
+async function brandImages(env: Env, input: SiteInput): Promise<string[]> {
+	const urls = [input.logoUrl, input.photoUrl ?? input.photos?.[0], ...(input.instagramPosts ?? []).slice(0, 2)].filter((u): u is string => !!u && /^https:\/\//.test(u));
+	const own = new RegExp(`^https://[^/]*${SITE_DOMAIN.replaceAll(".", "\\.")}/m/([a-z0-9]{8,40})/([a-z0-9.-]{1,40})$`);
+	const out = await Promise.all(
+		[...new Set(urls)].map(async (u) => {
+			const m = own.exec(u);
+			if (!m) return u;
+			const obj = await env.SITES?.get(`brands/${m[1]}/${m[2]}`).catch(() => null);
+			if (!obj) return undefined;
+			const bytes = new Uint8Array(await obj.arrayBuffer());
+			let bin = "";
+			for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+			return `data:${obj.httpMetadata?.contentType ?? "image/jpeg"};base64,${btoa(bin)}`;
+		}),
+	);
+	return out.filter((u): u is string => !!u);
+}
+
 async function draftWithModel(env: Env, input: SiteInput): Promise<Draft> {
+	const images = input.logoUrl || input.instagramPosts?.length ? await brandImages(env, input).catch(() => []) : [];
+	const facts = `Dados do negócio:\n${JSON.stringify(input, null, 1)}`;
+	const user = images.length
+		? [
+				{ type: "text", text: `${facts}\n\nImagens da marca, nesta ordem: ${input.logoUrl ? "foto de perfil do Instagram, " : ""}fachada ou foto do Google${input.instagramPosts?.length ? ", posts recentes" : ""}.` },
+				...images.map((url) => ({ type: "image_url", image_url: { url } })),
+			]
+		: facts;
 	const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
 		method: "POST",
 		signal: AbortSignal.timeout(40_000),
@@ -447,7 +522,7 @@ async function draftWithModel(env: Env, input: SiteInput): Promise<Draft> {
 			reasoning: { effort: "low" },
 			messages: [
 				{ role: "system", content: SYSTEM },
-				{ role: "user", content: `Dados do negócio:\n${JSON.stringify(input, null, 1)}` },
+				{ role: "user", content: user },
 			],
 		}),
 	});
