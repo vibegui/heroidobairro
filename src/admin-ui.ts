@@ -68,6 +68,7 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
 .range button{font:inherit;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer}
 .range button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:14px}
+#status .charts{grid-template-columns:1fr}
 .chart{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
 .chart .top{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--muted)}
 .chart .top b{font-size:18px;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -273,17 +274,23 @@ async function loadStatus() {
   const cf = c.cloudflare, ty = c.tyxter;
   const costRows = (c.byService || []).flatMap((sv) => sv.ops.map((o) => h("div", "item", h("div", "grow", el("div", "", sv.service + " · " + o.op)), el("span", "muted", num(o.units)), el("span", "num", money(o.costUsd)))));
   $("status").replaceChildren(
-    charts(chart("Custo por serviço (US$)", (c.byService || []).map((sv) => ({ name: sv.service, series: sv.series })), money), chart("Sites gerados", s.activity?.sites), chart("Créditos gastos", s.activity?.creditsSpent)),
     c.error ? h("div", "card", row("bad", "Custos", c.error)) : h("div", "kpis",
       kpi(money(c.totalUsd || 0), "custo no período"),
       kpi(brl(Math.round((c.totalUsd || 0) * rate * 100)), "em R$ (US$ 1 = R$ " + rate + ")"),
       kpi(ty && !ty.error ? brl(Math.round(ty.balanceBrl * 100)) : "—", "saldo Tyxter"),
+      kpi(c.openrouter && !c.openrouter.error ? money(c.openrouter.balanceUsd) : "—", "saldo OpenRouter"),
       kpi(cf && !cf.error ? num(cf.workers.requests) : "—", "requests Worker")),
+    charts(
+      ...(c.byService || []).map((sv) => chart(sv.service + " · custo (US$)" + (sv.service === "cloudflare" ? "" : " · " + num(sv.units) + " unidades"), sv.ops.map((o) => ({ name: o.op + " (" + num(o.units) + ")", series: o.series })), money)),
+      ...(cf && !cf.error ? cf.charts || [] : []).map((ch) => chart("Cloudflare · " + ch.name + (ch.unit ? " (" + ch.unit + ")" : ""), ch.lines, num)),
+      chart("Sites gerados", s.activity?.sites), chart("Créditos gastos", s.activity?.creditsSpent)),
     el("h2", "", "Custo por serviço"),
     h("div", "card", h("div", "item muted", h("div", "grow", "serviço · operação"), el("span", "", "unidades"), el("span", "num", "custo")), ...(costRows.length ? costRows : [empty("Nenhum custo registrado no período")]),
       cf?.error ? row("warn", "cloudflare", cf.error) : null,
       cf && !cf.error ? row(cf.bandwidth?.error ? "warn" : "ok", "cloudflare · banda (zona)", cf.bandwidth?.error ? cf.bandwidth.error : num(cf.bandwidth.requests) + " requests · " + num(cf.bandwidth.bytes / 1e6) + " MB (egress grátis)") : null,
-      ty?.error ? row("warn", "tyxter · saldo", ty.error) : null),
+      ty?.error ? row("warn", "tyxter · saldo", ty.error) : null,
+      c.openrouter?.error ? row("warn", "openrouter · saldo", c.openrouter.error) : null,
+      cf?.queue?.error ? row("warn", "cloudflare · queue", cf.queue.error) : null),
     el("p", "muted", "OpenRouter é o custo real (usage.cost); Google Places, Apify, Tyxter e AbacatePay são estimados pelo preço de lista por chamada; Cloudflare vem do GraphQL Analytics a preço marginal do Workers Paid (sem franquia nem os US$ 5/mês)."),
     h("div", "kpis",
       h("div", "kpi", el("b", "", or && !or.error ? usd(or.usage) : "—"), el("span", "", "OpenRouter usado")),
