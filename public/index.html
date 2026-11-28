@@ -775,7 +775,7 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
   const sec = document.getElementById("mapa"); if (!sec || /[?&]static\b/.test(location.search)) return;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const R = 600, ML = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl";
-  const OVERPASS = ["https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+  const OVERPASS = ["https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
   const $ = id => document.getElementById(id);
   const st = (t, err) => { const el = $("mp-st"); el.textContent = t || ""; el.classList.toggle("is-err", !!err); };
 
@@ -813,10 +813,10 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
     const key = "mp:" + c[0].toFixed(3) + "," + c[1].toFixed(3);
     try { const hit = sessionStorage.getItem(key); if (hit) return JSON.parse(hit); } catch (e) {}
     const q = `[out:json][timeout:15];(nwr(around:${R},${c[0]},${c[1]})["name"]["shop"];nwr(around:${R},${c[0]},${c[1]})["name"]["amenity"~"^(cafe|restaurant|bar|fast_food|pharmacy|ice_cream)$"];nwr(around:${R},${c[0]},${c[1]})["name"]["craft"];);out center tags;`;
-    const end = Date.now() + 15000;
+    const end = Date.now() + 20000;
     for (const url of OVERPASS) {
       const left = end - Date.now(); if (left < 1500) break;
-      const ac = new AbortController(), to = setTimeout(() => ac.abort(), Math.min(11000, left));
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), Math.min(9000, left));
       try {
         const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ac.signal });
         if (!r.ok) continue;
