@@ -5,8 +5,5 @@ TYXTER_WEBHOOK_SIGNING_SECRET=whsec_...
 MCP_AUTH_TOKEN=
 # Without it the agent just echoes.
 OPENROUTER_API_KEY=
-<<<<<<< Updated upstream
 # Optional, defaults to anthropic/claude-opus-5.5
 # OPENROUTER_MODEL=
-=======
->>>>>>> Stashed changes
