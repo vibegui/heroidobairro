@@ -39,25 +39,51 @@ export const Stars = ({ rating }: { rating: number }) => (
 	</span>
 );
 
-/** Primary action for a business: WhatsApp, else call, else directions. */
-export function Cta({ whatsapp, phone, mapsUrl, name, label }: { whatsapp?: string; phone?: string; mapsUrl?: string; name?: string; label?: string }) {
-	if (whatsapp)
-		return (
-			<a class="btn" href={waLink(whatsapp, name)} target="_blank" rel="noopener">
-				<WhatsIcon /> {label || "Chamar no WhatsApp"}
-			</a>
-		);
-	if (phone)
-		return (
-			<a class="btn" href={telLink(phone)}>
-				<PhoneIcon /> {label || "Ligar agora"}
-			</a>
-		);
-	if (mapsUrl)
-		return (
-			<a class="btn" href={mapsUrl} target="_blank" rel="noopener">
-				<PinIcon /> Como chegar
-			</a>
-		);
-	return null;
+const fmt = (n: number) => n.toFixed(1).replace(".", ",");
+
+/** "★★★★★ 4,6 · 212 avaliações no Google" */
+export const RatingChip = ({ rating, reviews }: { rating?: number; reviews?: number }) =>
+	rating ? (
+		<p class="chip-rating">
+			<Stars rating={rating} /> <b>{fmt(rating)}</b>
+			{!!reviews && <span>· {reviews} avaliações no Google</span>}
+		</p>
+	) : null;
+
+export interface Contact {
+	whatsapp?: string;
+	phone?: string;
+	mapsUrl?: string;
+	name?: string;
+	ctaLabel?: string;
 }
+
+/** Main button (WhatsApp, else call, else directions) + "Ligar" when there is both. */
+export function Actions({ whatsapp, phone, mapsUrl, name, ctaLabel }: Contact) {
+	const main = whatsapp ? (
+		<a class="btn btn-main" href={waLink(whatsapp, name)} target="_blank" rel="noopener">
+			<WhatsIcon /> {ctaLabel || "Chamar no WhatsApp"}
+		</a>
+	) : phone ? (
+		<a class="btn btn-main" href={telLink(phone)}>
+			<PhoneIcon /> {ctaLabel || "Ligar agora"}
+		</a>
+	) : mapsUrl ? (
+		<a class="btn btn-main" href={mapsUrl} target="_blank" rel="noopener">
+			<PinIcon /> Como chegar
+		</a>
+	) : null;
+	if (!main) return null;
+	return (
+		<div class="actions">
+			{main}
+			{whatsapp && phone && (
+				<a class="btn btn-ghost" href={telLink(phone)}>
+					<PhoneIcon /> Ligar
+				</a>
+			)}
+		</div>
+	);
+}
+
+export const initial = (name: string) => name.trim().charAt(0).toUpperCase();
