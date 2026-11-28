@@ -769,42 +769,54 @@ let typingEl = null;
 const show = k => () => { hideTyping(); msgs[k].style.display = ""; };
 const typing = () => { hideTyping(); typingEl = document.createElement("div"); typingEl.className = "hs-typing"; typingEl.innerHTML = "<i></i><i></i><i></i>"; chat.appendChild(typingEl); $("#hs-presence").textContent = "digitando…"; };
 function hideTyping(){ if (typingEl) { typingEl.remove(); typingEl = null; } $("#hs-presence").textContent = "online"; }
-const on = sel => () => $(sel).classList.add("hs-on");
-const issue = i => () => $("#hs-issues").children[i].classList.add("hs-on");
+const cls = (sel, c) => () => $(sel).classList.add(c);
+const on = sel => cls(sel, "hs-on");
+const li = (card, i) => $(card).querySelectorAll(".hs-issues li")[i];
+const wait = (card, i) => () => { const l = li(card, i); l.textContent = l.dataset.wait; l.className = "hs-wait"; };
+const done = (card, i) => () => { const l = li(card, i); l.textContent = l.dataset.done; l.className = "hs-on"; };
 
 const HS_STEPS = [
-  [0.3,  show("m1")],
+  [0.2,  show("m1")],
+  [0.6,  on("#hs-c1")],
   [1.0,  typing],
+  [1.6,  cls("#hs-c1", "hs-img")],
   [2.0,  show("m2")],
+  [2.5,  cls("#hs-c1", "hs-txt-on")],
   [3.2,  show("m3")],
+  [3.5,  wait("#hs-c1", 0)],
   [3.7,  typing],
+  [4.2,  on("#hs-c2")],
+  [5.0,  cls("#hs-c2", "hs-img")],
   [5.4,  show("m4")],
+  [5.8,  cls("#hs-c2", "hs-txt-on")],
   [6.0,  typing],
+  [6.4,  wait("#hs-c1", 1)],
+  [7.0,  wait("#hs-c2", 0)],
   [8.2,  show("m5")],
-  [8.5,  on("#hs-c1")],
-  [9.4,  issue(0)],
-  [10.0, issue(1)],
+  [8.2,  done("#hs-c1", 0)],
+  [9.0,  done("#hs-c1", 1)],
   [10.6, typing],
   [11.6, show("m6")],
-  [12.0, on("#hs-c2")],
+  [11.6, done("#hs-c2", 0)],
   [13.4, show("m7")],
   [14.0, typing],
   [15.6, show("m8")],
-  [15.9, on("#hs-prop")],
+  [15.6, on("#hs-prop")],
   [17.4, show("m9")],
   [18.4, on("#hs-notif")],
 ];
-const LOOP = 22.5;
+const LOOP = 22.2;   // ~3,8 s parado no estado final; depois troca sem tela vazia
 
-function reset(){
+function reset(keepCards){
   hideTyping();
   Object.values(msgs).forEach(m => m.style.display = "none");
-  ["#hs-c1","#hs-c2","#hs-prop","#hs-notif"].forEach(s => $(s).classList.remove("hs-on"));
-  [...$("#hs-issues").children].forEach(li => li.classList.remove("hs-on"));
+  ["#hs-prop","#hs-notif"].forEach(s => $(s).classList.remove("hs-on"));
+  ["#hs-c1","#hs-c2"].forEach(s => { const c = $(s); c.classList.remove("hs-img","hs-txt-on"); if (!keepCards) c.classList.remove("hs-on"); });
+  document.querySelectorAll(".hs-issues li").forEach(l => { l.textContent = ""; l.className = ""; });
 }
-function applyUpTo(t){
+function applyUpTo(t, keepCards){
   document.body.classList.add("hs-instant");
-  reset();
+  reset(keepCards);
   for (const [at, fn] of HS_STEPS) if (at <= t) fn();
   if (t >= 999) hideTyping();
   void document.body.offsetHeight;
@@ -812,12 +824,19 @@ function applyUpTo(t){
 }
 let timers = [], t0 = 0, startedAt = 0;
 function clearTimers(){ timers.forEach(clearTimeout); timers = []; }
-function runFrom(t){
-  clearTimers(); applyUpTo(t); startedAt = performance.now() - t * 1000;
+function runFrom(t, keepCards){
+  clearTimers(); applyUpTo(t, keepCards); startedAt = performance.now() - t * 1000;
   for (const [at, fn] of HS_STEPS) if (at > t) timers.push(setTimeout(fn, (at - t) * 1000));
-  timers.push(setTimeout(() => { stage.classList.add("hs-out"); timers.push(setTimeout(() => { stage.classList.remove("hs-out"); runFrom(0); }, 650)); }, (LOOP - t) * 1000));
+  timers.push(setTimeout(swap, (LOOP - t) * 1000));
 }
-if (HS.freeze !== null) applyUpTo(HS.freeze);
+/* troca de ciclo: a conversa sobe e sai, os cards voltam pro skeleton
+   (sem sumir) e o novo ciclo já começa com o primeiro balão */
+function swap(){
+  chat.classList.add("hs-swap");
+  ["#hs-prop","#hs-notif"].forEach(s => $(s).classList.remove("hs-on"));
+  timers.push(setTimeout(() => { chat.classList.remove("hs-swap"); runFrom(0.25, true); }, 460));
+}
+if (HS.freeze !== null) applyUpTo(HS.freeze >= LOOP ? 999 : HS.freeze);
 else {
   runFrom(0);
   document.addEventListener("visibilitychange", () => {
