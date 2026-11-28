@@ -68,6 +68,48 @@ export const sendText = async (
 		message: { type: "text", text: { body: text } },
 	});
 
+/**
+ * Native WhatsApp Pix (interactive order_details): shows the order and a "Copiar código Pix" button.
+ * Meta requires a receiver key; it is not shown in the chat and payment goes by the dynamic code.
+ */
+export const sendPixOrder = async (
+	env: Parameters<typeof tyxter>[0] & { TYXTER_PHONE_NUMBER_ID?: string; PIX_KEY?: string; PIX_KEY_TYPE?: string },
+	to: string,
+	o: { ref: string; item: string; amount: number; code: string; body: string },
+) => {
+	const brl = (value: number) => ({ value, offset: 100 });
+	return tyxter<{ id: string }>(env, "POST", "/v1/messages", {
+		channel: "whatsapp",
+		sender: { type: "whatsapp_phone_number", id: await senderId(env) },
+		recipient: { type: "phone_e164", id: to },
+		message: {
+			type: "interactive",
+			interactive: {
+				type: "order_details",
+				body: { text: o.body.slice(0, 1024) },
+				action: {
+					name: "review_and_pay",
+					parameters: {
+						reference_id: o.ref,
+						type: "digital-goods",
+						payment_type: "br",
+						payment_settings: [
+							{
+								type: "pix_dynamic_code",
+								// ponytail: placeholder key until PIX_KEY is set; the code carries the real receiver.
+								pix_dynamic_code: { code: o.code, merchant_name: "Heroi do Bairro", key: env.PIX_KEY || "pix@heroidobairro.com.br", key_type: env.PIX_KEY_TYPE || "EMAIL" },
+							},
+						],
+						currency: "BRL",
+						total_amount: brl(o.amount),
+						order: { status: "pending", items: [{ retailer_id: o.ref, name: o.item.slice(0, 60), amount: brl(o.amount), quantity: 1 }], subtotal: brl(o.amount), tax: brl(0) },
+					},
+				},
+			},
+		},
+	});
+};
+
 /** Image by public URL (message.media.link), with an optional caption. Same 24h window rule. */
 export const sendImage = async (
 	env: Parameters<typeof tyxter>[0] & { TYXTER_PHONE_NUMBER_ID?: string },

@@ -161,7 +161,11 @@ test("whatsapp: promo on first message, 'saldo' and 'comprar 5' answered before 
 	const out = DB.raw.prepare("SELECT text FROM messages WHERE direction = 'out' ORDER BY id").all().map((r: any) => r.text);
 	expect(out[0]).toContain("Seu saldo: *10 créditos*");
 	expect(out[1]).toContain("*2 créditos por R$ 5*");
-	expect(out[2]).toBe("00020101PIXpay_1"); // the code alone, easy to copy
+	expect(out[2]).toBeUndefined(); // one native message, not the code as text
+	const order = calls.find((c) => c.method === "POST" && c.url.endsWith("/v1/messages") && c.body.message.type === "interactive")?.body.message.interactive;
+	expect(order.type).toBe("order_details"); // WhatsApp shows "Copiar código Pix"
+	expect(order.action.parameters.payment_settings[0].pix_dynamic_code.code).toBe("00020101PIXpay_1");
+	expect(order.action.parameters.total_amount).toEqual({ value: 500, offset: 100 });
 	expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/v1/payments"))).toBe(true);
 	expect(await balance(DB, C)).toBe(10);
 	expect(DB.raw.prepare("SELECT name FROM contacts").get()).toEqual({ name: "Ana" });
