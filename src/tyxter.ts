@@ -82,6 +82,32 @@ export const sendImage = async (
 		message: { type: "media", media: { kind: "image", link, ...(caption ? { caption } : {}) } },
 	});
 
+const PENDING = new Set(["accepted", "queued", "pending", "sending", "processing"]);
+
+/**
+ * POST /v1/messages only enqueues; Tyxter dispatches on its own, and an image
+ * (Meta downloads the link first) can overtake an earlier one. To keep a burst
+ * in order, wait until the previous message left the queue before sending the
+ * next. Bounded: past `timeoutMs` it gives up waiting and the caller moves on.
+ */
+export async function waitDispatched(
+	env: Parameters<typeof tyxter>[0],
+	messageId: string,
+	timeoutMs = 6000,
+	stepMs = 400,
+): Promise<string> {
+	const deadline = Date.now() + timeoutMs;
+	let status = "";
+	while (Date.now() < deadline) {
+		status = await tyxter<{ status?: string }>(env, "GET", `/v1/messages/${encodeURIComponent(messageId)}`)
+			.then((m) => m.status ?? "")
+			.catch(() => "");
+		if (status && !PENDING.has(status)) return status;
+		await new Promise((r) => setTimeout(r, stepMs));
+	}
+	return status || "timeout";
+}
+
 /** Marks read + shows typing indicator (~25s). */
 export const markRead = (env: Parameters<typeof tyxter>[0], messageId: string) =>
 	tyxter(env, "POST", `/v1/messages/${encodeURIComponent(messageId)}/typing`);

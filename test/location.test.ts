@@ -36,7 +36,7 @@ test("webhook: location → message read + reverse geocode → agent text", asyn
 		if (u.includes("overpass")) {
 			return Response.json({ elements: [{ lat: -22.925, lon: -43.2311, tags: { name: "Padaria da Esquina", shop: "bakery" } }] });
 		}
-		return Response.json({ id: "msg_out" });
+		return Response.json({ id: "msg_out", status: "sent" }); // send, and the dispatch poll between sends
 	}) as any;
 
 	const body = JSON.stringify({

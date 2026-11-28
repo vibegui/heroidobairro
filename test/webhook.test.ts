@@ -1,6 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import app from "../src/index.ts";
-import { verifySignature } from "../src/tyxter.ts";
+import { verifySignature, waitDispatched } from "../src/tyxter.ts";
 import { fakeD1, SECRET, sign } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
@@ -67,4 +67,16 @@ test("webhook: verify, store, reply, dedupe", async () => {
 	expect((await mcp()).status).toBe(401);
 	const list = (await (await mcp("t0k")).json()) as any;
 	expect(list.result.tools.map((t: any) => t.name).sort()).toEqual(["get_conversation", "list_conversations", "send_message", "tyxter"]);
+});
+
+test("waitDispatched: polls until the message leaves the queue, bounded", async () => {
+	const env = { TYXTER_API_KEY: "tx_sandbox_x" };
+	const seq = ["accepted", "queued", "sent"];
+	let gets = 0;
+	globalThis.fetch = mock(async () => new Response(JSON.stringify({ status: seq[Math.min(gets++, 2)] }))) as any;
+	expect(await waitDispatched(env, "m1", 1000, 1)).toBe("sent");
+	expect(gets).toBe(3);
+
+	globalThis.fetch = mock(async () => new Response(JSON.stringify({ status: "queued" }))) as any;
+	expect(await waitDispatched(env, "m2", 30, 5)).toBe("queued"); // gives up, caller sends anyway
 });
