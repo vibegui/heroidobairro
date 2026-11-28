@@ -482,27 +482,28 @@ html:not(.js) .cf-step h3{color:#f3efe2}
 .pv-ag span.bk{background:var(--forest);color:#fff}
 
 /* ===================== QUANTO CUSTA (.pr-) =====================
-   Créditos de herói: 1 crédito = 1 site. Valores de src/credits.ts. */
-.pr{background:var(--paper);color:#1d1d1b;padding:var(--sec-pad) 0}
-.pr h2{font-size:clamp(56px,6.4vw,104px);color:var(--forest)}
-.pr-lead{margin:clamp(14px,2vh,20px) 0 0;font:500 clamp(18px,1.5vw,22px)/1.45 var(--ui);color:#3d3b30;max-width:44ch}
-.pr-grid{list-style:none;margin:clamp(40px,6vh,64px) 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);border-top:1.5px solid #1d1d1b;border-bottom:1.5px solid #1d1d1b}
-.pr-opt{position:relative;padding:clamp(24px,3vh,36px) clamp(18px,2vw,28px) clamp(26px,3.4vh,40px);border-left:1px solid rgba(29,29,27,.2)}
-.pr-opt:first-child{border-left:0}
-.pr-opt h3{font:600 15px/1.2 var(--ui);text-transform:none;letter-spacing:-.01em;color:#55534a}
-.pr-price{display:block;margin:clamp(18px,3vh,30px) 0 10px;font:400 clamp(56px,5.6vw,92px)/.85 var(--display);letter-spacing:-.05em;color:var(--forest)}
-.pr-price small{font-size:.42em;letter-spacing:-.02em;margin-right:.08em;vertical-align:.55em}
-.pr-sites{display:block;font:700 clamp(19px,1.6vw,23px)/1.2 var(--ui);letter-spacing:-.02em}
-.pr-each{display:block;margin-top:6px;font:400 14.5px/1.3 var(--ui);color:#6e6c60}
-.pr-opt.hot{background:var(--forest);color:#f3efe2;border-left-color:var(--forest)}
-.pr-opt.hot + .pr-opt{border-left-color:var(--forest)}
-.pr-opt.hot h3{color:var(--lime)}
-.pr-opt.hot .pr-price{color:#f3efe2}
-.pr-opt.hot .pr-each{color:rgba(243,239,226,.7)}
-.pr-badge{position:absolute;top:clamp(20px,2.6vh,30px);right:clamp(14px,1.6vw,22px);font:700 12px/1 var(--ui);padding:7px 10px;border-radius:4px;background:var(--lime);color:var(--forest)}
-.pr-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px 32px;margin-top:clamp(32px,5vh,52px)}
-.pr-free{margin:0;font:800 clamp(24px,2.4vw,34px)/1.15 var(--ui);letter-spacing:-.03em;color:var(--forest)}
-.pr-note{margin:16px 0 0;font:400 14px/1.4 var(--ui);color:#6e6c60}
+   Cartões de recarga. 1 crédito = 1 site; valores de src/credits.ts. */
+.pr{background:var(--pomar-yellow);color:var(--pomar-ink);padding:var(--sec-pad) 0;border-top:1.5px solid rgba(67,55,0,.18)}
+.pr h2{font-size:clamp(56px,6vw,100px)}
+.pr-lead{margin:clamp(14px,2vh,20px) 0 0;font:500 clamp(18px,1.5vw,21px)/1.45 var(--ui);max-width:44ch}
+.pr-grid{list-style:none;margin:clamp(44px,7vh,72px) 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(16px,2vw,28px)}
+.pr-card{position:relative;aspect-ratio:3/4;background:#fff;color:#1d1d1b;border-radius:12px;padding:clamp(18px,1.8vw,26px);display:flex;flex-direction:column;box-shadow:0 1px 0 rgba(0,0,0,.06),0 22px 40px -26px rgba(67,55,0,.65);rotate:-1.5deg;transition:rotate .35s cubic-bezier(.2,.8,.2,1),translate .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+.pr-card:nth-child(even){rotate:1.5deg}
+@media (hover:hover){.pr-card:hover{rotate:0deg;translate:0 -6px;box-shadow:0 1px 0 rgba(0,0,0,.06),0 30px 50px -26px rgba(67,55,0,.7)}}
+.pr-card h3{font:600 15px/1.2 var(--ui);text-transform:none;letter-spacing:-.01em}
+.pr-val{display:flex;align-items:flex-start;gap:4px;margin-top:auto;font:400 clamp(72px,7.4vw,118px)/.8 var(--display);letter-spacing:-.05em}
+.pr-val small{font-size:.3em;line-height:1;letter-spacing:-.01em;margin-top:.12em}
+.pr-cut{display:block;height:0;border-top:1.5px dashed currentColor;opacity:.28;margin:clamp(16px,2vh,22px) -4px}
+.pr-sites{display:block;font:700 clamp(19px,1.6vw,22px)/1.2 var(--ui);letter-spacing:-.02em}
+.pr-each{display:block;margin-top:4px;font:400 14px/1.3 var(--ui);color:#6e6c60}
+.pr-code{display:flex;align-items:center;margin-top:clamp(14px,1.8vh,20px);height:26px;padding:0 10px;border-radius:3px;font:600 11px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.14em;color:#55534a;background:linear-gradient(105deg,#cfd1d4 0%,#eef0f1 22%,#bfc2c6 45%,#e9ebed 70%,#c8cacd 100%)}
+.pr-card.hot{background:var(--forest);color:#f3efe2}
+.pr-card.hot .pr-each{color:rgba(243,239,226,.65)}
+.pr-card.hot .pr-code{color:#3d4a3f}
+.pr-badge{position:absolute;top:-12px;right:16px;font:700 12px/1 var(--ui);padding:8px 11px;border-radius:4px;background:var(--lime);color:var(--forest);rotate:3deg}
+.pr-foot{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;margin-top:clamp(44px,6vh,64px)}
+.pr-free{margin:0;font:600 clamp(19px,1.6vw,22px)/1.3 var(--ui);letter-spacing:-.02em}
+.pr-note{flex-basis:100%;margin:0;font:400 14px/1.4 var(--ui);opacity:.75}
 
 /* ===================== MANIFESTO · banner (.mf-) =====================
    Um banner entre seções, sobre o fundo Forest das Perguntas. */
@@ -567,14 +568,12 @@ html:not(.js) .cf-step h3{color:#f3efe2}
 @media (max-width:900px){
   .fq-grid{grid-template-columns:1fr}
   .sv-stage{display:none}
-  .pr-grid{grid-template-columns:1fr}
-  .pr-opt{border-left:0;border-top:1px solid rgba(29,29,27,.2);display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto auto;column-gap:20px;align-items:end;padding:20px 16px}
-  .pr-opt:first-child{border-top:0}
-  .pr-opt h3{grid-column:1/-1}
-  .pr-price{grid-row:2/4;margin:10px 0 0;font-size:56px}
-  .pr-badge{top:18px;right:16px}
+  .pr-grid{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin-left:-16px;margin-right:-16px;padding:16px 16px 28px;scrollbar-width:none;overscroll-behavior-x:contain}
+  .pr-grid::-webkit-scrollbar{display:none}
+  .pr-card{flex:0 0 78%;scroll-snap-align:center}
+  .pr-val{font-size:clamp(84px,24vw,112px)}
   .pr-foot{display:block}
-  .pr-foot .btn-wa{margin-top:20px}
+  .pr-foot .btn-wa{margin:18px 0 14px}
   .sv-row h3{font-size:clamp(40px,11vw,64px);max-width:none;white-space:normal}
   .sv-mock{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s cubic-bezier(.2,.8,.2,1)}
   .sv-mock > .pv{overflow:hidden;min-height:0;width:min(320px,100%);margin:0;box-shadow:none;border:1px solid rgba(67,55,0,.18)}
@@ -774,14 +773,15 @@ html:not(.js) .cf-step h3{color:#f3efe2}
     <h2 class="rv">Quanto custa</h2>
     <p class="pr-lead rv">Você paga por site que gera. O que o dono te paga é todo&nbsp;seu.</p>
     <ul class="pr-grid rv">
-      <li class="pr-opt"><h3>Primeiro passo</h3><span class="pr-price"><small>R$</small>5</span><span class="pr-sites">2&nbsp;sites</span><span class="pr-each">R$&nbsp;2,50 por site</span></li>
-      <li class="pr-opt hot"><h3>Herói</h3><span class="pr-badge">Mais escolhido</span><span class="pr-price"><small>R$</small>10</span><span class="pr-sites">5&nbsp;sites</span><span class="pr-each">R$&nbsp;2,00 por site</span></li>
-      <li class="pr-opt"><h3>Herói do bairro</h3><span class="pr-price"><small>R$</small>50</span><span class="pr-sites">30&nbsp;sites</span><span class="pr-each">R$&nbsp;1,67 por site</span></li>
-      <li class="pr-opt"><h3>Lenda</h3><span class="pr-price"><small>R$</small>100</span><span class="pr-sites">70&nbsp;sites</span><span class="pr-each">R$&nbsp;1,43 por site</span></li>
+      <li class="pr-card"><h3>Primeiro passo</h3><span class="pr-val"><small>R$</small>5</span><span class="pr-cut" aria-hidden="true"></span><span class="pr-sites">2&nbsp;sites</span><span class="pr-each">R$&nbsp;2,50 por site</span><span class="pr-code" aria-hidden="true">PASSO •••• 2026</span></li>
+      <li class="pr-card hot"><span class="pr-badge">Mais escolhido</span><h3>Herói</h3><span class="pr-val"><small>R$</small>10</span><span class="pr-cut" aria-hidden="true"></span><span class="pr-sites">5&nbsp;sites</span><span class="pr-each">R$&nbsp;2,00 por site</span><span class="pr-code" aria-hidden="true">HERÓI •••• 2026</span></li>
+      <li class="pr-card"><h3>Herói do bairro</h3><span class="pr-val"><small>R$</small>50</span><span class="pr-cut" aria-hidden="true"></span><span class="pr-sites">30&nbsp;sites</span><span class="pr-each">R$&nbsp;1,67 por site</span><span class="pr-code" aria-hidden="true">BAIRRO •••• 2026</span></li>
+      <li class="pr-card"><h3>Lenda</h3><span class="pr-val"><small>R$</small>100</span><span class="pr-cut" aria-hidden="true"></span><span class="pr-sites">70&nbsp;sites</span><span class="pr-each">R$&nbsp;1,43 por site</span><span class="pr-code" aria-hidden="true">LENDA •••• 2026</span></li>
     </ul>
     <div class="pr-foot rv">
-      <div><p class="pr-free">Você começa com 10 sites por nossa&nbsp;conta.</p><p class="pr-note">Pagamento por Pix, no próprio WhatsApp. Créditos não&nbsp;expiram.</p></div>
+      <p class="pr-free">Você começa com 10 sites por nossa&nbsp;conta.</p>
       <a class="btn-wa dark" data-wa href="#"><img src="/assets/icon-whatsapp.svg" width="24" height="24" alt="">Começar no WhatsApp</a>
+      <p class="pr-note">Pagamento por Pix, no próprio WhatsApp. Créditos não&nbsp;expiram.</p>
     </div>
   </div>
 </section>
@@ -1159,6 +1159,13 @@ document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA
   }
 })();
 
+// Preços: no carrossel do celular, começa com o cartão de R$ 10 no centro.
+(function(){
+  const g = document.querySelector(".pr-grid"), hot = g && g.querySelector(".hot");
+  if (!g || !hot || g.scrollWidth <= g.clientWidth) return;
+  g.scrollLeft = hot.offsetLeft - (g.clientWidth - hot.offsetWidth) / 2;
+})();
+
 // Perguntas: uma aberta por vez (fallback do name="faq" nativo).
 document.querySelectorAll(".fq-item").forEach(d => d.addEventListener("toggle", () => {
   if (d.open) document.querySelectorAll(".fq-item").forEach(o => { if (o !== d) o.open = false; }); }));
@@ -1268,6 +1275,7 @@ else {
 })();
 </script>
 </body>
+
 
 
 
