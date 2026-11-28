@@ -237,6 +237,31 @@ test("reply: by name near the shared location; nothing found goes back to the ag
 	expect(out).toEqual([{ text: "Vou procurar!" }, { text: "Não achei com esse nome 😕 Como aparece no Google Maps?" }]);
 });
 
+test("reply: a raio-x that isn't ready by the deadline goes out quick, so the cards and the list still arrive", async () => {
+	// Gui, 28/11 15:31: "café na Visconde de Pirajá" → "Achei! Vou ver as oportunidades" and then nothing:
+	// the model's turn + the raio-x ran past waitUntil's ~30s and the worker was cut.
+	const cafe = { displayName: { text: "Café da Galeria" }, types: ["cafe"], primaryTypeDisplayName: { text: "Café" }, shortFormattedAddress: "R. Visconde de Pirajá, 580 - Ipanema", rating: 4.6, userRatingCount: 120, location: { latitude: -22.9841, longitude: -43.205 } };
+	globalThis.fetch = mock(async (url: any, init: any) => {
+		const u = String(url);
+		if (u.endsWith("places:searchText")) return Response.json({ places: [cafe] });
+		if (u.startsWith("https://openrouter.ai")) {
+			const body = JSON.parse(init.body);
+			if (!body.plugins && body.messages[0].content.startsWith("Você é o assistente")) return Response.json({ choices: [{ message: { content: "Bora! ☕\n[buscar tipo: café]" } }] });
+			return new Promise<Response>((r) => setTimeout(() => r(Response.json({ choices: [{ message: { content: "x" } }] })), 300)); // the raio-x's Instagram search / model: way past the deadline
+		}
+		return Response.json({});
+	}) as any;
+	const loc = "[localização enviada: Ipanema, Rio de Janeiro · R. Visconde de Pirajá · -22.98400, -43.20500]";
+	const out: Outbound[] = [];
+	const e = { ...env, OPENROUTER_API_KEY: "k", GOOGLE_PLACES_API_KEY: "g" };
+	await reply(e, "um café?", [msg(1, "in", loc), msg(2, "out", SEARCHING_DONE), msg(3, "in", "um café?")], async (m) => void out.push(m), undefined, 50);
+	expect(out.map((m) => asText(m).split("\n")[0])).toEqual(["Bora! ☕", FOUND_BY_NAME, "*1. Café da Galeria* · 10 m", IS_IT]);
+	const raio = asText(out[2]);
+	expect(raio).toContain("📸 *Instagram*\n- não deu tempo de procurar"); // not "não encontrado": nobody looked
+	expect(raio).toContain("👉 *Oportunidade*\n- *Site*");
+	expect(raio).toContain("4,6 (120 avaliações)");
+});
+
 test("reply: a kind of business in a place (\"padarias no Leblon\") is searched by type, ranked like nearby", async () => {
 	let body: any;
 	const bakery = (n: string, extra = {}) => ({ displayName: { text: n }, types: ["bakery"], primaryTypeDisplayName: { text: "Padaria" }, shortFormattedAddress: `${n} - Leblon`, nationalPhoneNumber: "(21) 2222-0000", ...extra });

@@ -164,33 +164,58 @@ app.post("/tyxter/webhook", async (c) => {
 	const name = [data.sender.profile_name, data.metadata?.name].find((n) => typeof n === "string" && n.trim()) as string | undefined;
 	if (!name) c.executionCtx.waitUntil(learnName(c.env, contact, data.message_id));
 	if (isLocation(data.content)) {
-		// Coordinates need a message read + reverse geocode: do it after the ack.
-		c.executionCtx.waitUntil(
-			describeLocation(c.env, data).then(async (text) => {
-				await saveMessage(c.env.DB, contact, "in", text, name);
-				await respond(c.env, contact, text, data.message_id);
-			}),
-		);
+		// Coordinates need a message read + reverse geocode: done by the job, after the ack.
+		await enqueue(c.env, c.executionCtx, { kind: "location", contact, messageId: data.message_id, name, data });
 		return c.text("ok");
 	}
 	const text = inboundText(data.content);
 	await saveMessage(c.env.DB, contact, "in", text, name);
 	await grantPromo(c.env, contact); // once per contact (insert-or-ignore)
 
-	// "saldo", "comprar 10", "kit", "ele disse: …", "fechei 300", "proposta"…: answered here (src/credits.ts,
-	// src/sales.ts, src/proposal.ts), the agent never sees them.
-	c.executionCtx.waitUntil(
-		creditsCommand(c.env, contact, text)
-			.then((answer) => answer ?? salesCommand(c.env, contact, text))
-			.then(async (answer) => {
-				if (answer) return notify(c.env, contact, answer);
-				if (await proposalCommand(c.env, contact, text, outbox(c.env, contact).send)) return;
-				return respond(c.env, contact, text, data.message_id);
-			})
-			.catch((err) => console.error("command failed", { contact, err: String(err) })),
-	);
+	await enqueue(c.env, c.executionCtx, { kind: "text", contact, messageId: data.message_id, text });
 	return c.text("ok");
 });
+
+/**
+ * The work after the ack. waitUntil is cut ~30s after the response (a by-name search with its
+ * raio-x went past it and the hero got "Achei!" and then nothing), so it goes to the REPLIES queue:
+ * a consumer has 15 min. Without the binding (tests, a queue that failed to take it), waitUntil.
+ */
+export type Job =
+	| { kind: "text"; contact: string; messageId: string; text: string }
+	| { kind: "location"; contact: string; messageId: string; name?: string; data: unknown };
+
+async function enqueue(env: Env, ctx: { waitUntil(p: Promise<unknown>): void }, job: Job) {
+	if (env.REPLIES) {
+		try {
+			return await env.REPLIES.send(job);
+		} catch (err) {
+			console.error("queue send failed, working in waitUntil", { err: String(err) });
+		}
+	}
+	ctx.waitUntil(work(env, job));
+}
+
+/** One inbound message, start to finish. Never throws: a retry would send the replies twice. */
+async function work(env: Env, job: Job) {
+	try {
+		await ensureSchema(env.DB);
+		if (job.kind === "location") {
+			const text = await describeLocation(env, job.data);
+			await saveMessage(env.DB, job.contact, "in", text, job.name);
+			return await respond(env, job.contact, text, job.messageId);
+		}
+		const { contact, text } = job;
+		// "saldo", "comprar 10", "kit", "ele disse: …", "fechei 300", "proposta"…: answered here (src/credits.ts,
+		// src/sales.ts, src/proposal.ts), the agent never sees them.
+		const answer = (await creditsCommand(env, contact, text)) ?? (await salesCommand(env, contact, text));
+		if (answer) return await notify(env, contact, answer);
+		if (await proposalCommand(env, contact, text, outbox(env, contact).send)) return;
+		await respond(env, contact, text, job.messageId);
+	} catch (err) {
+		console.error("job failed", { kind: job.kind, contact: job.contact, err: String(err) });
+	}
+}
 
 /**
  * The webhook doesn't carry the WhatsApp profile name; GET /v1/messages/{id} does (sender.profile_name).
@@ -223,8 +248,8 @@ async function respond(env: Env, contact: string, text: string, messageId: strin
 		await markRead(env, messageId).catch(() => {}); // cosmetic
 		// One at a time, as they're ready. Tyxter only enqueues and doesn't keep the order
 		// (a raio-x text overtook the text before it on WhatsApp, not just images), so every
-		// send waits for the previous one to leave the queue. The timing log shows whether
-		// the ~13-message location flow still fits waitUntil's ~30s.
+		// send waits for the previous one to leave the queue. The timing log shows how long
+		// the whole reply took (it runs in the REPLIES consumer, see work()).
 		// History keeps the caption for images, the question + options for lists.
 		const started = Date.now();
 		const out = outbox(env, contact);
@@ -281,5 +306,9 @@ export default {
 	/** Every minute: credit Pix payments whose payment.paid never arrived. */
 	async scheduled(_e: ScheduledController, env: Env, ctx: ExecutionContext) {
 		ctx.waitUntil(ensureSchema(env.DB).then(() => reconcilePending(env)).then((done) => Promise.all(done.map((d) => notify(env, d.contact, d.text)))));
+	},
+	/** REPLIES: one inbound message per batch (max_batch_size 1), acked whatever happens (max_retries 0). */
+	async queue(batch: MessageBatch<Job>, env: Env) {
+		await Promise.all(batch.messages.map((m) => work(env, m.body).finally(() => m.ack())));
 	},
 };

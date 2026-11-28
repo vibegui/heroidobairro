@@ -19,6 +19,8 @@ export interface Env {
 	SITES?: R2Bucket;
 	/** Cloudflare Browser Rendering: the proposal PDF (src/proposal.ts). Without it, just the page. */
 	BROWSER?: Fetcher;
+	/** Inbound messages, worked after the webhook's ack by the queue consumer (src/index.ts work()). Without it, waitUntil. */
+	REPLIES?: Queue<import("./index.ts").Job>;
 	/** public/ (the landing), for `/` once the Worker runs first there. */
 	ASSETS?: Fetcher;
 }
