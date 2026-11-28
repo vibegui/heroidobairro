@@ -52,17 +52,21 @@ export function openStatus(hours: DayHours[], now: Date): { open: boolean; label
 				return [a, b <= a ? b + 1440 : b] as [number, number];
 			})
 			.filter((x): x is [number, number] => !!x);
-	const fmt = (m: number) => {
+	// "às 20h", "à 1h", "à meia-noite", "ao meio-dia" (a span may run past 24h: "18h às 2h").
+	const at = (m: number) => {
 		const h = Math.floor(m / 60) % 24;
 		const mm = m % 60;
-		return mm ? `${h}h${String(mm).padStart(2, "0")}` : `${h}h`;
+		if (!mm && h === 0) return "à meia-noite";
+		if (!mm && h === 12) return "ao meio-dia";
+		return `${h === 1 ? "à" : "às"} ${mm ? `${h}h${String(mm).padStart(2, "0")}` : `${h}h`}`;
 	};
 
 	const table: [number, number][][] = [[], [], [], [], [], [], []];
 	let any = false;
 	for (const h of hours) {
 		const ds = daysOf(h.days);
-		const ss = /fechad/.test(norm(h.time)) ? [] : spans(h.time);
+		const tt = norm(h.time);
+		const ss: [number, number][] = /fechad/.test(tt) ? [] : /24\s*h|24 horas/.test(tt) && !/\d\s*(h|:\d\d)?\s*(as|a|-|–)\s*\d/.test(tt) ? [[0, 1440]] : spans(h.time);
 		for (const d of ds) {
 			table[d] = ss;
 			any = true;
@@ -72,14 +76,15 @@ export function openStatus(hours: DayHours[], now: Date): { open: boolean; label
 	const today = now.getDay();
 	const t = now.getHours() * 60 + now.getMinutes();
 	// Yesterday's span past midnight ("12h à 0h", "18h às 2h") still counts.
-	for (const [, b] of table[(today + 6) % 7]!) if (b > 1440 && t < b - 1440) return { open: true, label: `Aberto agora · fecha às ${fmt(b)}`, today };
+	for (const [, b] of table[(today + 6) % 7]!) if (b > 1440 && t < b - 1440) return { open: true, label: `Aberto agora · fecha ${at(b)}`, today };
 	for (const [a, b] of table[today]!) {
-		if (t >= a && t < b) return { open: true, label: `Aberto agora · fecha às ${fmt(b)}`, today };
-		if (t < a) return { open: false, label: `Fechado agora · abre às ${fmt(a)}`, today };
+		if (b - a >= 1440) return { open: true, label: "Aberto 24 horas", today };
+		if (t >= a && t < b) return { open: true, label: `Aberto agora · fecha ${at(b)}`, today };
+		if (t < a) return { open: false, label: `Fechado agora · abre ${at(a)}`, today };
 	}
 	for (let i = 1; i <= 7; i++) {
 		const next = table[(today + i) % 7]![0];
-		if (next) return { open: false, label: `Fechado agora · abre ${i === 1 ? "amanhã" : ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][(today + i) % 7]} às ${fmt(next[0])}`, today };
+		if (next) return { open: false, label: `Fechado agora · abre ${i === 1 ? "amanhã" : ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][(today + i) % 7]} ${at(next[0])}`, today };
 	}
 	return { open: false, label: "Fechado agora", today };
 }
