@@ -182,7 +182,7 @@ function server(env: Env, origin: string) {
 	s.registerTool(
 		"buy_credits",
 		{
-			description: `Create an AbacatePay Pix checkout for a credits package (R$ → credits: ${Object.entries(PACKAGES).map(([k, p]) => `${k}→${p.credits}`).join(", ")}). Returns {url, pix_code}; credits are granted when AbacatePay confirms the payment.`,
+			description: `Create a Pix for a credits package through Tyxter Payments (AbacatePay) (R$ → credits: ${Object.entries(PACKAGES).map(([k, p]) => `${k}→${p.credits}`).join(", ")}). Returns {url, pix_code}; credits are granted on Tyxter's payment.paid webhook.`,
 			inputSchema: { contact: z.string(), package: pkg },
 		},
 		async ({ contact, package: p }) => {

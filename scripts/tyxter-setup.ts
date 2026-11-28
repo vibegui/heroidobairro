@@ -46,7 +46,7 @@ try {
 		} else {
 			const created = await tyxter<{ id: string; signing_secret: string }>(env, "POST", "/v1/webhook-endpoints", {
 				url: target,
-				subscribed_events: ["message.received"],
+				subscribed_events: ["message.received", "payment.paid"],
 				description: "heroidobairro inbound",
 			});
 			console.log(`\nRegistered ${target} id=${created.id}`);
