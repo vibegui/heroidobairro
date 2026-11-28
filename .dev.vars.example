@@ -7,3 +7,5 @@ MCP_AUTH_TOKEN=
 OPENROUTER_API_KEY=
 # Optional, defaults to anthropic/claude-opus-5.5
 # OPENROUTER_MODEL=
+# Agent playground at http://localhost:8787/dev (never set in production)
+DEV_CHAT=1
