@@ -123,6 +123,13 @@ test("card: fits a WhatsApp caption by trimming the longest sections, never the 
 	for (const h of ["🎨 *Identidade visual*\n- tópico 0", "🌐 *Site*\n- tópico 0", "📸 *Instagram*\n- tópico 0", "⭐ *Avaliações*\n- tópico 0"]) expect(cut).toContain(h);
 });
 
+test("card: the Google Maps link under the title, never cut", () => {
+	const b = { name: "Padaria", category: "Padaria", distanceM: 120, mapsUrl: "https://maps.google.com/?cid=1&g_mp=Cilnb29n" };
+	const raio = ["*1. Padaria*", `⭐ *Avaliações*\n${"- muito bom\n".repeat(40).trim()}`, "👉 *Oportunidade*\n- *Site*: falta um"].join("\n\n");
+	expect(card(b, 0, raio, 300)).toStartWith("*1. Padaria* · 120 m\nPadaria\n🗺️ https://maps.google.com/?cid=1\n\n⭐");
+	expect(card({ name: "Padaria" }, 0, raio, Infinity)).not.toContain("🗺️"); // nothing to link
+});
+
 test("pick list: 24-char titles cut with …, history text keeps the options", () => {
 	const m = pickList([{ name: "Restaurante Quintal do Sabor da Tijuca", category: "Restaurante self-service", distanceM: 20 }]);
 	expect(m).toEqual({

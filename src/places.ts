@@ -101,8 +101,40 @@ export function ghostLevel(p: any, now = Date.now()): Ghost {
 	if (times.length && now - Math.max(...times) > STALE_MS) return 1;
 	return p.nationalPhoneNumber ? 0 : 1;
 }
-/** Gone ones out, doubtful ones last (stable: rank order otherwise). */
-const liveFirst = (list: GoogleBusiness[]) => list.filter((b) => b.ghost < 2).sort((a, b) => a.ghost - b.ghost);
+
+// "Queridinho" (locally loved, still without a site): the hero's best pitch, and what makes the demo.
+const LOVED_MIN_REVIEWS = 20;
+const loved = (b: GoogleBusiness) => !b.website && b.ghost === 0 && (b.reviews ?? 0) >= LOVED_MIN_REVIEWS;
+/** Reviews × rating, a little less the farther (half at 1 km). */
+export const lovedScore = (b: Business) => ((b.reviews ?? 0) * (b.rating ?? 0)) / (1 + (b.distanceM ?? 0) / 1000);
+
+/** The building of an address, street + number ("Galeria X - R. Visc. de Pirajá, 580 - Lj 221" →
+ *  "visc de piraja 580"); none without a street and a number. */
+export function buildingOf(address?: string): string | undefined {
+	const m = /\b(?:r|rua|av|avenida|al|alameda|tv|travessa|estr|estrada|pca|praca|lgo|largo|rod|rodovia)\.?\s+([^,\-]+?),?\s+(\d+)\b/.exec(norm(address));
+	return m ? `${m[1].replace(/[^a-z0-9]+/g, " ").trim()} ${m[2]}` : undefined;
+}
+
+/** The first per building: a galeria's 20 shops are one stop for the hero, and filled the whole list. */
+const onePerBuilding = <T extends Business>(list: T[]) => {
+	const seen = new Set<string>();
+	return list.filter((b) => {
+		const at = buildingOf(b.address);
+		if (!at) return true;
+		if (seen.has(at)) return false;
+		seen.add(at);
+		return true;
+	});
+};
+
+/** Gone ones out; the loved ones without a site first (best `lovedScore` first), then the rest in rank
+ *  order with the doubtful ones last; one per building. */
+function curate(ranked: GoogleBusiness[]): GoogleBusiness[] {
+	const live = ranked.filter((b) => b.ghost < 2);
+	const top = live.filter(loved).sort((a, b) => lovedScore(b) - lovedScore(a));
+	const rest = live.filter((b) => !loved(b)).sort((a, b) => a.ghost - b.ghost);
+	return onePerBuilding([...top, ...rest]);
+}
 
 async function placesApi(env: PlacesEnv, method: "searchNearby" | "searchText", body: object): Promise<any[]> {
 	const key = env.GOOGLE_PLACES_API_KEY!;
@@ -171,7 +203,7 @@ async function searchGoogle(env: PlacesEnv, latitude: number, longitude: number)
 	// so every card can be an image.
 	// 0 m: pinned to the very point searched, i.e. a listing with no address of its own (Google puts it on
 	// the neighbourhood's centre: "Voluntário da pátria número 1", no photo, no phone). Not a shop to visit.
-	const pool = liveFirst(rank(places.map((p) => fromGoogle(p, { latitude, longitude })).filter((b) => b.distanceM !== 0))).slice(0, POOL);
+	const pool = curate(rank(places.map((p) => fromGoogle(p, { latitude, longitude })).filter((b) => b.distanceM !== 0))).slice(0, POOL);
 	return preferPhotos(await withPhotos(env, pool));
 }
 
@@ -203,7 +235,7 @@ export async function searchByName(
 		// the city doesn't count, every result shares it).
 		const place = query.split(",")[1] ?? "";
 		const there = found.filter((p) => sharesWord(place, p.shortFormattedAddress ?? ""));
-		const pool = liveFirst(rank((there.length ? there : found).map((p) => fromGoogle(p, near)))).slice(0, POOL);
+		const pool = curate(rank((there.length ? there : found).map((p) => fromGoogle(p, near)))).slice(0, POOL);
 		return preferPhotos(await withPhotos(env, pool));
 	}
 	return withPhotos(env, found.slice(0, PICK).map((p) => fromGoogle(p, near)));
@@ -331,13 +363,19 @@ export const CAPTION_MAX = 1024;
 /**
  * One business as one WhatsApp message: title (name · distance, category) and its raio-x
  * (identity, site, Instagram, reviews, opportunity). The raio-x's own title line is
- * replaced by ours. Cut to fit a caption: the longest sections lose bullets from the
- * end first; the opportunity is never cut.
+ * replaced by ours. Under the title, the Google Maps link, so the hero can look it up (the Instagram
+ * one is in its section). Cut to fit a caption: the longest sections lose bullets from the end first;
+ * the title, the link and the opportunity are never cut.
  */
 export function card(b: Business, i: number, raio: string, max = CAPTION_MAX): string {
 	// Found by name: no distance, so the address tells which one it is.
 	const title = b.distanceM === undefined ? `*${i + 1}. ${b.name}*` : `*${i + 1}. ${b.name}* · ${formatDistance(b.distanceM)}`;
-	const head = [title, b.category, b.distanceM === undefined && b.address && `📍 ${b.address}`].filter(Boolean).join("\n");
+	const head = [
+		title,
+		b.category,
+		b.distanceM === undefined && b.address && `📍 ${b.address}`,
+		b.mapsUrl && `🗺️ ${b.mapsUrl.replace(/&g_mp=[^&]*/, "")}`, // g_mp: Google's tracking, half the link
+	].filter(Boolean).join("\n");
 	const blocks = [[head], ...raio.split("\n\n").slice(1).map((s) => s.split("\n"))];
 	const text = () => blocks.map((x) => x.join("\n")).join("\n\n");
 	while (text().length > max) {

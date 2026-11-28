@@ -49,7 +49,7 @@ test("plain raio-x picks the strongest front from the facts", () => {
 			"*1. Salão da Ana*",
 			"🎨 *Identidade visual*\n- 6 fotos no Google\n- 1 postada pelo próprio negócio",
 			"🌐 *Site*\n- site próprio (salaodaana.com.br)\n- não adaptado ao celular\n- sem botão de WhatsApp",
-			"📸 *Instagram*\n- @salaodaana\n- link no site do negócio",
+			"📸 *Instagram*\n- https://instagram.com/salaodaana\n- link no site do negócio",
 			"⭐ *Avaliações*\n- 3,9 (40 avaliações)\n- 1 reclamação entre as avaliações em destaque",
 			"👉 *Oportunidade*\n- *Sistema interno*: resolver o que os clientes reclamam",
 		].join("\n\n"),
@@ -116,12 +116,12 @@ test("raio-x: handle from the site skips the search; no site → searched, marke
 	const env = { DB: {} as any, OPENROUTER_API_KEY: "k" };
 
 	const withSite = await raioX(env, { name: "Com Site", distanceM: 10, website: "https://comsite.com.br" }, 0);
-	expect(withSite).toContain("📸 *Instagram*\n- @do.site\n- link no site do negócio");
+	expect(withSite).toContain("📸 *Instagram*\n- https://instagram.com/do.site\n- link no site do negócio");
 	expect(calls.filter((u) => u.startsWith("https://openrouter.ai")).length).toBe(1); // only the raio-x, no search
 
 	calls.length = 0;
 	const noSite = await raioX(env, { name: "Sem Site", distanceM: 10 }, 1);
-	expect(noSite).toContain("📸 *Instagram*\n- @achado.na.busca\n- achado na busca na web, vale conferir");
+	expect(noSite).toContain("📸 *Instagram*\n- https://instagram.com/achado.na.busca\n- achado na busca na web, vale conferir");
 	expect(calls.filter((u) => u.startsWith("https://openrouter.ai")).length).toBe(2); // search + raio-x
 });
 
@@ -161,7 +161,7 @@ test("plain raio-x: an Instagram quiet for a month makes Posts the case", () => 
 	const b: Business = { name: "Bar do Zé", distanceM: 50, rating: 4.5, reviews: 10, website: "https://bardoze.com.br" };
 	const own = { kind: "own" as const, host: "bardoze.com.br", ok: true, https: true, mobile: true, whatsapp: true };
 	const quiet = plainRaioX(b, 0, own, { handle: "bardoze", via: "site", followers: 1200, posts: 40, lastPostDays: 45, photo: "data:x" });
-	expect(quiet).toContain("📸 *Instagram*\n- @bardoze\n- 1.200 seguidores · 40 posts\n- último post há 45 dias\n- link no site do negócio");
+	expect(quiet).toContain("📸 *Instagram*\n- https://instagram.com/bardoze\n- 1.200 seguidores · 40 posts\n- último post há 45 dias\n- link no site do negócio");
 	expect(quiet).toContain("- tem foto de perfil no Instagram");
 	expect(quiet).toEndWith("- *Posts*: o Instagram está parado há mais de um mês");
 	expect(plainRaioX(b, 0, own, { handle: "bardoze", via: "site", lastPostDays: 2 })).toEndWith("- *Identidade visual*: padronizar logo e cores");
@@ -194,7 +194,7 @@ test("raio-x reads the profile via Apify (with APIFY_API_TOKEN): counts in the c
 		auth: "Bearer apify_t", // the token never goes in the URL
 		body: { usernames: ["do.site"] },
 	});
-	expect(out).toContain("📸 *Instagram*\n- @do.site\n- 1.200 seguidores · 8 posts\n- último post há 2 dias\n- link no site do negócio");
+	expect(out).toContain("📸 *Instagram*\n- https://instagram.com/do.site\n- 1.200 seguidores · 8 posts\n- último post há 2 dias\n- link no site do negócio");
 	const user = raioxReq.messages.at(-1).content;
 	expect(user.slice(1)).toEqual([
 		{ type: "image_url", image_url: { url: "data:image/jpeg;base64,AQID" } },

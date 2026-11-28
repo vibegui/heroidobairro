@@ -206,7 +206,7 @@ function instagramBullets(ig?: Instagram): string[] {
 				? "postou hoje"
 				: `último post há ${ig.lastPostDays} dia${ig.lastPostDays > 1 ? "s" : ""}`;
 	return [
-		`@${ig.handle}`,
+		`https://instagram.com/${ig.handle}`, // a link: the hero opens it to check
 		...(counts.length ? [counts.join(" · ")] : []),
 		...(recency ? [recency] : []),
 		ig.via === "site" ? "link no site do negócio" : "achado na busca na web, vale conferir",
