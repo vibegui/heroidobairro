@@ -10,6 +10,8 @@ import * as Hero from "./sections/Hero.tsx";
 import * as LocationHours from "./sections/LocationHours.tsx";
 import * as Reviews from "./sections/Reviews.tsx";
 import * as Services from "./sections/Services.tsx";
+import { OPEN_SCRIPT } from "./hours.ts";
+import { mapsSearch, PhoneIcon, PinIcon, telLink, WhatsIcon, waLink } from "./ui.tsx";
 
 type Section = { default: (props: any) => unknown; css: string };
 export const SECTIONS: Record<string, Section> = {
@@ -120,6 +122,8 @@ export async function renderPage(page: Page): Promise<string> {
 		}
 	}
 	const { seo } = page;
+	const f = pageFacts(page);
+	const bar = mobileBar(f);
 	const family = (f: string, w: string) => `family=${f.replaceAll(" ", "+")}:wght@${w}`;
 	const fontsUrl = `https://fonts.googleapis.com/css2?${family(t.fontHeading, "600;700")}${t.fontBody === t.fontHeading ? "" : `&${family(t.fontBody, "400;500;600")}`}&display=swap`;
 	const dark = luminance(t.background) < 0.3;
@@ -139,21 +143,23 @@ ${seo.image ? `<meta property="og:image" content="${esc(seo.image)}">\n<meta nam
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="${esc(fontsUrl)}">
+<script type="application/ld+json">${jsonLd(page, f)}</script>
 <style>
 :root{--primary:${t.primary};--primary-contrast:${t.primaryContrast};--accent:${t.accent};--accent-contrast:${onColor(t.accent)};--bg:${t.background};--surface:${t.surface};--text:${t.text};--muted:${t.muted};--radius:${t.radius}px;--space:${SPACING[t.spacing]}px;--font-heading:"${t.fontHeading}",Georgia,serif;--font-body:"${t.fontBody}",system-ui,-apple-system,sans-serif;color-scheme:${dark ? "dark" : "light"}}
 ${BASE}
 ${[...used].map((k) => SECTIONS[k].css).join("")}
 </style>
 </head>
-<body>
+<body${bar ? ' class="has-mbar"' : ""}>
 ${parts.join("\n")}
+${bar}${f.hours ? `<script>${OPEN_SCRIPT}</script>` : ""}
 </body>
 </html>`;
 }
 
 // Derived tokens + fixed ones (photo scrim, stars, the Herói ribbon) live here, once; then the shared primitives.
 const BASE = `
-:root{--line:color-mix(in srgb,var(--text) 13%,transparent);--tint:color-mix(in srgb,var(--primary) 7%,var(--bg));--accent-ink:color-mix(in srgb,var(--accent) 55%,var(--text));--on-photo:#fff;--scrim:rgb(14 11 8/.8);--star:#f5a623;--hb-yellow:#ffd400;--hb-yellow-2:#ffc700;--hb-ink:#111;--sec-y:calc(var(--space)*10)}
+:root{--line:color-mix(in srgb,var(--text) 13%,transparent);--tint:color-mix(in srgb,var(--primary) 7%,var(--bg));--accent-ink:color-mix(in srgb,var(--accent) 55%,var(--text));--on-photo:#fff;--scrim:rgb(14 11 8/.8);--star:#f5a623;--hb-yellow:#ffd400;--hb-yellow-2:#ffc700;--hb-ink:#111;--ok:#1f9d55;--sec-y:calc(var(--space)*10)}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text)}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -185,9 +191,63 @@ h1,h2,h3{margin:0;font-family:var(--font-heading);font-weight:700;line-height:1.
 .stars>i{position:absolute;inset:0 auto 0 0;width:var(--fill);overflow:hidden;white-space:nowrap;font-style:normal;color:var(--star)}
 .hb-ribbon{margin:0;padding:14px 20px calc(14px + env(safe-area-inset-bottom));text-align:center;background:repeating-linear-gradient(-45deg,var(--hb-yellow) 0 18px,var(--hb-yellow-2) 18px 36px);color:var(--hb-ink);font:700 14px var(--font-body)}
 .hb-ribbon a{text-decoration:none}
-@media (min-width:760px){:root{--sec-y:calc(var(--space)*14)}.wrap{padding:0 32px}}
+.open-now{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.open-now::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor;opacity:.35}
+.open-now.is-open::before{opacity:1;background:var(--ok)}
+.mbar{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:6px;padding:6px;border-radius:calc(var(--radius) * .7 + 10px);background:var(--surface);color:var(--text);border:1px solid var(--line);box-shadow:0 14px 34px -12px var(--scrim)}
+.mbar a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border-radius:calc(var(--radius) * .7 + 4px);font:600 13px/1.1 var(--font-body);text-decoration:none}
+.mbar a.mbar-main{flex:2.2;flex-direction:row;gap:10px;background:var(--primary);color:var(--primary-contrast);font-size:16px}
+body.has-mbar{padding-bottom:84px}
+@media (min-width:760px){:root{--sec-y:calc(var(--space)*14)}.wrap{padding:0 32px}.mbar{display:none}body.has-mbar{padding-bottom:0}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
 `;
+
+type Facts = { name: string; whatsapp?: string; phone?: string; address?: string; mapsUrl?: string; rating?: number; reviews?: number; photo?: string; hours?: { days: string; time: string }[]; kind?: string };
+
+/** The business facts spread over the sections (first one wins), for the bar, JSON-LD and the open-now script. */
+function pageFacts(page: Page): Facts {
+	const f: Record<string, unknown> = { name: page.name };
+	for (const s of page.sections as Record<string, unknown>[]) {
+		for (const k of ["whatsapp", "phone", "address", "mapsUrl", "rating", "reviews", "photo"]) if (f[k] == null && s[k] != null && s[k] !== "") f[k] = s[k];
+		if (!f.hours && Array.isArray(s.hours) && s.hours.length) f.hours = s.hours;
+		if (!f.kind && s.__resolveType === "site/sections/Hero.tsx" && typeof s.eyebrow === "string") f.kind = s.eyebrow;
+	}
+	return f as Facts;
+}
+
+/** Phone-only bottom bar: WhatsApp (or call) big, plus call and directions. Hidden from 760px up. */
+function mobileBar(f: Facts): string {
+	const links: string[] = [];
+	const dir = f.mapsUrl || (f.address ? mapsSearch(f.address) : undefined);
+	if (f.whatsapp) links.push(`<a class="mbar-main" href="${esc(waLink(f.whatsapp, f.name))}" target="_blank" rel="noopener">${WhatsIcon({ size: 22 })}WhatsApp</a>`);
+	else if (f.phone) links.push(`<a class="mbar-main" href="${esc(telLink(f.phone))}">${PhoneIcon()}Ligar</a>`);
+	if (f.whatsapp && f.phone) links.push(`<a href="${esc(telLink(f.phone))}">${PhoneIcon()}Ligar</a>`);
+	if (dir) links.push(`<a href="${esc(dir)}" target="_blank" rel="noopener">${PinIcon()}Rotas</a>`);
+	return links.length ? `<nav class="mbar" aria-label="Contato rápido">${links.join("")}</nav>\n` : "";
+}
+
+const SCHEMA_TYPES: [RegExp, string][] = [
+	[/restaur|pizz|cantina|trattoria|bistr/i, "Restaurant"],
+	[/padar|confeit|bakery/i, "Bakery"],
+	[/caf[eé]/i, "CafeOrCoffeeShop"],
+	[/\bbar\b|boteco|chopp/i, "BarOrPub"],
+	[/barb/i, "BarberShop"],
+	[/sal[aã]o|beleza|cabel|manicure|unha|est[eé]tica/i, "BeautySalon"],
+	[/oficina|mec[aâ]n|auto/i, "AutoRepair"],
+	[/chavei|serralh/i, "Locksmith"],
+];
+
+/** schema.org LocalBusiness from the facts: name, phone, address, rating, photo, map. No invented fields. */
+function jsonLd(page: Page, f: Facts): string {
+	const type = SCHEMA_TYPES.find(([re]) => re.test(`${f.kind ?? ""} ${page.seo.title}`))?.[1] ?? "LocalBusiness";
+	const ld: Record<string, unknown> = { "@context": "https://schema.org", "@type": type, name: f.name, description: page.seo.description };
+	if (f.photo || page.seo.image) ld.image = f.photo || page.seo.image;
+	if (f.phone || f.whatsapp) ld.telephone = f.phone || f.whatsapp;
+	if (f.address) ld.address = { "@type": "PostalAddress", streetAddress: f.address, addressCountry: "BR" };
+	if (f.mapsUrl) ld.hasMap = f.mapsUrl;
+	if (f.rating && f.reviews) ld.aggregateRating = { "@type": "AggregateRating", ratingValue: f.rating, reviewCount: f.reviews, bestRating: 5 };
+	return JSON.stringify(ld).replace(/</g, "\\u003c");
+}
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 

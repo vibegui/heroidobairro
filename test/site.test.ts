@@ -1,6 +1,9 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import app from "../src/index.ts";
 import { generateAndPublish, generatePage, type SiteInput, slugify, template } from "../src/site/generate.ts";
+import { FIXTURES } from "../src/site/fixtures.ts";
+import { openStatus } from "../src/site/hours.ts";
+import { labPage, VARIANTS as LAB_VARIANTS } from "../src/site/lab.ts";
 import { type Page, renderPage, SECTIONS } from "../src/site/render.ts";
 
 const realFetch = globalThis.fetch;
@@ -142,8 +145,8 @@ test("library: every variant of every section renders; section CSS uses only the
 		expect(block).toBeDefined();
 		for (const variant of variants) {
 			const html = await renderPage({ ...base, sections: [{ ...block!, variant }] });
-			expect(html).toContain("<body>");
-			expect(html.split("<body>")[1]!.length).toBeGreaterThan(100);
+			expect(html).toMatch(/<body[ >]/);
+			expect(html.split(/<body[^>]*>/)[1]!.length).toBeGreaterThan(100);
 		}
 	}
 	for (const [type, mod] of Object.entries(SECTIONS)) {
@@ -187,4 +190,43 @@ test("publish + serve: R2 keys, unique slug, subdomain and /s/<slug>", async () 
 test("template picks a look by category", () => {
 	expect(template({ name: "Barbearia do Zé", category: "Barbearia" }).theme?.fontHeading).toBe("Playfair Display");
 	expect(template({ name: "Auto Center Silva", category: "Oficina" }).theme?.fontHeading).toBe("Space Grotesk");
+});
+
+test("open now: PT-BR day ranges and times, overnight spans, next opening", () => {
+	const hours = [
+		{ days: "Segunda a sábado", time: "6h às 20h" },
+		{ days: "Domingo", time: "Fechado" },
+	];
+	// 2026-11-30 is a Monday.
+	const at = (d: number, h: number, m = 0) => new Date(2026, 10, 30 + d, h, m);
+	expect(openStatus(hours, at(0, 10))).toMatchObject({ open: true, label: "Aberto agora · fecha às 20h" });
+	expect(openStatus(hours, at(0, 5, 30))).toMatchObject({ open: false, label: "Fechado agora · abre às 6h" });
+	expect(openStatus(hours, at(-2, 21))).toMatchObject({ open: false, label: "Fechado agora · abre seg às 6h" }); // Saturday night → Monday
+	expect(openStatus([{ days: "Sexta e sábado", time: "12h à 0h" }], new Date(2026, 11, 5, 23, 30))).toMatchObject({ open: true, label: "Aberto agora · fecha às 0h" });
+	expect(openStatus([{ days: "segunda-feira", time: "07:00–20:00" }], at(0, 19, 59))!.open).toBe(true);
+	expect(openStatus([{ days: "Seg a Sex", time: "9h às 12h, 14h às 18h" }], at(0, 13))).toMatchObject({ open: false, label: "Fechado agora · abre às 14h" });
+	expect(openStatus([{ days: "Feriados", time: "sob consulta" }], at(0, 10))).toBeNull();
+});
+
+test("render: phone bar, JSON-LD and the open-now script only with hours", async () => {
+	const html = await renderPage(FIXTURES.lamego.page);
+	expect(html).toContain('<body class="has-mbar">');
+	expect(html).toContain('class="mbar-main"');
+	expect(html).toContain('"@type":"Bakery"');
+	expect(html).toContain('"aggregateRating":{"@type":"AggregateRating","ratingValue":4.6,"reviewCount":212');
+	expect(html).toContain("data-open");
+	expect(html).toContain("var openStatus=");
+	const plain = await renderPage({ ...FIXTURES.lamego.page, sections: [{ __resolveType: "site/sections/Hero.tsx", name: "X", title: "Y" }] });
+	expect(plain).not.toContain("var openStatus=");
+	expect(plain).not.toContain('class="mbar"');
+});
+
+test("lab: every fixture renders whole and per section in every variant; gated", async () => {
+	for (const name of Object.keys(FIXTURES)) {
+		expect((await renderPage(labPage(name))).length).toBeGreaterThan(5000);
+		for (const [section, variants] of Object.entries(LAB_VARIANTS))
+			for (const v of variants) expect(await renderPage(labPage(name, "boteco", section, v))).toMatch(/<body[ >]/);
+	}
+	const res = await app.request("https://heroidobairro.com.br/lab/componentes", {}, { DB: {} } as any);
+	expect(res.status).toBe(401);
 });
