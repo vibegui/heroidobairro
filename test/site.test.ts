@@ -128,7 +128,7 @@ test("generate: model picks order + variants; output cleaned (unknown sections/p
 
 test("library: every variant of every section renders; section CSS uses only theme variables", async () => {
 	const photos = ["https://x/1.jpg", "https://x/2.jpg", "https://x/3.jpg", "https://x/4.jpg", "https://x/5.jpg", "https://x/6.jpg", "https://x/7.jpg"];
-	const full = { ...padaria, photos, address: "Rua A, 1", phone: "(21) 98765-4321", hours: ["segunda-feira: 07:00–20:00"], quotes: [{ text: "Ótimo", author: "Ana" }] };
+	const full = { ...padaria, info: "Pão francês saindo a cada hora desde 1998.", photos, address: "Rua A, 1", phone: "(21) 98765-4321", hours: ["segunda-feira: 07:00–20:00"], quotes: [{ text: "Ótimo", author: "Ana" }] };
 	const base = template(full);
 	const VARIANTS: Record<string, string[]> = {
 		Header: ["simple", "centered", "bar"],
@@ -223,7 +223,10 @@ test("edge cases: weak rating hidden, minimal store, landline only", async () =>
 	expect(weak).not.toContain("3,6");
 	expect(weak).not.toContain('id="avaliacoes"');
 	const min = FIXTURES.minima.page;
-	expect(min.sections.map((s) => s.__resolveType.split("/").pop())).toEqual(["Header.tsx", "Hero.tsx", "Services.tsx", "About.tsx", "Cta.tsx", "Footer.tsx"]);
+	// No "A casa" without the owner's own words; the chaveiro gets chaveiro copy, not the oficina's.
+	expect(min.sections.map((s) => s.__resolveType.split("/").pop())).toEqual(["Header.tsx", "Hero.tsx", "Services.tsx", "Cta.tsx", "Footer.tsx"]);
+	expect(JSON.stringify(min.sections)).toContain("Cópia de chaves");
+	expect(JSON.stringify(min.sections)).not.toMatch(/oficina|Conserto com preço/i);
 	const html = await renderPage(min);
 	expect(html).toContain("tel:+552122334455");
 	expect(html).not.toContain("wa.me");
@@ -290,7 +293,7 @@ test("model copy: no em dash, ~, arrows or emoji; sentence-long section titles f
 });
 
 test("template copy: no rhetorical questions, exclamations or em dashes", () => {
-	for (const category of ["Bar", "Padaria", "Restaurante", "Salão de beleza", "Oficina", "Papelaria"]) {
+	for (const category of ["Bar", "Padaria", "Restaurante", "Salão de beleza", "Barbearia", "Oficina", "Chaveiro", "Açaí", "Doceria", "Loja de roupas", "Assistência técnica", "Papelaria"]) {
 		const text = JSON.stringify(template({ name: "Loja Teste", category, neighborhood: "Méier", address: "Rua A, 1", whatsapp: "21999998888" } as SiteInput).sections);
 		expect(text).not.toMatch(/[?!—~→]/);
 	}

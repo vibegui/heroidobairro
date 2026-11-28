@@ -265,18 +265,87 @@ type Kind = {
 	re: RegExp;
 	looks: { personality: PersonalityName; primary: string; accent: string }[];
 	v: Partial<Record<Name, string>>[];
-	title: (n: string, where: string) => string;
-	services: { title: string; description: string }[];
-	about: string;
-	highlights: string[];
+	title: (n: string, where: string, h24: boolean) => string;
+	services: (h24: boolean) => { title: string; description: string }[];
 	cta: string;
 	ctaLabel: string;
 	menu?: boolean; // Services titled "Cardápio" whatever the layout
 	aboutTitle?: string;
 };
+// Variant sets shared by kinds with the same shape of page.
+const V_FOOD: Partial<Record<Name, string>>[] = [
+	{ Header: "simple", Hero: "photo", Services: "menu", About: "split", Gallery: "mosaic", Reviews: "score", Cta: "band", LocationHours: "map", Footer: "dark" },
+	{ Header: "bar", Hero: "card", Services: "cards", About: "centered", Gallery: "strip", Reviews: "cards", Cta: "split", LocationHours: "banner", Footer: "brand" },
+];
+const V_SHOP: Partial<Record<Name, string>>[] = [
+	{ Header: "simple", Hero: "split", Services: "list", About: "split", Gallery: "mosaic", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
+	{ Header: "centered", Hero: "photo", Services: "menu", About: "centered", Gallery: "grid", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "light" },
+];
+const V_TRADE: Partial<Record<Name, string>>[] = [
+	{ Header: "bar", Hero: "minimal", Services: "icons", About: "highlights", Gallery: "grid", Reviews: "score", Cta: "split", LocationHours: "banner", Footer: "light" },
+	{ Header: "simple", Hero: "centered", Services: "list", About: "highlights", Gallery: "grid", Reviews: "cards", Cta: "band", LocationHours: "cards", Footer: "dark" },
+];
+const V_CARE: Partial<Record<Name, string>>[] = [
+	{ Header: "centered", Hero: "split", Services: "list", About: "centered", Gallery: "strip", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "light" },
+	{ Header: "simple", Hero: "photo", Services: "cards", About: "split", Gallery: "grid", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
+];
+const list = (...xs: [string, string][]) => xs.map(([title, description]) => ({ title, description }));
+// Order matters: the first kind whose regex matches category and name wins.
 const KINDS: Kind[] = [
 	{
-		re: /bar\b|boteco|botequim|choper|chopp|pub|cervej/i,
+		re: /chave|chaveir|fechadur|locksmith/i,
+		looks: [
+			{ personality: "moderno", primary: "#1d3a8a", accent: "#f7c518" },
+			{ personality: "feira", primary: "#0d0d0d", accent: "#ffd400" },
+		],
+		v: V_TRADE,
+		title: (_n, _w, h24) => (h24 ? "Chaveiro 24 horas" : "Cópia de chave na hora"),
+		services: (h24) =>
+			list(
+				["Cópia de chaves", "Chave comum e tetra, feita na hora."],
+				["Abertura de portas", h24 ? "A gente vai até você a qualquer hora, inclusive de madrugada." : "A gente vai até você e abre sem estragar a porta."],
+				["Troca de fechadura", "Fechadura nova instalada no mesmo dia."],
+			),
+		cta: "Chame pelo WhatsApp e diga onde você está",
+		ctaLabel: "Chamar chaveiro",
+	},
+	{
+		re: /oficina|mec[aâ]n|autom|carro|\bcar\b|pneu|borrach|funilar|lanternag/i,
+		looks: [
+			{ personality: "moderno", primary: "#1f3cff", accent: "#ff5a1f" },
+			{ personality: "feira", primary: "#1d3a8a", accent: "#f7c518" },
+			{ personality: "moderno", primary: "#0d0d0d", accent: "#ffd400" },
+		],
+		v: V_TRADE,
+		title: () => "Conserto com preço combinado antes",
+		services: () =>
+			list(
+				["Revisão e troca de óleo", "Com hora marcada, enquanto você espera ou volta depois."],
+				["Freio, suspensão e motor", "A gente olha e explica o problema antes de mexer."],
+				["Pneu e borracharia", "Conserto, troca e calibragem."],
+			),
+		cta: "Mande uma foto do problema pelo WhatsApp",
+		ctaLabel: "Pedir orçamento",
+	},
+	{
+		re: /bicicl|bike|\bmotos?\b|celular|inform[aá]t|eletr[oô]nic|el[eé]tric|assist[eê]ncia|conserto|repair|ferrag/i,
+		looks: [
+			{ personality: "moderno", primary: "#1f3cff", accent: "#ff5a1f" },
+			{ personality: "moderno", primary: "#0d0d0d", accent: "#ffd400" },
+		],
+		v: V_TRADE,
+		title: () => "Conserto com orçamento antes",
+		services: () =>
+			list(
+				["Orçamento", "Traga o aparelho ou mande uma foto. A gente diz o que tem e quanto fica."],
+				["Conserto", "Prazo combinado na hora."],
+				["Peças e acessórios", "Pergunte se tem antes de vir."],
+			),
+		cta: "Mande uma foto pelo WhatsApp e receba o orçamento",
+		ctaLabel: "Pedir orçamento",
+	},
+	{
+		re: /\bbar\b|boteco|botequim|choper|chopp|\bpub\b|cervej/i,
 		looks: [
 			{ personality: "boteco", primary: "#0d6a48", accent: "#f2c230" },
 			{ personality: "boteco", primary: "#a3201f", accent: "#f6c544" },
@@ -287,108 +356,101 @@ const KINDS: Kind[] = [
 			{ Header: "bar", Hero: "card", Services: "menu", About: "split", Gallery: "mosaic", Reviews: "spotlight", Cta: "split", LocationHours: "banner", Footer: "brand" },
 		],
 		title: () => "Cerveja gelada e petisco na calçada",
-		services: [
-			{ title: "Chope e cerveja gelada", description: "No copo americano, do jeito certo." },
-			{ title: "Petiscos", description: "Pastel, bolinho e porção pra dividir." },
-			{ title: "Jogo na TV", description: "Os jogos do campeonato, com som." },
-		],
-		about: "Mesa na calçada e cerveja no ponto.\n\nDá pra vir no fim do expediente ou no domingo de jogo.",
-		highlights: ["Mesa na calçada", "Cerveja no ponto"],
+		services: () => list(["Chope e cerveja", "Gelada, no copo americano."], ["Petiscos", "Pastel, bolinho e porção pra dividir."], ["Jogo na TV", "Os jogos do campeonato, com som."]),
 		cta: "Reserve a mesa pelo WhatsApp",
+		ctaLabel: "Reservar mesa",
 		menu: true,
 		aboutTitle: "O bar",
-		ctaLabel: "Reservar mesa",
 	},
 	{
-		re: /padar|confeit|doce|bolo|pão|bakery|caf[eé]|sorvet/i,
+		re: /a[cç]a[ií]|sorvet|gelat|picol/i,
+		looks: [
+			{ personality: "feira", primary: "#5b1a7a", accent: "#ffcc1a" },
+			{ personality: "feira", primary: "#d9285c", accent: "#ffd23a" },
+		],
+		v: V_FOOD,
+		title: () => "Açaí montado do seu jeito",
+		services: () => list(["Copo e tigela", "Escolha o tamanho."], ["Adicionais", "Fruta, granola, leite em pó e o que mais tiver no balcão."], ["Para levar", "Peça pelo WhatsApp e retire sem fila."]),
+		cta: "Peça pelo WhatsApp e retire sem fila",
+		ctaLabel: "Pedir no WhatsApp",
+		menu: true,
+	},
+	{
+		re: /doce|confeit|\bbolos?\b|brigadeir|cake/i,
+		looks: [
+			{ personality: "delicado", primary: "#a4566a", accent: "#e4bfb3" },
+			{ personality: "classico", primary: "#7a3414", accent: "#cf9a3a" },
+		],
+		v: V_SHOP,
+		title: () => "Bolo e doce de festa sob encomenda",
+		services: () => list(["Bolos", "Para aniversário e para o café da tarde."], ["Doces de festa", "Brigadeiro, beijinho e o que mais você pedir, por cento."], ["Encomendas", "Combine sabor, tamanho e data pelo WhatsApp."]),
+		cta: "Encomende pelo WhatsApp com a data da festa",
+		ctaLabel: "Encomendar",
+		menu: true,
+	},
+	{
+		re: /padar|\bp[aã]o\b|bakery|caf[eé]|cafeter/i,
 		looks: [
 			{ personality: "classico", primary: "#7a3414", accent: "#cf9a3a" },
 			{ personality: "delicado", primary: "#a4566a", accent: "#e4bfb3" },
 			{ personality: "editorial", primary: "#1d1a17", accent: "#b4442c" },
 		],
-		v: [
-			{ Header: "simple", Hero: "split", Services: "list", About: "split", Gallery: "mosaic", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
-			{ Header: "centered", Hero: "photo", Services: "menu", About: "centered", Gallery: "grid", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "light" },
-		],
+		v: V_SHOP,
 		title: () => "Pão quente saindo o dia todo",
-		services: [
-			{ title: "Do forno", description: "Pão e salgado saindo ao longo do dia." },
-			{ title: "Café no balcão", description: "Coado ou expresso, com pão na chapa." },
-			{ title: "Encomendas", description: "Bolos e salgados para festa. Combine pelo WhatsApp." },
-		],
-		about: "A fornada sai cedo e o balcão enche com quem mora por perto.\n\nPara encomendar, fale com a gente pelo WhatsApp.",
-		highlights: ["Feito aqui", "Encomenda pelo WhatsApp"],
+		services: () => list(["Do forno", "Pão e salgado saindo ao longo do dia."], ["Café no balcão", "Coado ou expresso, com pão na chapa."], ["Encomendas", "Bolos e salgados para festa."]),
 		cta: "Encomende pelo WhatsApp",
 		ctaLabel: "Encomendar",
 		menu: true,
 	},
 	{
-		re: /restaur|pizz|cantina|trattoria|bistr|lanch|hamburg|açaí|acai|comida|food|sushi|churrasc|quiosque/i,
+		re: /restaur|pizz|cantina|trattoria|bistr|lanch|hamburg|comida|food|sushi|churrasc|quiosque|marmit|self.?service/i,
 		looks: [
 			{ personality: "feira", primary: "#df3a1b", accent: "#ffc21a" },
 			{ personality: "editorial", primary: "#1b1917", accent: "#c2512e" },
 			{ personality: "boteco", primary: "#0e5a6f", accent: "#f4b23e" },
 		],
-		v: [
-			{ Header: "simple", Hero: "photo", Services: "menu", About: "split", Gallery: "mosaic", Reviews: "score", Cta: "band", LocationHours: "map", Footer: "dark" },
-			{ Header: "bar", Hero: "card", Services: "cards", About: "centered", Gallery: "strip", Reviews: "cards", Cta: "split", LocationHours: "banner", Footer: "brand" },
-		],
+		v: V_FOOD,
 		title: () => "Comida feita na hora",
-		services: [
-			{ title: "Pratos do dia", description: "Pergunte o que saiu hoje." },
-			{ title: "Para levar", description: "Peça pelo WhatsApp e retire no balcão." },
-			{ title: "Entrega no bairro", description: "Combine o pedido pelo WhatsApp." },
-		],
-		about: "Prato feito na hora e servido quente.\n\nPeça pelo WhatsApp ou venha sentar.",
-		highlights: ["Feito na hora", "Para levar"],
+		services: () => list(["Pratos do dia", "Pergunte o que saiu hoje."], ["Para levar", "Peça e retire no balcão."], ["Entrega no bairro", "Combine o pedido pelo WhatsApp."]),
 		cta: "Peça pelo WhatsApp e retire no balcão",
 		ctaLabel: "Pedir no WhatsApp",
 		menu: true,
 	},
 	{
-		re: /sal[aã]o|barb|beleza|estética|estetica|manicure|unha|cabel|hair|nail|beauty|spa|massag|sobrancelh/i,
+		re: /barb/i,
 		looks: [
-			{ personality: "delicado", primary: "#8e4a5e", accent: "#e8c6ba" },
 			{ personality: "noturno", primary: "#c9a26a", accent: "#e2553c" },
-			{ personality: "editorial", primary: "#2a2023", accent: "#b98a72" },
+			{ personality: "boteco", primary: "#1f1f1f", accent: "#d6a240" },
 		],
-		v: [
-			{ Header: "centered", Hero: "split", Services: "list", About: "centered", Gallery: "strip", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "light" },
-			{ Header: "simple", Hero: "photo", Services: "cards", About: "split", Gallery: "grid", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
-		],
-		title: () => "Corte e cor com hora marcada",
-		services: [
-			{ title: "Corte", description: "Com lavagem e finalização." },
-			{ title: "Cor e tratamento", description: "A gente avalia o cabelo antes de começar." },
-			{ title: "Horário marcado", description: "Agende pelo WhatsApp." },
-		],
-		about: "Atendimento com hora marcada, sem fila.\n\nMande uma mensagem e escolha o horário.",
-		highlights: ["Hora marcada", "Sem fila"],
+		v: V_CARE,
+		title: () => "Corte e barba com hora marcada",
+		services: () => list(["Corte", "Máquina ou tesoura, do jeito que você pedir."], ["Barba", "Com toalha quente e navalha."], ["Corte e barba", "Os dois na mesma cadeira."]),
 		cta: "Marque seu horário pelo WhatsApp",
 		ctaLabel: "Agendar horário",
 	},
 	{
-		re: /oficina|mec[aâ]n|auto|car\b|bicicl|moto|pneu|borrach|chave|conserto|repair|elétric|eletric|ferrag|assist|celular|inform/i,
+		re: /sal[aã]o|beleza|est[eé]tica|manicure|unha|cabel|hair|nail|beauty|\bspa\b|massag|sobrancelh/i,
 		looks: [
-			{ personality: "moderno", primary: "#1f3cff", accent: "#ff5a1f" },
-			{ personality: "feira", primary: "#1d3a8a", accent: "#f7c518" },
-			{ personality: "moderno", primary: "#0d0d0d", accent: "#ffd400" },
+			{ personality: "delicado", primary: "#8e4a5e", accent: "#e8c6ba" },
+			{ personality: "editorial", primary: "#2a2023", accent: "#b98a72" },
 		],
-		v: [
-			{ Header: "bar", Hero: "minimal", Services: "icons", About: "highlights", Gallery: "grid", Reviews: "score", Cta: "split", LocationHours: "banner", Footer: "light" },
-			{ Header: "simple", Hero: "centered", Services: "list", About: "highlights", Gallery: "grid", Reviews: "cards", Cta: "band", LocationHours: "cards", Footer: "dark" },
+		v: V_CARE,
+		title: () => "Corte e cor com hora marcada",
+		services: () => list(["Corte", "Com lavagem e finalização."], ["Cor e tratamento", "A gente avalia o cabelo antes de começar."], ["Mão e pé", "Manicure e pedicure no mesmo horário."]),
+		cta: "Marque seu horário pelo WhatsApp",
+		ctaLabel: "Agendar horário",
+	},
+	{
+		re: /roupa|moda|vestu|boutique|brech[oó]|ateli|fashion|cal[cç]ad/i,
+		looks: [
+			{ personality: "moderno", primary: "#1a1a1a", accent: "#c25b2e" },
+			{ personality: "editorial", primary: "#1c1a17", accent: "#8a6a4a" },
 		],
-		title: () => "Conserto com preço combinado antes",
-		services: [
-			{ title: "Diagnóstico", description: "A gente olha e explica antes de mexer." },
-			{ title: "Conserto", description: "Prazo combinado na hora." },
-			{ title: "Orçamento pelo WhatsApp", description: "Mande uma foto do problema." },
-		],
-		about: "Serviço explicado antes de começar e preço combinado na hora.\n\nMande uma foto pelo WhatsApp e receba o orçamento.",
-		highlights: ["Orçamento antes", "Prazo combinado"],
-		cta: "Mande uma foto do problema pelo WhatsApp",
-		aboutTitle: "A oficina",
-		ctaLabel: "Pedir orçamento",
+		v: V_SHOP,
+		title: () => "Roupa nova toda semana",
+		services: () => list(["Peças novas", "Chegam toda semana. Pergunte o que tem no seu tamanho."], ["Provador", "Venha experimentar sem compromisso."], ["Separar peça", "Mande a foto da peça que a gente separa no seu tamanho."]),
+		cta: "Mande a foto da peça pelo WhatsApp",
+		ctaLabel: "Chamar no WhatsApp",
 	},
 ];
 const SHOP: Kind = {
@@ -403,15 +465,8 @@ const SHOP: Kind = {
 		{ Header: "centered", Hero: "split", Services: "list", About: "centered", Gallery: "mosaic", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "light" },
 	],
 	title: (n, where) => `${n}${where}`,
-	services: [
-		{ title: "Atendimento no balcão", description: "Pode vir olhar com calma." },
-		{ title: "Pedido pelo WhatsApp", description: "Pergunte se tem antes de vir." },
-		{ title: "Entrega no bairro", description: "Combine pelo WhatsApp." },
-	],
-	about: "Loja do bairro, com atendimento no balcão.\n\nPergunte pelo WhatsApp se tem o que você procura.",
-	highlights: ["Atende no balcão"],
+	services: () => list(["Atendimento no balcão", "Pode vir olhar com calma."], ["Pedido pelo WhatsApp", "Pergunte se tem antes de vir."], ["Entrega no bairro", "Combine pelo WhatsApp."]),
 	cta: "Fale com a gente pelo WhatsApp",
-	aboutTitle: "A loja",
 	ctaLabel: "Chamar no WhatsApp",
 };
 
@@ -427,25 +482,38 @@ export function template(input: SiteInput): Page {
 	const look = pick(k.looks, input.name);
 	const v = pick(k.v, `${input.name}·v`);
 	const where = input.neighborhood ? ` em ${input.neighborhood}` : "";
+	const f = facts(input);
+	const h24 = !!f.hours?.some((h) => /24\s*h|24 horas/i.test(h.time));
 	// Copy is written for WhatsApp; with only a landline it talks about calling instead.
-	const wa = !!facts(input).whatsapp;
 	const say = (t: string) =>
-		wa ? t : t.replace(/Mande uma foto do problema/g, "Ligue e conte o problema").replace(/Mande uma foto pelo WhatsApp e receba o orçamento/g, "Ligue e peça o orçamento").replace(/pelo WhatsApp/g, "por telefone").replace(/no WhatsApp/g, "por telefone").replace(/WhatsApp/g, "telefone");
+		f.whatsapp
+			? t
+			: t
+					.replace(/Mande uma foto do problema pelo WhatsApp/g, "Ligue e conte o problema")
+					.replace(/Mande uma foto pelo WhatsApp e receba o orçamento/g, "Ligue e peça o orçamento")
+					.replace(/Mande a foto da peça pelo WhatsApp/g, "Ligue e pergunte pela peça")
+					.replace(/Chame pelo WhatsApp e diga onde você está/g, "Ligue e diga onde você está")
+					.replace(/pelo WhatsApp/g, "por telefone")
+					.replace(/no WhatsApp/g, "por telefone")
+					.replace(/WhatsApp/g, "telefone");
+	const ctaLabel = f.whatsapp ? k.ctaLabel : "Ligar";
 	const block = (n: Name, props: Record<string, unknown> = {}) => ({ __resolveType: type(n), variant: v[n], ...props });
+	// "A casa" only with something real to say (the owner's own words); a generic paragraph is filler.
+	const info = input.info?.trim();
 	return assemble(input, {
 		theme: look,
 		sections: [
-			block("Header", { ctaLabel: k.ctaLabel }),
+			block("Header", { ctaLabel }),
 			block("Hero", {
 				eyebrow: [input.category, input.neighborhood].filter(Boolean).join(" · "),
-				title: k === SHOP ? input.name : k.title(input.name, where),
-				ctaLabel: k.ctaLabel,
+				title: k === SHOP ? input.name : k.title(input.name, where, h24),
+				ctaLabel,
 			}),
-			block("Services", { ...(k.menu && { title: "Cardápio" }), items: k.services.map((x) => ({ title: say(x.title), description: say(x.description) })) }),
-			block("About", { ...(k.aboutTitle && { title: k.aboutTitle }), text: say(k.about), highlights: k.highlights }),
+			block("Services", { ...(k.menu && { title: "Cardápio" }), items: k.services(h24).map((x) => ({ title: say(x.title), description: say(x.description) })) }),
+			...(info ? [block("About", { ...(k.aboutTitle && { title: k.aboutTitle }), text: info.slice(0, 600) })] : []),
 			block("Gallery"),
 			block("Reviews"),
-			block("Cta", { title: say(k.cta), ctaLabel: k.ctaLabel }),
+			block("Cta", { title: say(k.cta), ctaLabel }),
 			block("LocationHours"),
 			block("Footer", { tagline: [input.category, input.neighborhood].filter(Boolean).join(" · ") }),
 		],
