@@ -30,17 +30,17 @@ const RADIUS_M = 900;
 const POOL = 5; // candidates we fetch photos for
 const PICK = 3; // shown: the ones with a photo first (Valls), in rank order
 
-// Places Table A types for the neighbourhood trade (bakeries, salons, repair shops…), in groups: one
+// Places Table A types for the neighbourhood trade (bakeries, salons, repair shops…), in 3 groups: one
 // search per group, by popularity. A single "20 closest" search came back as 20 shops of the galeria
-// the hero was standing in (Vitrine de Ipanema); per group, the bakery with 3.300 reviews shows up.
+// the hero was standing in (Vitrine de Ipanema). Bakeries can't share a group with cafés and
+// restaurants (more popular, they take the 20): with them, the bakery with 3.300 reviews was lost.
 const GOOGLE_GROUPS = [
-	["bakery", "confectionery", "butcher_shop"],
-	["cafe", "coffee_shop", "snack_bar", "sandwich_shop"],
-	["acai_shop", "juice_shop", "ice_cream_shop"],
-	["restaurant", "pizza_restaurant", "bar"],
-	["beauty_salon", "hair_salon", "barber_shop", "nail_salon"],
-	["car_repair", "laundry", "tailor", "locksmith", "bicycle_store", "hardware_store"],
-	["grocery_store", "convenience_store", "market", "pet_store", "florist", "shoe_store", "book_store", "gift_shop", "clothing_store"],
+	["bakery", "confectionery", "butcher_shop", "beauty_salon", "hair_salon", "barber_shop", "nail_salon"],
+	["cafe", "coffee_shop", "snack_bar", "sandwich_shop", "acai_shop", "juice_shop", "ice_cream_shop", "restaurant", "pizza_restaurant", "bar"],
+	[
+		"car_repair", "laundry", "tailor", "locksmith", "bicycle_store", "hardware_store", "grocery_store", "convenience_store", "market",
+		"pet_store", "florist", "shoe_store", "book_store", "gift_shop", "clothing_store",
+	],
 ];
 
 export async function searchNearby(
