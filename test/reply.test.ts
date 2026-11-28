@@ -1,6 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import type { Message } from "../src/db.ts";
-import { coordinates, type Outbound, PICK_ONE, reply, SEARCHING_DONE } from "../src/reply.ts";
+import { asText, coordinates, type Outbound, PICK_ONE, pickList, reply, SEARCHING_DONE } from "../src/reply.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -80,14 +80,26 @@ test("reply: a location greets, lists 5 nearby businesses (photo when there is o
 
 	const out = await run({ ...env, GOOGLE_PLACES_API_KEY: "g-key" }, loc, [msg(1, "in", loc)]);
 	expect(out[0]).toEqual({ text: `Recebi: ${loc}` }); // echo greeting: no OPENROUTER_API_KEY
-	expect(out.at(-1)).toEqual({ text: PICK_ONE });
+	expect(out.at(-1)).toEqual({
+		list: {
+			body: PICK_ONE,
+			button: "Escolher negócio",
+			rows: [
+				{ id: "negocio:1", title: "1. Negócio 2", description: "Padaria · 220 m" },
+				{ id: "negocio:2", title: "2. Negócio 3", description: "Padaria · 330 m" },
+				{ id: "negocio:3", title: "3. Negócio 4", description: "Padaria · 450 m" },
+				{ id: "negocio:4", title: "4. Negócio 5", description: "Padaria · 560 m" },
+				{ id: "negocio:5", title: "5. Negócio 6", description: "Padaria · 670 m" },
+			],
+		},
+	});
 	const done = out.findIndex((m) => "text" in m && m.text === SEARCHING_DONE);
 	const list = out.slice(1, done);
 	const raios = out.slice(done + 1, -1).map((m) => ("text" in m ? m.text : ""));
 	expect(raios.map((t) => t.split("\n")[0])).toEqual(["*1. Negócio 2*", "*2. Negócio 3*", "*3. Negócio 4*", "*4. Negócio 5*", "*5. Negócio 6*"]);
 	expect(raios[1]).toContain("🎨 *Identidade visual*\n- sem fotos no Google"); // Negócio 3 has no photos
 	expect(list.length).toBe(5);
-	expect(list.map((m) => ("image" in m ? m.caption : m.text).split("\n")[0])).toEqual([
+	expect(list.map((m) => asText(m).split("\n")[0])).toEqual([
 		"*1. Negócio 2* · 220 m",
 		"*2. Negócio 3* · 330 m",
 		"*3. Negócio 4* · 450 m",
@@ -97,4 +109,12 @@ test("reply: a location greets, lists 5 nearby businesses (photo when there is o
 	expect(list[0]).toMatchObject({ image: "https://lh3.googleusercontent.com/p2" });
 	expect("image" in list[1]).toBe(false); // no photo → plain text
 	expect(JSON.stringify(out)).not.toContain("g-key"); // the key never reaches WhatsApp
+});
+
+test("pick list: 24-char titles cut with …, history text keeps the options", () => {
+	const m = pickList([{ name: "Restaurante Quintal do Sabor da Tijuca", category: "Restaurante self-service", distanceM: 20 }]);
+	expect(m).toEqual({
+		list: { body: PICK_ONE, button: "Escolher negócio", rows: [{ id: "negocio:1", title: "1. Restaurante Quintal…", description: "Restaurante self-service · 20 m" }] },
+	});
+	expect(asText(m)).toBe(`${PICK_ONE}\n1. Restaurante Quintal…`);
 });

@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import type { Env, Message } from "./db.ts";
 import { locationText } from "./location.ts";
-import { DEFAULT_MODEL, type Outbound, reply } from "./reply.ts";
+import { asText, DEFAULT_MODEL, type Outbound, reply } from "./reply.ts";
+import { replyText } from "./tyxter.ts";
 
 /**
  * Local playground for the agent: `bun run dev`, open http://localhost:8787/dev.
@@ -40,7 +41,8 @@ dev.post("/reply", async (c) => {
 	try {
 		const messages: Outbound[] = [];
 		await reply({ ...c.env, OPENROUTER_MODEL: model }, last.text, history, async (m) => void messages.push(m));
-		return c.json({ messages, ms: Date.now() - started, model: label });
+		// `text` is what the webhook stores in D1 (asText): the page sends it back as history.
+		return c.json({ messages: messages.map((m) => ({ ...m, text: asText(m) })), ms: Date.now() - started, model: label });
 	} catch (err) {
 		return c.json({ error: String(err), ms: Date.now() - started, model: label }, 500);
 	}
@@ -70,6 +72,11 @@ const PAGE = /* html */ `<!doctype html>
 	.msg .del { position: absolute; top: 2px; right: 4px; border: 0; background: none; color: #999; cursor: pointer; font-size: 12px; display: none; }
 	.msg:hover .del { display: block; }
 	.msg img { display: block; width: 280px; max-width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; margin: -3px -6px 6px; }
+	.list { margin-top: 6px; border-top: 1px solid #eee; }
+	.list .btn { color: #128c7e; text-align: center; padding: 6px 0; font-weight: 600; }
+	.list .row { display: block; width: 100%; text-align: left; border: 0; border-top: 1px solid #f0f0f0; background: none; padding: 7px 4px; cursor: pointer; font: inherit; }
+	.list .row:hover { background: #f5f5f5; }
+	.list .row small { display: block; color: #667; font-size: 12px; }
 	code { background: rgba(0,0,0,.06); padding: 0 3px; border-radius: 3px; }
 	form { display: flex; gap: 8px; padding: 10px; background: #f0f0f0; }
 	textarea { flex: 1; resize: none; border: 0; border-radius: 20px; padding: 10px 14px; font: inherit; height: 44px; max-height: 160px; }
@@ -106,6 +113,12 @@ const wa = (s) => esc(s)
 	.replace(/(^|[\\s(])_(\\S[^_\\n]*?)_(?=[\\s.,!?)…:;]|$)/g, "$1<i>$2</i>")
 	.replace(/(^|[\\s(])~(\\S[^~\\n]*?)~(?=[\\s.,!?)…:;]|$)/g, "$1<s>$2</s>");
 
+// Mirrors tyxter.replyText (served from the Worker below, so the two can't drift).
+const LIST_REPLY = ${replyText.toString()};
+const listHtml = (l) => '<div class="list"><div class="btn">☰ ' + esc(l.button) + "</div>" +
+	l.rows.map((r) => '<button class="row" data-id="' + esc(r.id) + '" data-title="' + esc(r.title).replace(/"/g, "&quot;") + '"><b>' + esc(r.title) + "</b>" +
+		(r.description ? "<small>" + esc(r.description) + "</small>" : "") + "</button>").join("") + "</div>";
+
 function save() { localStorage.setItem(KEY, JSON.stringify(history)); }
 
 function render(typing) {
@@ -115,10 +128,16 @@ function render(typing) {
 		const el = document.createElement("div");
 		el.className = "msg " + (m.error ? "err" : m.direction);
 		el.innerHTML = (m.image ? '<img src="' + esc(m.image).replace(/"/g, "&quot;") + '" alt="" loading="lazy">' : "") +
-			(m.error ? esc(m.error) : wa(m.text)) +
+			(m.error ? esc(m.error) : m.list ? wa(m.list.body) + listHtml(m.list) : wa(m.text)) +
 			(m.meta ? '<span class="meta">' + esc(m.meta) + "</span>" : "") +
 			'<button class="del" title="apagar daqui pra baixo">✕</button>';
 		el.querySelector(".del").onclick = () => { history = history.slice(0, i); save(); render(); };
+		// A tap on a list option: the same inbound text the webhook builds from list_reply.
+		el.querySelectorAll(".row").forEach((b) => (b.onclick = () => {
+			if (busy) return;
+			history.push({ direction: "in", text: LIST_REPLY({ id: b.dataset.id, title: b.dataset.title }) });
+			save(); ask();
+		}));
 		log.appendChild(el);
 	});
 	if (typing) {
@@ -143,7 +162,7 @@ async function ask() {
 		else if (!data.messages.length) history.push({ error: "(sem resposta: reply() devolveu []) " + meta });
 		// Images keep their caption as text: the same thing the webhook stores in D1.
 		else data.messages.forEach((m, i) => history.push({
-			direction: "out", text: m.image ? m.caption : m.text, image: m.image,
+			direction: "out", text: m.text, image: m.image, list: m.list,
 			meta: i === data.messages.length - 1 ? meta : undefined,
 		}));
 	} catch (err) {

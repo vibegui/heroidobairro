@@ -82,6 +82,42 @@ export const sendImage = async (
 		message: { type: "media", media: { kind: "image", link, ...(caption ? { caption } : {}) } },
 	});
 
+/** One option of a WhatsApp list message (Meta limits: title ≤ 24, description ≤ 72, id ≤ 200). */
+export interface ListRow {
+	id: string;
+	title: string;
+	description?: string;
+}
+
+/**
+ * Interactive list: a button that opens up to 10 options; the tap comes back as
+ * message.received with content.interactive.list_reply { id, title }. WhatsApp
+ * Cloud API has no polls; this is the closest thing. Same 24h window rule.
+ */
+export const sendList = async (
+	env: Parameters<typeof tyxter>[0] & { TYXTER_PHONE_NUMBER_ID?: string },
+	to: string,
+	body: string,
+	button: string,
+	rows: ListRow[],
+) =>
+	tyxter<{ id: string }>(env, "POST", "/v1/messages", {
+		channel: "whatsapp",
+		sender: { type: "whatsapp_phone_number", id: await senderId(env) },
+		recipient: { type: "phone_e164", id: to },
+		message: {
+			type: "interactive",
+			interactive: {
+				type: "list",
+				body: { text: body.slice(0, 1024) },
+				action: {
+					button: button.slice(0, 20),
+					sections: [{ rows: rows.slice(0, 10).map((r) => ({ id: r.id.slice(0, 200), title: r.title.slice(0, 24), ...(r.description ? { description: r.description.slice(0, 72) } : {}) })) }],
+				},
+			},
+		},
+	});
+
 const PENDING = new Set(["accepted", "queued", "pending", "sending", "processing"]);
 
 /**
@@ -122,6 +158,17 @@ export function toE164(id: string): string {
 	return /^\d{8,15}$/.test(t) ? `+${t}` : t;
 }
 
+/**
+ * A list/button tap as the agent reads it. Our business list uses ids
+ * `negocio:<n>` (reply.ts), so the agent gets the number even though WhatsApp
+ * cuts the title at 24 characters.
+ */
+export function replyText(r?: { id?: string; title?: string }): string | undefined {
+	if (!r) return;
+	const n = /^negocio:(\d+)$/.exec(r.id ?? "")?.[1];
+	return n ? `[escolheu o negócio ${n}: ${r.title ?? ""}]` : `[${r.title ?? r.id ?? "interactive"}]`;
+}
+
 /** Text of an inbound `message.received`; placeholders for non-text content. */
 export function inboundText(content: any): string {
 	switch (content?.type) {
@@ -131,7 +178,7 @@ export function inboundText(content: any): string {
 			return content.media?.caption?.trim() || `[${content.media?.voice ? "voice" : (content.media?.kind ?? "media")}]`;
 		case "interactive": {
 			const i = content.interactive;
-			return `[${i?.button_reply?.title ?? i?.list_reply?.title ?? "interactive"}]`;
+			return replyText(i?.list_reply ?? i?.button_reply) ?? "[interactive]";
 		}
 		default:
 			return `[${content?.type ?? "unknown"}]`;
