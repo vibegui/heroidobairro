@@ -102,6 +102,13 @@ a{color:inherit}
 .faixa .track{display:flex;width:max-content;animation:faixa 40s linear infinite;font:400 max(20px,calc(var(--k) * 34))/1.2 var(--display);letter-spacing:-.07em;white-space:nowrap}
 .faixa .track span{padding-right:calc(var(--k) * 40)}
 @keyframes faixa{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+/* corte diagonal: o topo termina na linha central da faixa (rotate -2deg →
+   tan(2°) × 50vw = 1.746vw de cada lado), e embaixo da faixa a cor da
+   próxima seção sobe até a mesma linha. A faixa cobre a emenda. */
+:root{--faixa-c:calc(var(--k) * -30)}
+.top{clip-path:polygon(0 0,100% 0,100% calc(100% + var(--faixa-c) - 1.746vw),0 calc(100% + var(--faixa-c) + 1.746vw))}
+.faixa::before{content:"";position:absolute;left:0;right:0;top:calc(var(--faixa-c) - 1.746vw - 1px);bottom:-2px;background:var(--forest,#07401a);clip-path:polygon(0 calc(3.492vw + 1px),100% 0,100% 100%,0 100%)}
+.faixa .band{z-index:1}
 
 @media (max-width:760px){
   :root{--k:.5px}
@@ -121,6 +128,7 @@ a{color:inherit}
   .top-phone{left:-25vw;top:-10vw;width:160vw}
   .faixa{height:40px}
   .faixa .band{top:-18px;padding:16px 0 10px}
+  :root{--faixa-c:-18px}
   .faixa .track{font-size:22px}
   .faixa .track span{padding-right:24px}
 }
