@@ -1,6 +1,6 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import type { Business } from "../src/places.ts";
-import { checkSite, classify, findInstagram, fromModel, instagramHandle, plainRaioX, raioX } from "../src/raiox.ts";
+import { checkSite, classify, findInstagram, fromApify, fromModel, instagramHandle, plainRaioX, raioX } from "../src/raiox.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -123,4 +123,86 @@ test("raio-x: handle from the site skips the search; no site → searched, marke
 	const noSite = await raioX(env, { name: "Sem Site", distanceM: 10 }, 1);
 	expect(noSite).toContain("📸 *Instagram*\n- @achado.na.busca\n- achado na busca na web, vale conferir");
 	expect(calls.filter((u) => u.startsWith("https://openrouter.ai")).length).toBe(2); // search + raio-x
+});
+
+const NOW = Date.parse("2026-11-28T12:00:00Z");
+const ago = (days: number) => new Date(NOW - days * 86_400_000).toISOString();
+
+test("Apify profile item → followers, posts, how recent, images", () => {
+	const item = {
+		username: "padaria",
+		followersCount: 48_000,
+		postsCount: 3524,
+		private: false,
+		profilePicUrl: "https://cdn/p.jpg",
+		profilePicUrlHD: "https://cdn/p-hd.jpg",
+		latestPosts: [
+			{ timestamp: ago(90), displayUrl: "https://cdn/pinned.jpg" }, // pinned: first in the feed, not the newest
+			{ timestamp: ago(3), displayUrl: "https://cdn/new.jpg" },
+			{ timestamp: ago(20), displayUrl: "https://cdn/mid.jpg" },
+			{ timestamp: null, displayUrl: "https://cdn/child.jpg" },
+		],
+	};
+	expect(fromApify(item, NOW)).toEqual({
+		followers: 48_000,
+		posts: 3524,
+		private: undefined,
+		lastPostDays: 3,
+		postsLast30d: 2,
+		photo: "https://cdn/p-hd.jpg",
+		postImages: ["https://cdn/new.jpg", "https://cdn/mid.jpg"],
+	});
+	expect(fromApify({ error: "not_found", username: "x" })).toBeUndefined();
+	expect(fromApify(undefined)).toBeUndefined();
+	expect(fromApify({ username: "fechado", private: true, postsCount: 10, latestPosts: [] }, NOW)).toMatchObject({ private: true, lastPostDays: undefined });
+});
+
+test("plain raio-x: an Instagram quiet for a month makes Posts the case", () => {
+	const b: Business = { name: "Bar do Zé", distanceM: 50, rating: 4.5, reviews: 10, website: "https://bardoze.com.br" };
+	const own = { kind: "own" as const, host: "bardoze.com.br", ok: true, https: true, mobile: true, whatsapp: true };
+	const quiet = plainRaioX(b, 0, own, { handle: "bardoze", via: "site", followers: 1200, posts: 40, lastPostDays: 45, photo: "data:x" });
+	expect(quiet).toContain("📸 *Instagram*\n- @bardoze\n- 1.200 seguidores · 40 posts\n- último post há 45 dias\n- link no site do negócio");
+	expect(quiet).toContain("- tem foto de perfil no Instagram");
+	expect(quiet).toEndWith("- *Posts*: o Instagram está parado há mais de um mês");
+	expect(plainRaioX(b, 0, own, { handle: "bardoze", via: "site", lastPostDays: 2 })).toEndWith("- *Identidade visual*: padronizar logo e cores");
+});
+
+test("raio-x reads the profile via Apify (with APIFY_API_TOKEN): counts in the card, images to the model as data: URLs", async () => {
+	let raioxReq: any;
+	let apify: { url: string; auth: string; body: any } | undefined;
+	globalThis.fetch = mock(async (url: any, init: any) => {
+		const u = String(url);
+		if (u.startsWith("https://openrouter.ai")) {
+			raioxReq = JSON.parse(init.body);
+			return Response.json({ choices: [{ message: { content: "não é json" } }] });
+		}
+		if (u.startsWith("https://api.apify.com")) {
+			apify = { url: u, auth: init.headers.authorization, body: JSON.parse(init.body) };
+			const recent = new Date(Date.now() - 2 * 86_400_000).toISOString();
+			return Response.json(
+				[{ username: "do.site", followersCount: 1200, postsCount: 8, profilePicUrl: "https://cdn/p.jpg", latestPosts: [{ timestamp: recent, displayUrl: "https://cdn/post.jpg" }] }],
+				{ status: 201 },
+			);
+		}
+		if (u.startsWith("https://cdn/")) return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/jpeg" } });
+		return new Response('<a href="https://instagram.com/do.site">ig</a>');
+	}) as any;
+	const b: Business = { name: "Com Site", distanceM: 10, website: "https://comsite.com.br", photoCount: 2 };
+	const out = await raioX({ DB: {} as any, OPENROUTER_API_KEY: "k", APIFY_API_TOKEN: "apify_t" }, b, 0);
+	expect(apify).toEqual({
+		url: "https://api.apify.com/v2/acts/apify~instagram-profile-scraper/run-sync-get-dataset-items?timeout=20&maxTotalChargeUsd=0.01",
+		auth: "Bearer apify_t", // the token never goes in the URL
+		body: { usernames: ["do.site"] },
+	});
+	expect(out).toContain("📸 *Instagram*\n- @do.site\n- 1.200 seguidores · 8 posts\n- último post há 2 dias\n- link no site do negócio");
+	const user = raioxReq.messages.at(-1).content;
+	expect(user.slice(1)).toEqual([
+		{ type: "image_url", image_url: { url: "data:image/jpeg;base64,AQID" } },
+		{ type: "image_url", image_url: { url: "data:image/jpeg;base64,AQID" } },
+	]);
+	expect(JSON.parse(user[0].text).instagram).toMatchObject({ seguidores: 1200, posts: 8, dias_desde_o_ultimo_post: 2, imagens: "as 2 últimas imagens: foto de perfil, capa do 1º post mais recente" });
+
+	apify = undefined;
+	await raioX({ DB: {} as any, OPENROUTER_API_KEY: "k" }, b, 0);
+	expect(apify).toBeUndefined(); // no token, no Apify
 });

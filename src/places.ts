@@ -19,6 +19,7 @@ export interface Business {
 	reviewSamples?: { rating: number; text: string; when?: string }[]; // up to 5, Google's "most relevant"
 	phone?: string;
 	hasHours?: boolean;
+	openingHours?: string[]; // Google's weekdayDescriptions, e.g. "segunda-feira: 07:00–20:00" (for the site)
 }
 
 const RADIUS_M = 1500;
@@ -110,6 +111,7 @@ function fromGoogle(p: any, from?: { latitude: number; longitude: number }): Goo
 			.map((r: any) => ({ rating: r.rating, text: r.text.text, when: r.relativePublishTimeDescription })),
 		phone: p.nationalPhoneNumber,
 		hasHours: !!p.regularOpeningHours,
+		openingHours: p.regularOpeningHours?.weekdayDescriptions,
 	};
 }
 

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+body{width:1600px;height:700px;overflow:hidden;background:var(--coco)}
+.c{position:relative;width:1600px;height:700px;background:var(--coco);padding:60px 80px 0;font-family:var(--ui)}
+h2{margin:0 0 6px;font:400 60px/.9 var(--display);color:var(--forest);text-transform:uppercase;letter-spacing:-.02em}
+.sub{margin:0 0 34px;font:500 18px/1.4 var(--ui);color:#5b5a4c}
+svg.wires{position:absolute;left:0;top:0;width:1600px;height:700px;pointer-events:none}
+.box{position:absolute;background:#fff;border:1px solid #dad8cb;border-radius:6px;padding:16px 18px;box-shadow:0 14px 28px -20px rgba(7,64,26,.45)}
+.box h4{margin:0 0 4px;font:700 18px/1.2 var(--ui);color:#18160d}
+.box p{margin:0;font:400 14px/1.45 var(--ui);color:#5b5a4c}
+.box code{font:500 12.5px "SFMono-Regular",Menlo,monospace;background:#f1efe4;color:#3d3b30;padding:1px 5px;border-radius:3px}
+.tag{display:inline-block;font:700 11px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:#6e6c60;margin-bottom:8px}
+.worker{position:absolute;left:520px;top:200px;width:560px;height:420px;display:flex;flex-direction:column;background:var(--forest);border-radius:8px;padding:22px 24px;color:var(--coco);box-shadow:0 30px 50px -30px rgba(7,64,26,.8)}
+.worker .tag{color:var(--lime)}
+.worker h3{margin:0 0 16px;font:400 38px/.95 var(--display);text-transform:uppercase;letter-spacing:-.01em}
+.worker .g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mod{background:rgba(250,247,234,.08);border:1px solid rgba(250,247,234,.18);border-radius:5px;padding:11px 12px}
+.mod b{display:block;font:700 14.5px var(--ui);color:#fff}
+.mod span{font:400 12.5px/1.4 var(--ui);color:rgba(250,247,234,.72)}
+.mod.hot{background:var(--lime);border-color:var(--lime)}
+.mod.hot b{color:var(--forest)}.mod.hot span{color:rgba(7,64,26,.8)}
+.store{display:flex;gap:10px;margin-top:auto}
+.store div{flex:1;background:rgba(250,247,234,.12);border-radius:5px;padding:9px 11px;font:600 13px var(--ui);color:#fff}
+.store div small{display:block;font:400 11.5px var(--ui);color:rgba(250,247,234,.7)}
+.ic{width:34px;height:34px;border-radius:7px;display:grid;place-items:center;float:left;margin:2px 12px 0 0;font:700 15px var(--ui);color:#fff}
+.lbl{position:absolute;font:600 12px/1 var(--ui);color:#6e6c60;background:var(--coco);padding:3px 6px;white-space:nowrap}
+</style></head><body>
+<div class="c">
+  <h2>Por dentro</h2>
+  <p class="sub">Um único Cloudflare Worker faz tudo: recebe o WhatsApp, pensa, gera os sites e serve o&nbsp;admin.</p>
+
+  <svg class="wires" viewBox="0 0 1600 700">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#07401a"/></marker></defs>
+    <g fill="none" stroke="#07401a" stroke-width="2">
+      <path d="M380 300 H520" marker-end="url(#a)"/>
+      <path d="M520 330 H380" marker-end="url(#a)" stroke-dasharray="5 5"/>
+      <path d="M380 545 H520" marker-end="url(#a)"/>
+      <path d="M1080 262 H1220" marker-end="url(#a)"/>
+      <path d="M1080 407 H1220" marker-end="url(#a)"/>
+      <path d="M1080 552 H1220" marker-end="url(#a)"/>
+    </g>
+  </svg>
+  <span class="lbl" style="left:402px;top:284px">mensagem</span>
+  <span class="lbl" style="left:410px;top:338px">resposta</span>
+  <span class="lbl" style="left:404px;top:529px">MCP + JWT</span>
+
+  <!-- esquerda -->
+  <div class="box" style="left:80px;top:220px;width:300px">
+    <div class="ic" style="background:#25d366">WA</div>
+    <span class="tag">Entrada</span><h4>WhatsApp · Tyxter</h4>
+    <p>O herói conversa pelo número. Webhook assinado em <code>/tyxter/webhook</code>.</p>
+  </div>
+  <div class="box" style="left:80px;top:470px;width:300px">
+    <div class="ic" style="background:#3c1c53">dc</div>
+    <span class="tag">Admin</span><h4>MCP App no deco.chat</h4>
+    <p>Conversas, sites, créditos e pagamentos. Login com JWT do deco.chat em <code>/mcp</code>.</p>
+  </div>
+
+  <!-- worker -->
+  <div class="worker">
+    <span class="tag">Cloudflare Worker · Hono</span>
+    <h3>heroidobairro</h3>
+    <div class="g">
+      <div class="mod hot"><b>Agente</b><span><code style="background:rgba(7,64,26,.12);color:#07401a">reply.ts</code> conversa, guia e decide</span></div>
+      <div class="mod"><b>Busca e raio-x</b><span>negócios por perto, site, Instagram e avaliações</span></div>
+      <div class="mod"><b>Gerador de sites</b><span>seções + conteúdo → HTML estático, prévia <code style="background:rgba(250,247,234,.14);color:#fff">noindex</code></span></div>
+      <div class="mod"><b>Créditos e Pix</b><span>checkout e webhook da AbacatePay</span></div>
+    </div>
+    <div class="store"><div>D1<small>conversas, créditos, eventos</small></div><div>R2<small>os sites gerados</small></div><div>Assets<small>a landing</small></div></div>
+  </div>
+
+  <!-- direita -->
+  <div class="box" style="left:1220px;top:200px;width:300px;height:128px">
+    <span class="tag">Dados de negócio</span><h4>Google Places e&nbsp;OSM</h4>
+    <p>Só dado público de negócio. Nada de dado pessoal.</p>
+  </div>
+  <div class="box" style="left:1220px;top:345px;width:300px;height:128px">
+    <span class="tag">Modelo</span><h4>OpenRouter</h4>
+    <p>O LLM por trás do agente e do raio-x de cada loja.</p>
+  </div>
+  <div class="box" style="left:1220px;top:490px;width:300px;height:128px">
+    <span class="tag">Saída</span><h4>&lt;slug&gt;.heroidobairro.com.br</h4>
+    <p>O site da loja, servido do R2 pelo próprio Worker.</p>
+  </div>
+</div>
+</body></html>

@@ -1,7 +1,10 @@
+import { balance, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
+import { loadNearby, pickedNumber, saveNearby, siteInput, tapped } from "./pick.ts";
 import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, searchByName, searchNearby } from "./places.ts";
 import { raioX } from "./raiox.ts";
+import { generateAndPublish } from "./site/generate.ts";
 import type { ListRow } from "./tyxter.ts";
 
 export { DEFAULT_MODEL } from "./llm.ts";
@@ -25,7 +28,8 @@ Primeiro passo: antes de falar de qualquer negócio, peça a localização da pe
 - A localização chega como uma mensagem "[localização enviada: bairro, cidade, UF · rua · lat, lng]" (ou "[localização digitada: endereço achado · lat, lng]", quando a pessoa digitou CEP, endereço ou bairro e o sistema achou o lugar).
 - Na localização digitada, a saudação diz o lugar achado, com rua e número se houver, bairro e cidade (sem UF nem CEP), ex.: "Achei a Rua das Flores, 10, em Padre Miguel, Rio de Janeiro! 🎉 Vou procurar alguns negócios aí por perto 🔎". Num CEP: "Achei o CEP 18111-160, na Vila Vasques, em Votorantim! …". E termina com "Se não for aí, me manda o CEP." Endereço sem cidade pode ter caído na cidade errada. Responda só com uma ou duas frases: celebre onde a pessoa está, pelo nome do bairro, e diga que vai procurar alguns negócios ali perto. Ex.: "Que legal, você está na Tijuca! 🎉 Vou procurar alguns negócios aí por perto 🔎". Sem pergunta e sem listar nada: o sistema manda a lista logo em seguida. Nunca repita as coordenadas. Se vier "[localização enviada, mas não deu pra ler as coordenadas]", peça o bairro e a cidade por texto.
 - Os negócios aparecem no histórico como mensagens suas: primeiro "Achei uns negócios aqui perto…", depois uma mensagem por negócio (até 3), com foto, o título ("*1. Nome* · 180 m") e o raio-x dele (🎨 identidade visual, 🌐 site, 📸 Instagram, ⭐ avaliações, 👉 oportunidade). Depois vem "Qual desses você quer ajudar?".
-- A escolha chega como "[escolheu o negócio 3: 3. KiSucos]" (toque na lista do WhatsApp), ou digitada pelo número ou nome. Quando a pessoa escolher, confirme o negócio e a oportunidade do raio-x dele em uma ou duas frases, e diga que o próximo passo é montar a solução, que vem já já. Se ela escrever antes do raio-x chegar, diga que você está estudando esses negócios e já volta.
+- A escolha chega como "[escolheu o negócio 3: 3. KiSucos]" (toque na lista do WhatsApp), ou digitada pelo número ou nome. Quando a pessoa escolher, confirme o negócio e a oportunidade do raio-x dele em uma ou duas frases, e diga que você já está montando uma prévia do site dele, que chega aqui em instantes. Não mande link nem diga que o site está pronto: o sistema manda o link logo depois. Se ela escrever antes do raio-x chegar, diga que você está estudando esses negócios e já volta.
+- O link chega no histórico como mensagem sua ("Pronto! 🦸 … já tem site no ar: …"). Daí em diante, ajude a pessoa a levar a prévia pro dono (o que falar, como mostrar). Ajustes no site ainda não dá pra fazer por aqui: se pedirem, diga que essa parte vem em breve. Pra montar o site de outro negócio da lista, é só tocar nele na lista de novo.
 - Nunca invente oportunidades, nem nomes, notas ou dados de negócios que não estejam no histórico.
 
 Busca pelo nome: você CONSEGUE procurar um negócio pelo nome no Google Maps. Nunca diga que não consegue, e nunca peça pra pessoa copiar endereço, telefone ou horário do Google Maps: a busca traz isso.
@@ -84,12 +88,24 @@ export function pickList(found: Business[], body = PICK_ONE): Outbound {
 export type Send = (m: Outbound) => Promise<void>;
 
 /**
+ * Who's talking, when the caller has a database: the nearby list is kept under `contact` so a pick
+ * maps back to the business. `charge`: a site costs 1 credit (credits.ts). `origin`: link to
+ * `<origin>/s/<slug>` instead of the subdomain (the playground).
+ */
+export interface Who {
+	contact: string;
+	charge: boolean;
+	origin?: string;
+}
+
+/**
  * THE agent. Given the inbound text and the conversation so far (oldest first,
  * including this message), send the replies through `send`, in order (none = silent).
  * A location (see location.ts) also runs the nearby search and the raio-x of each business,
  * one message per business: photo + title + raio-x.
  */
-export async function reply(env: Env, text: string, history: Message[], send: Send): Promise<void> {
+export async function reply(env: Env, text: string, history: Message[], send: Send, who?: Who): Promise<void> {
+	if (who && (await pickSite(env, text, history, send, who))) return;
 	let at = coordinates(text);
 	// Typed instead of shared: a CEP at any time; an address or neighbourhood only while
 	// we're still waiting for the first location (later, "3" or "a padaria" aren't places).
@@ -116,7 +132,7 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 		}
 		const ack = answer.replace(BY_NAME, "").trim();
 		if (ack) await send({ text: ack });
-		return byName(env, name, history, send);
+		return byName(env, name, history, send, who);
 	}
 
 	// The greeting and the search run together; the list goes right after the greeting.
@@ -139,6 +155,7 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 		const raio = await raios[i];
 		await send(b.photoUrl ? { image: b.photoUrl, caption: card(b, i, raio, CAPTION_MAX) } : { text: card(b, i, raio, Infinity) });
 	}
+	if (who) await saveNearby(env.DB, who.contact, found).catch((err) => console.error("save nearby failed", { err: String(err) }));
 	await send(pickList(found));
 }
 
@@ -146,7 +163,7 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
  * The business the person named: search it, then the same cards as the nearby flow, then
  * "which one?" (or "is it this one?"). Near the person's last location, when there is one.
  */
-async function byName(env: Env, name: string, history: Message[], send: Send): Promise<void> {
+async function byName(env: Env, name: string, history: Message[], send: Send, who?: Who): Promise<void> {
 	const near = [...history].reverse().find((m) => m.direction === "in" && coordinates(m.text));
 	const found = await searchByName(env, name, near && coordinates(near.text)).catch((err) => {
 		console.error("search by name failed", { err: String(err) });
@@ -165,7 +182,50 @@ async function byName(env: Env, name: string, history: Message[], send: Send): P
 		const raio = await raios[i];
 		await send(b.photoUrl ? { image: b.photoUrl, caption: card(b, i, raio, CAPTION_MAX) } : { text: card(b, i, raio, Infinity) });
 	}
+	if (who) await saveNearby(env.DB, who.contact, found).catch((err) => console.error("save nearby failed", { err: String(err) }));
 	await send(pickList(found, found.length === 1 ? IS_IT : PICK_ONE));
+}
+
+export const siteReady = (name: string, url: string) =>
+	`Pronto! 🦸 *${name}* já tem site no ar:\n${url}\n\nÉ uma prévia: não aparece no Google e tem a faixa "não oficial". Mostra pro dono, e ele só vira oficial com o sim dele.`;
+
+/**
+ * A pick from the list (tap, number or name; see pick.ts) → the model confirms while the site is
+ * generated (~11s, one model call), then the link. True when it handled the message.
+ */
+async function pickSite(env: Env, text: string, history: Message[], send: Send, who: Who): Promise<boolean> {
+	const lastOut = [...history].reverse().find((m) => m.direction === "out");
+	const asked = !!lastOut && (lastOut.text.startsWith(PICK_ONE) || lastOut.text.startsWith(IS_IT));
+	if (!asked && !tapped(text)) return false;
+	const found = await loadNearby(env.DB, who.contact);
+	const n = pickedNumber(text, found, asked);
+	if (!n) {
+		if (!tapped(text)) return false; // "não sei", "me fala mais do 2": the agent answers
+		await send({ text: "Essa lista ficou velha aqui 😅 Me manda a localização de novo que eu busco os negócios de novo 🔎" });
+		return true;
+	}
+	const b = found[n - 1];
+	if (who.charge && (await balance(env.DB, who.contact)) < 1) {
+		await send({ text: `Boa escolha! Pra montar o site de *${b.name}* precisa de 1 crédito, e os seus acabaram.\n\nPacotes (Pix):\n${PACKAGE_LIST}` });
+		return true;
+	}
+	const site = generateAndPublish(env, siteInput(b), { contact: who.charge ? who.contact : undefined, origin: who.origin }).then(
+		(r) => ({ ok: true as const, ...r }),
+		(err) => ({ ok: false as const, err }),
+	);
+	const confirm = await chat(env, text, history);
+	if (confirm) await send({ text: confirm });
+	const r = await site;
+	if (r.ok) {
+		const left = who.charge ? await balance(env.DB, who.contact).catch(() => null) : null;
+		await send({ text: siteReady(b.name, who.origin ? r.preview_url : r.url) + (left === null ? "" : `\n\nUsou 1 crédito (saldo: ${left}).`) });
+	} else if (r.err instanceof NoCredits) {
+		await send({ text: r.err.message }); // spent in between (another pick at the same time)
+	} else {
+		console.error("site generation failed", { name: b.name, err: String(r.err) });
+		await send({ text: "Deu ruim pra montar o site agora 😕 Toca no negócio na lista de novo daqui a pouco? (Nenhum crédito foi gasto.)" });
+	}
+	return true;
 }
 
 /** `[localização enviada: … · -22.92490, -43.23110]` → coordinates (format from location.ts). */

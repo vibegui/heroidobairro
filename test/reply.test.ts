@@ -1,7 +1,7 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import type { Message } from "../src/db.ts";
 import { card } from "../src/places.ts";
-import { asText, coordinates, FOUND_BY_NAME, IS_IT, type Outbound, PICK_ONE, pickList, reply, SEARCHING_DONE } from "../src/reply.ts";
+import { asText, coordinates, FOUND_BY_NAME, IS_IT, type Outbound, PICK_ONE, pickList, reply, SEARCHING_DONE, type Who } from "../src/reply.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -10,9 +10,9 @@ afterEach(() => {
 
 const env = { DB: {} as any, TYXTER_PHONE_NUMBER_ID: "cm_phone" };
 /** reply() with the sends collected. */
-const run = async (...args: Parameters<typeof reply> extends [infer A, infer B, infer C, any] ? [A, B, C] : never) => {
+const run = async (e: Parameters<typeof reply>[0], text: string, history: Message[], who?: Who) => {
 	const out: Outbound[] = [];
-	await reply(...args, async (m) => void out.push(m));
+	await reply(e, text, history, async (m) => void out.push(m), who);
 	return out;
 };
 const msg = (id: number, direction: "in" | "out", text: string): Message => ({ id, contact: "+55", direction, text, at: id });

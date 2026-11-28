@@ -15,6 +15,8 @@ export interface Env {
 	ABACATEPAY_WEBHOOK_SECRET?: string;
 	/** Free credits on a contact's first message ("0" = off). */
 	PROMO_CREDITS?: string;
+	/** Instagram profiles in the raio-x (Apify's instagram-profile-scraper); without it, just the handle. */
+	APIFY_API_TOKEN?: string;
 	/** Generated sites (src/site): sites/<slug>/pages-home.json + index.html. */
 	SITES?: R2Bucket;
 	/** public/ (the landing), for `/` once the Worker runs first there. */
@@ -52,6 +54,8 @@ export function ensureSchema(db: D1Database) {
 				// AbacatePay hosted checkouts we created; id = the checkout id (bill_...).
 				`CREATE TABLE IF NOT EXISTS payments (id TEXT PRIMARY KEY, contact TEXT NOT NULL, package TEXT NOT NULL, credits INTEGER NOT NULL, amount INTEGER NOT NULL, status TEXT NOT NULL, url TEXT, pix_code TEXT, at INTEGER NOT NULL, paid_at INTEGER)`,
 				`CREATE INDEX IF NOT EXISTS payments_contact ON payments (contact, at)`,
+				// The businesses last shown to a contact (src/pick.ts), so "2" maps back to the full Business.
+				`CREATE TABLE IF NOT EXISTS nearby (contact TEXT PRIMARY KEY, businesses TEXT NOT NULL, at INTEGER NOT NULL)`,
 			].map((sql) => db.prepare(sql)),
 		)
 		.catch((err) => {

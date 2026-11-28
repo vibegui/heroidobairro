@@ -4,7 +4,7 @@
 import { grant, spend } from "../credits.ts";
 import type { Env } from "../db.ts";
 import type { Business } from "../places.ts";
-import { DEFAULT_MODEL } from "../reply.ts";
+import { DEFAULT_MODEL } from "../llm.ts";
 import { BODY_FONTS, HEADING_FONTS, normalizeTheme, type Page, renderPage, SPACING, type Theme } from "./render.ts";
 
 /** What we know about the place. A places.ts Business fits; the rest is optional extra data. */

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="base.css">
+<style>
+body{width:1600px;height:1060px;overflow:hidden;background:var(--mango)}
+.c{position:relative;width:1600px;height:1060px;overflow:hidden;background:var(--mango)}
+.raios{left:-300px;top:-520px;width:2300px;transform:rotate(-6deg)}
+.row{position:absolute;left:0;right:0;top:56px;display:flex;justify-content:center;gap:76px}
+.col{display:flex;flex-direction:column;align-items:center;gap:26px}
+.cap{display:flex;align-items:center;gap:14px;height:52px}
+.cap i{width:38px;height:38px;border-radius:50%;background:var(--forest);color:var(--lime);display:grid;place-items:center;font:800 18px var(--ui);font-style:normal;flex:none}
+.cap span{font:400 31px/1 var(--display);color:var(--tama);text-transform:uppercase;letter-spacing:-.01em;padding-top:4px;white-space:nowrap}
+.col:nth-child(1) .phone{transform:rotate(-2deg)}
+.col:nth-child(3) .phone{transform:rotate(2deg)}
+.col:nth-child(2) .phone{transform:translateY(10px)}
+</style></head><body>
+<div class="c">
+<img class="raios" src="../../../public/assets/raio-hero.svg" alt="">
+<div class="row">
+
+<!-- 1. começo -->
+<div class="col">
+  <div class="cap"><i>1</i><span>Você manda o CEP</span></div>
+  <div class="phone"><div class="scr">
+    <div class="isl"></div>
+    <div class="st"><span>14:02</span><i><svg viewBox="0 0 18 11"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg><svg viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="#000" opacity=".4"/><rect x="2" y="2" width="19" height="8" rx="2"/></svg></i></div>
+    <div class="wh"><span class="bk"></span><span class="av"><img src="../../../public/assets/logo-capivara.svg" alt=""></span><span class="nm"><b>Herói do Bairro</b><small>online</small></span><svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3"/></svg><svg viewBox="0 0 24 24"><path d="M5 3h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></div>
+    <div class="chat">
+      <div class="day">Hoje</div>
+      <div class="m me">Quero ser herói do meu bairro! 🦸‍♂️<span class="t">14:02</span></div>
+      <div class="m him">Seja bem-vindo! 👋 Quer se tornar o herói do seu bairro? 🦸<br><br>Você escolhe um comércio perto de você, usa IA pra resolver um problema dele e chega lá com a solução pronta: logo, site, posts ou até um sistema de pedidos.<span class="t">14:02</span></div>
+      <div class="m him cont">Pra começar, me manda sua localização pelo 📎 ou digita o CEP 😉<span class="t">14:02</span></div>
+      <div class="m me">22021-001<span class="t">14:03</span></div>
+      <div class="m him">Achei a <b>Av. Atlântica</b>, em Copacabana, Rio de Janeiro! 🎉 Vou procurar alguns negócios aí por perto 🔎<span class="t">14:03</span></div>
+    </div>
+    <div class="ib"><span class="pl">+</span><span class="f"></span><i></i></div>
+    <div class="home"></div>
+  </div></div>
+</div>
+
+<!-- 2. diagnóstico -->
+<div class="col">
+  <div class="cap"><i>2</i><span>Ele acha quem precisa</span></div>
+  <div class="phone"><div class="scr">
+    <div class="isl"></div>
+    <div class="st"><span>14:04</span><i><svg viewBox="0 0 18 11"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg><svg viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="#000" opacity=".4"/><rect x="2" y="2" width="19" height="8" rx="2"/></svg></i></div>
+    <div class="wh"><span class="bk"></span><span class="av"><img src="../../../public/assets/logo-capivara.svg" alt=""></span><span class="nm"><b>Herói do Bairro</b><small>online</small></span><svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3"/></svg><svg viewBox="0 0 24 24"><path d="M5 3h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></div>
+    <div class="chat">
+      <div class="m him">Achei a <b>Av. Atlântica</b>, em Copacabana! 🎉 Vou procurar alguns negócios aí por perto 🔎<span class="t">14:03</span></div>
+      <div class="m him cont">Achei uns negócios aqui perto! Vou ver as oportunidades de cada um 🔍<span class="t">14:03</span></div>
+      <div class="m him img"><div class="ph" style="background-image:url('../../../public/assets/hero-brisa.webp')"></div>
+        <div class="cap2 m biz" style="box-shadow:none;padding:6px 7px 0;max-width:none"><b>2. Brisa de Copa</b> · 10 m<br>Restaurante italiano<br><br>🎨 Toldo branco, sem logo visível<br>🌐 Sem site, só horário no Google<br>⭐ 4,4 (400) · reclamam de preços pouco claros<br>👉 <b>Cardápio online com preços</b><span class="t">14:04</span></div></div>
+      <div class="m him">Qual desses você quer ajudar?<span class="t">14:04</span></div>
+      <div class="m me">Faz o da Brisa<span class="t">14:04</span></div>
+    </div>
+    <div class="ib"><span class="pl">+</span><span class="f"></span><i></i></div>
+    <div class="home"></div>
+  </div></div>
+</div>
+
+<!-- 3. proposta -->
+<div class="col">
+  <div class="cap"><i>3</i><span>Você fecha e recebe</span></div>
+  <div class="phone"><div class="scr">
+    <div class="isl"></div>
+    <div class="notif"><div class="ap">pix</div><div><b>Pix recebido · R$ 350,00</b><span>Brisa de Copa te enviou um Pix.</span></div><em>agora</em></div>
+    <div class="st"><span>16:41</span><i><svg viewBox="0 0 18 11"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg><svg viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="#000" opacity=".4"/><rect x="2" y="2" width="19" height="8" rx="2"/></svg></i></div>
+    <div class="wh"><span class="bk"></span><span class="av"><img src="../../../public/assets/logo-capivara.svg" alt=""></span><span class="nm"><b>Herói do Bairro</b><small>online</small></span><svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3"/></svg><svg viewBox="0 0 24 24"><path d="M5 3h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></div>
+    <div class="chat">
+      <div class="m me">Faz o da Brisa<span class="t">14:04</span></div>
+      <div class="m him">Bora! Vou montar o cardápio online da Brisa, com os preços que os clientes pedem 🛠️<span class="t">14:04</span></div>
+      <div class="m him link cont"><div class="pv"><div class="ph" style="background-image:url('../../../public/assets/hero-brisa.webp')"></div><div class="tx"><b>Brisa de Copa · Cardápio</b><small>brisa-de-copa.heroidobairro.com.br</small></div></div><div style="padding:6px 6px 0">Pronto, tá no ar ✓ Cobra <b>R$&nbsp;350</b>. Mensagem pro dono 👇<span class="t">14:06</span></div></div>
+      <div class="m him owner"><small>Pra mandar pro dono</small>Oi! Sou aqui do bairro e montei o cardápio online da Brisa de Copa, com preços claros e pedido pelo WhatsApp. Posso te mostrar?<span class="t">14:06</span></div>
+      <div class="m me">Fechou, vou lá agora 🙌<span class="t">14:07</span></div>
+      <div class="m me">Ele topou! Pagou no Pix 🎉<span class="t">16:41</span></div>
+    </div>
+    <div class="ib"><span class="pl">+</span><span class="f"></span><i></i></div>
+    <div class="home"></div>
+  </div></div>
+</div>
+
+</div>
+</div>
+</body></html>
