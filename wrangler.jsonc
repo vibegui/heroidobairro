@@ -1,0 +1,21 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "builders-day-2026",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-01",
+	"compatibility_flags": ["nodejs_compat"],
+	"observability": { "enabled": true },
+	"vars": {
+		"TYXTER_PHONE_NUMBER_ID": "cmtqa5qpm004d01pqk8ghtds6",
+		"TYXTER_API_BASE_URL": "https://api.tyxter.com"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "builders-day-2026",
+			// TODO: run `bunx wrangler d1 create builders-day-2026` and paste the id here.
+			"database_id": "00000000-0000-0000-0000-000000000000"
+		}
+	]
+	// Secrets (wrangler secret put): TYXTER_API_KEY, TYXTER_WEBHOOK_SIGNING_SECRET, MCP_AUTH_TOKEN
+}

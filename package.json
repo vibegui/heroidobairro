@@ -1,0 +1,23 @@
+{
+	"name": "builders-day-2026",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "wrangler dev",
+		"deploy": "wrangler deploy",
+		"check": "tsc --noEmit",
+		"test": "bun test",
+		"tyxter:setup": "bun run scripts/tyxter-setup.ts"
+	},
+	"dependencies": {
+		"@modelcontextprotocol/sdk": "^1.32.2",
+		"hono": "^4.13.23",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "^5.20261128.1",
+		"@types/bun": "^1.4.5",
+		"typescript": "^7.0.2",
+		"wrangler": "^4.169.0"
+	}
+}
