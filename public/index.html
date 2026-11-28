@@ -142,7 +142,7 @@ html:not(.js) .faixa .track{animation-play-state:running}
    ?static / reduced-motion: estado final. ?t=N: congela no segundo N. */
 :root{--sp:.69;--g:"Roboto",Arial,sans-serif;--g-text:#202124;--g-sub:#5f6368;--g-red:#d93025;--g-star:#fbbc04;--wa-bg:#efeae2;--wa-me:#d9fdd3;--wa-tick:#53bdeb;--wa-head:#f6f5f3}
 /* ---------- palco ---------- */
-.hs-stage{position:relative;height:calc(var(--sp) * 940px);margin-top:calc(var(--k) * 8);max-width:1440px;margin-left:auto;margin-right:auto}
+.hs-stage{position:relative;height:calc(var(--sp) * 940px);margin-top:calc(var(--k) * 8 + clamp(20px, 3.5vh, 44px));max-width:1440px;margin-left:auto;margin-right:auto}
 
 /* celular: foto real + tela HTML colada no vidro */
 .hs-phone{position:absolute;left:calc(50% - var(--sp) * 400px);top:0;width:calc(var(--sp) * 1382px);height:calc(var(--sp) * 940px);overflow:hidden;pointer-events:none}
