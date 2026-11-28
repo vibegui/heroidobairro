@@ -7,6 +7,7 @@ import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { handleMcp } from "./mcp.ts";
 import { proposalCommand, proposalKey } from "./proposal.ts";
 import { salesCommand } from "./sales.ts";
+import { routed } from "./router.ts";
 import { asText, type Outbound, reply, type Send } from "./reply.ts";
 import { RESERVED, SITE_DOMAIN, siteKey } from "./site/generate.ts";
 import { lab } from "./site/lab.ts";
@@ -209,6 +210,12 @@ async function work(env: Env, job: Job) {
 			return await respond(env, job.contact, text, job.messageId);
 		}
 		const { contact, text } = job;
+		// Natural language first ("compra 10 créditos pra mim", "faz o 2 também"): src/router.ts. False = the keyword flow below.
+		const routedOut = outbox(env, contact);
+		if (await routed(env, text, await getConversation(env.DB, contact, 30), routedOut.send, { contact, charge: true })) {
+			await markRead(env, job.messageId).catch(() => {});
+			return;
+		}
 		// "saldo", "comprar 10", "kit", "ele disse: …", "fechei 300", "proposta"…: answered here (src/credits.ts,
 		// src/sales.ts, src/proposal.ts), the agent never sees them.
 		const answer = (await creditsCommand(env, contact, text)) ?? (await salesCommand(env, contact, text));

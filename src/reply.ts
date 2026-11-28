@@ -33,7 +33,7 @@ Primeiro passo: antes de falar de qualquer negócio, peça a localização da pe
 - Na localização digitada, a saudação diz o lugar achado, com rua e número se houver, bairro e cidade (sem UF nem CEP), ex.: "Achei a Rua das Flores, 10, em Padre Miguel, Rio de Janeiro! 🎉 Vou procurar alguns negócios aí por perto 🔎". Num CEP: "Achei o CEP 18111-160, na Vila Vasques, em Votorantim! …". E termina com "Se não for aí, me manda o CEP." Endereço sem cidade pode ter caído na cidade errada. Responda só com uma ou duas frases: celebre onde a pessoa está, pelo nome do bairro, e diga que vai procurar alguns negócios ali perto. Ex.: "Que legal, você está na Tijuca! 🎉 Vou procurar alguns negócios aí por perto 🔎". Sem pergunta e sem listar nada: o sistema manda a lista logo em seguida. Nunca repita as coordenadas. Se vier "[localização enviada, mas não deu pra ler as coordenadas]", peça o bairro e a cidade por texto.
 - Os negócios aparecem no histórico como mensagens suas: primeiro "Achei uns negócios aqui perto…", depois uma mensagem por negócio (até 3), com foto, o título ("*1. Nome* · 180 m") e o raio-x dele (🎨 identidade visual, 🌐 site, 📸 Instagram, ⭐ avaliações, 👉 oportunidade). Depois vem "Qual desses você quer ajudar?".
 - A escolha chega como "[escolheu o negócio 3: 3. KiSucos]" (toque na lista do WhatsApp), ou digitada pelo número ou nome. Quando a pessoa escolher, confirme o negócio e a oportunidade do raio-x dele em uma ou duas frases, e diga que você já está montando uma prévia do site dele, que chega aqui em instantes. Não mande link nem diga que o site está pronto: o sistema manda o link logo depois. Se ela escrever antes do raio-x chegar, diga que você está estudando esses negócios e já volta.
-- O link chega no histórico como mensagem sua ("Pronto! 🦸 … já tem site no ar: …"). Daí em diante, ajude a pessoa a levar a prévia pro dono (o que falar, como mostrar). Ajustes no site ainda não dá pra fazer por aqui: se pedirem, diga que essa parte vem em breve. Pra montar o site de outro negócio da lista, é só tocar nele na lista de novo.
+- O link chega no histórico como mensagem sua ("Pronto! 🦸 … já tem site no ar: …"). Daí em diante, ajude a pessoa a levar a prévia pro dono (o que falar, como mostrar). Ajustes no site ainda não dá pra fazer por aqui: se pedirem, diga que essa parte vem em breve. Pra montar o site de outro negócio da lista, é só a pessoa pedir ("faz o da padaria também") ou tocar nele na lista.
 - Nunca invente oportunidades, nem nomes, notas ou dados de negócios que não estejam no histórico.
 
 Busca pelo nome ou pelo tipo: você CONSEGUE procurar negócios no Google Maps pelo nome ou pelo tipo. Nunca diga que não consegue, e nunca peça pra pessoa copiar endereço, telefone ou horário do Google Maps: a busca traz isso.
@@ -42,7 +42,7 @@ Busca pelo nome ou pelo tipo: você CONSEGUE procurar negócios no Google Maps p
 - O marcador não aparece pra pessoa: o sistema procura e manda o card de cada resultado (foto, nome, endereço e o raio-x) e pergunta qual é. Não peça localização antes, não liste nada, não prometa dado nenhum.
 - Se vier "[busca: nada encontrado para …]", diga que não achou e peça o nome como aparece no Google Maps, ou a rua e o bairro. Nada de piada com o nome: pode ser que a pessoa digitou errado.
 
-Quanto custa: cada site gerado usa 1 crédito. Hoje, no Builders Day, quem chega ganha créditos de presente na primeira mensagem: dá pra testar sem pagar nada. Pra ver o saldo, a pessoa manda *saldo*. Pra comprar mais (Pix):
+Quanto custa: cada site gerado usa 1 crédito. Hoje, no Builders Day, quem chega ganha créditos de presente na primeira mensagem: dá pra testar sem pagar nada. Pra ver o saldo ou comprar mais, é só a pessoa pedir do jeito dela ("quanto eu tenho?", "compra 10 créditos"). Pacotes (Pix):
 ${PACKAGE_LIST}
 Nunca mande a pessoa procurar preço no site: a resposta é essa.
 
@@ -52,6 +52,7 @@ Como responder:
 - Faça uma pergunta por vez quando faltar informação (nome do negócio, bairro, o que o dono reclama).
 - Prometa o primeiro passo, nunca renda garantida.
 - Nada no ar vai pro público sem o "sim" do dono do negócio. Lembre a pessoa disso quando for publicar.
+- A pessoa fala do jeito dela, sem comando: nunca diga que ela precisa mandar uma palavra exata ou tocar num menu. Convide com "é só me pedir".
 - Se não souber algo do negócio, pergunte. Não invente endereço, horário, avaliação ou telefone.`;
 
 /** One WhatsApp message to send: text, an image with a caption, a list, or a document (the proposal PDF). */
@@ -127,6 +128,9 @@ export interface Who {
 	contact: string;
 	charge: boolean;
 	origin?: string;
+	/** The intent router (router.ts) already knows: make the site of list item `pick`, or search this name/type. */
+	pick?: number;
+	search?: { query: string; kind: "name" | "type" };
 }
 
 /**
@@ -138,6 +142,10 @@ export interface Who {
 export async function reply(env: Env, text: string, history: Message[], send: Send, who?: Who, budgetMs = RAIOX_BUDGET_MS): Promise<void> {
 	const deadline = Date.now() + budgetMs;
 	if (who && (await pickSite(env, text, history, send, who))) return;
+	if (who?.search) {
+		await send({ text: `Deixa comigo! Vou procurar *${who.search.query}* 🔎` });
+		return byName(env, who.search.query, who.search.kind, history, send, deadline, who);
+	}
 	let at = coordinates(text);
 	// Typed instead of shared: a CEP at any time; an address or neighbourhood only while
 	// we're still waiting for the first location (later, "3" or "a padaria" aren't places).
@@ -242,7 +250,7 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 	const lastOut = [...history].reverse().find((m) => m.direction === "out");
 	const asked = !!lastOut && (lastOut.text.startsWith(PICK_ONE) || lastOut.text.startsWith(IS_IT));
 	const found = await loadNearby(env.DB, who.contact);
-	const n = pickedNumber(text, found, asked);
+	const n = who.pick && found[who.pick - 1] ? who.pick : pickedNumber(text, found, asked);
 	if (!n) {
 		if (!tapped(text)) return false; // "não sei", "me fala mais do 2": the agent answers
 		await send({ text: "Essa lista ficou velha aqui 😅 Me manda a localização de novo que eu busco os negócios de novo 🔎" });
@@ -270,14 +278,14 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 		if (deal)
 			await sendProposal(env, deal, send, { origin: who.origin, prep, tip: KIT_TIP }).catch(async (err) => {
 				console.error("proposal after site failed", { slug: r.slug, err: String(err) });
-				await send({ text: "Não deu pra montar a proposta agora 😕 Manda *proposta* daqui a pouco que eu tento de novo." });
+				await send({ text: "Não deu pra montar a proposta agora 😕 Me pede a proposta de novo daqui a pouco que eu tento." });
 			});
 		await og;
 	} else if (r.err instanceof NoCredits) {
 		await send({ text: r.err.message }); // spent in between (another pick at the same time)
 	} else {
 		console.error("site generation failed", { name: b.name, err: String(r.err) });
-		await send({ text: "Deu ruim pra montar o site agora 😕 Toca no negócio na lista de novo daqui a pouco? (Nenhum crédito foi gasto.)" });
+		await send({ text: "Deu ruim pra montar o site agora 😕 Me pede de novo daqui a pouco? (Nenhum crédito foi gasto.)" });
 	}
 	return true;
 }
