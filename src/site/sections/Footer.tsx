@@ -69,6 +69,6 @@ export const css = `
 .ft-links{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5)}
 .ft-links a{display:inline-flex;min-height:44px;align-items:center;text-decoration:none;font-weight:500}
 .ft-links a:hover{text-decoration:underline}
-.ft-note{margin-top:var(--s5);padding-top:var(--s3);border-top:1px solid color-mix(in srgb,currentColor 16%,transparent);font-size:13px;opacity:.72}
+.ft-note{margin-top:var(--s5);padding-top:var(--s3);border-top:1px solid color-mix(in srgb,currentColor 16%,transparent);font-size:13px}
 .ft-note a{color:inherit}
 `;

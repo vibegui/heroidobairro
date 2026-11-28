@@ -13,6 +13,7 @@ import { buildProposal } from "./proposal.ts";
 import { latestDeal, listDeals, salesKit, suggestedPrice } from "./sales.ts";
 import { generateAndPublish, SITE_DOMAIN, siteKey } from "./site/generate.ts";
 import { publishOg } from "./site/og.ts";
+import { type Page, renderPage } from "./site/render.ts";
 import { senderId, sendText, toE164, tyxter } from "./tyxter.ts";
 
 const UI = "ui://heroidobairro/admin";
@@ -194,6 +195,34 @@ function server(env: Env, origin: string) {
 			const obj = await env.SITES?.get(siteKey(slug, "pages-home.json"));
 			if (!obj) return { ...ok({ ok: false, error: `no site ${slug}` }), isError: true };
 			return ok({ ok: true, slug, page: await obj.json() });
+		},
+	);
+
+	s.registerTool(
+		"rerender_sites",
+		{
+			description: "Re-render stored sites' index.html from their pages-home.json with the current renderer (theme/contrast fixes), no model call, no credit. Drops og.jpg so the card is redrawn on the next request. No slugs = every site (max 500).",
+			inputSchema: { slugs: z.array(z.string()).optional() },
+		},
+		async ({ slugs }) => {
+			if (!env.SITES) return { ...ok({ ok: false, error: "R2 binding SITES missing" }), isError: true };
+			let list = slugs ?? [];
+			if (!list.length) list = (await env.SITES.list({ prefix: "sites/", delimiter: "/", limit: 500 })).delimitedPrefixes.map((p) => p.split("/")[1]!);
+			const done: string[] = [];
+			const failed: { slug: string; error: string }[] = [];
+			for (const slug of list) {
+				try {
+					const obj = await env.SITES.get(siteKey(slug, "pages-home.json"));
+					if (!obj) throw new Error("no pages-home.json");
+					const html = await renderPage((await obj.json()) as Page);
+					await env.SITES.put(siteKey(slug, "index.html"), html, { httpMetadata: { contentType: "text/html; charset=utf-8" }, customMetadata: obj.customMetadata });
+					await env.SITES.delete(`sites/${slug}/og.jpg`);
+					done.push(slug);
+				} catch (err) {
+					failed.push({ slug, error: String(err) });
+				}
+			}
+			return ok({ ok: !failed.length, rerendered: done.length, done, failed });
 		},
 	);
 
