@@ -74,7 +74,7 @@ test("site → deal → kit → objection → closed, over WhatsApp commands", a
 	const e = await env({ OPENROUTER_API_KEY: "k" });
 	expect(await salesCommand(e, C, "kit")).toContain("localização"); // no deal yet
 
-	expect(await afterSite(e, C, padaria, { slug: "padaria-estrela" })).toContain("R$ 500");
+	expect(await afterSite(e, C, padaria, { slug: "padaria-estrela" })).toMatchObject({ slug: "padaria-estrela", price: 500 });
 	expect((await latestDeal(e.DB, C))?.status).toBe("site_pronto");
 
 	const prompts = mockLLM("*Abordagem* …");

@@ -3,7 +3,7 @@
 // Google search of same-category places nearby; one OpenRouter call writes the headline and the "why"
 // bullets (offline template otherwise). Stored in R2 next to the site, under an unguessable token
 // (it carries the price and the hero's WhatsApp): sites/<slug>/p/<token>.html (+ .pdf with the BROWSER
-// binding, Cloudflare Browser Rendering). WhatsApp: "proposta" → the link, then the PDF as a document.
+// binding, Cloudflare Browser Rendering). Sent on its own right after the site (reply.ts); "proposta" on WhatsApp → the link, then the PDF.
 import type { Env } from "./db.ts";
 import { complete } from "./llm.ts";
 import { type Business, searchCompetitors } from "./places.ts";
@@ -308,6 +308,19 @@ export async function toPdf(env: Env, html: string): Promise<Uint8Array | undefi
 
 // ---- build + store
 
+export type Prep = Pick<ProposalData, "rivals" | "copy">;
+
+/**
+ * The slow half of a proposal (Google search of rivals + one model call), from the Business alone, so
+ * the pick can start it while the site is generated (the whole pick has to fit waitUntil's ~30s).
+ * Never rejects: no rivals / the template copy instead.
+ */
+export async function proposalPrep(env: Env, b: SalesBusiness, price = suggestedPrice(b)): Promise<Prep> {
+	const found = await searchCompetitors(env, b).catch((err) => (console.error("competitor search failed", { err: String(err) }), [] as Business[]));
+	const rivals = pickRivals(found);
+	return { rivals, copy: await writeCopy(env, b, rivals, price) };
+}
+
 export const proposalKey = (slug: string, token: string, ext: "html" | "pdf") => `sites/${slug}/p/${token}.${ext}`;
 
 async function heroName(db: D1Database, contact: string) {
@@ -327,30 +340,30 @@ async function sitePage(env: Env, slug: string): Promise<Page | undefined> {
 /**
  * The deal → proposal page in R2 (+ PDF when BROWSER is bound). `origin` links the /s/<slug>/p/<token>
  * preview path instead of the subdomain (the playground). `onPage` fires once the page is stored,
- * before the PDF, so the link can go out first.
+ * before the PDF, so the link can go out first. `prep`: the rivals + copy, already started (see proposalPrep).
  */
 export async function buildProposal(
 	env: Env,
 	deal: Deal,
-	opts: { origin?: string; onPage?: (url: string, data: ProposalData) => Promise<void> } = {},
+	opts: { origin?: string; prep?: Promise<Prep>; onPage?: (url: string, data: ProposalData) => Promise<void> } = {},
 ): Promise<{ url: string; pdfUrl?: string; data: ProposalData }> {
 	if (!env.SITES) throw new Error("R2 binding SITES missing");
 	const b: SalesBusiness = deal.data ? JSON.parse(deal.data) : { name: deal.business };
 	const price = deal.price ?? suggestedPrice(b);
 	const base = opts.origin ? `${opts.origin}/s/${deal.slug}` : `https://${deal.slug}.${SITE_DOMAIN}`;
-	const [found, page, name] = await Promise.all([
-		searchCompetitors(env, b).catch((err) => (console.error("competitor search failed", { err: String(err) }), [])),
+	const prep = opts.prep ?? proposalPrep(env, b, price);
+	const [page, name] = await Promise.all([
 		sitePage(env, deal.slug),
 		heroName(env.DB, deal.contact).catch(() => undefined),
 	]);
-	const rivals = pickRivals(found);
+	const { rivals, copy } = await prep;
 	const data: ProposalData = {
 		business: b,
 		siteUrl: base,
 		price,
 		hero: { name, phone: deal.contact.startsWith("+") ? deal.contact : undefined },
 		rivals,
-		copy: await writeCopy(env, b, rivals, price),
+		copy,
 		gains: gainsOf(page),
 		theme: normalizeTheme(page?.theme),
 		at: Date.now(),
@@ -381,6 +394,28 @@ const norm = (s: string) => s.trim().toLowerCase().normalize("NFD").replace(/[̀
 export const isProposalCommand = (text: string) =>
 	/^((gera|gerar|faz|fazer|monta|montar|manda|mandar|quero)( a| uma)? )?proposta( em pdf| pdf| de venda)?$|^pdf( da proposta)?$/.test(norm(text));
 
+const linkText = (url: string, d: ProposalData, pdf: boolean) =>
+	`*Proposta pronta!* 📄\n${url}\n\nAbre no celular e mostra pro dono: o site${d.rivals.length ? ", quem está perto dele no Google" : ""}, por que importa e o preço (${brl(d.price)}).${pdf ? "" : "\n\nPra mandar em PDF: abre o link e usa *Compartilhar → Imprimir → Salvar PDF*."}`;
+
+/**
+ * The deal's proposal into the chat. `linkFirst` ("proposta" typed): the link as soon as the page is
+ * stored, then the PDF. Otherwise (right after the site, see reply.ts) just the PDF with the link in its
+ * caption, or the link when there is no PDF. `tip` goes at the end of the last message.
+ */
+export async function sendProposal(env: Env, deal: Deal, send: Send, opts: { origin?: string; prep?: Promise<Prep>; linkFirst?: boolean; tip?: string } = {}) {
+	const tip = opts.tip ?? "";
+	const pdfOnly = !opts.linkFirst && !!env.BROWSER;
+	const { url, pdfUrl, data } = await buildProposal(env, deal, {
+		origin: opts.origin,
+		prep: opts.prep,
+		onPage: pdfOnly ? undefined : (url, d) => send({ text: linkText(url, d, !!env.BROWSER) + (env.BROWSER ? "" : tip) }),
+	});
+	const filename = `Proposta - ${deal.business}.pdf`.slice(0, 120);
+	if (pdfUrl && pdfOnly) await send({ document: pdfUrl, filename, caption: `*Proposta pro dono de ${deal.business}* 📄 (${brl(data.price)}). Encaminha pra ele 👆\n${url}${tip}` });
+	else if (pdfUrl) await send({ document: pdfUrl, filename, caption: `Proposta · ${deal.business}. Encaminha pro dono 👆${tip}` });
+	else if (pdfOnly) await send({ text: linkText(url, data, false) + tip }); // the PDF failed: the page still works
+}
+
 /** "proposta": the link as soon as the page is stored, then the PDF as a document. False = not this command. */
 export async function proposalCommand(env: Env, contact: string, text: string, send: Send, opts: { origin?: string } = {}): Promise<boolean> {
 	if (!isProposalCommand(text)) return false;
@@ -391,14 +426,7 @@ export async function proposalCommand(env: Env, contact: string, text: string, s
 	}
 	await send({ text: `Montando a proposta pra *${deal.business}* 📄 Leva uns segundos…` });
 	try {
-		const { pdfUrl } = await buildProposal(env, deal, {
-			origin: opts.origin,
-			onPage: (url, d) =>
-				send({
-					text: `*Proposta pronta!* 📄\n${url}\n\nAbre no celular e mostra pro dono: o site${d.rivals.length ? ", quem está perto dele no Google" : ""}, por que importa e o preço (${brl(d.price)}).${env.BROWSER ? "" : "\n\nPra mandar em PDF: abre o link e usa *Compartilhar → Imprimir → Salvar PDF*."}`,
-				}),
-		});
-		if (pdfUrl) await send({ document: pdfUrl, filename: `Proposta - ${deal.business}.pdf`.slice(0, 120), caption: `Proposta · ${deal.business}. Encaminha pro dono 👆` });
+		await sendProposal(env, deal, send, { origin: opts.origin, linkFirst: true });
 	} catch (err) {
 		console.error("proposal failed", { contact, err: String(err) });
 		await send({ text: "Deu ruim pra montar a proposta agora 😕 Tenta de novo daqui a pouco?" });
