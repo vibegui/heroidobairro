@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { type Env, ensureSchema, type Message } from "./db.ts";
 import { locationText } from "./location.ts";
 import { asText, DEFAULT_MODEL, type Outbound, reply } from "./reply.ts";
+import { salesCommand } from "./sales.ts";
 import { replyText } from "./tyxter.ts";
 
 /**
@@ -43,6 +44,8 @@ dev.post("/reply", async (c) => {
 		// The pick → site flow keeps the list in the local D1 under "dev"; no credits, link to /s/<slug> here.
 		await ensureSchema(c.env.DB);
 		const who = { contact: "dev", charge: false, origin: new URL(c.req.url).origin };
+		const sales = await salesCommand(c.env, "dev", last.text); // "kit", "ele disse: …", "fechei 300", "perdi"
+		if (sales) return c.json({ messages: [{ text: sales }], ms: Date.now() - started, model: label });
 		await reply({ ...c.env, OPENROUTER_MODEL: model }, last.text, history, async (m) => void messages.push(m), who);
 		// `text` is what the webhook stores in D1 (asText): the page sends it back as history.
 		return c.json({ messages: messages.map((m) => ({ ...m, text: asText(m) })), ms: Date.now() - started, model: label });

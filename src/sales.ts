@@ -1,0 +1,249 @@
+// Sales coach: after the site, help the hero SELL it to the owner and get paid (Pix to the hero; we never
+// touch the money). One deal per hero+business in D1 (`deals`), moved by WhatsApp commands handled in the
+// webhook before reply(): "kit", "ele disse: …", "fechei 300", "perdi". Facts come from the Business only.
+import type { Env } from "./db.ts";
+import { complete } from "./llm.ts";
+import { loadNearby } from "./pick.ts";
+import type { Business } from "./places.ts";
+
+export type Status = "site_pronto" | "abordado" | "objecao" | "fechado" | "perdido";
+export type SalesBusiness = Partial<Business> & { name: string };
+
+export interface Deal {
+	id: number;
+	contact: string;
+	business: string;
+	slug: string;
+	status: Status;
+	price: number | null;
+	notes: string | null;
+	data: string | null; // the Business as JSON (facts for the kit)
+	updated_at: number;
+}
+
+/** A closed deal stays closed: only a new "fechei" (new price) touches it. */
+export const transition = (from: Status, to: Status): Status => (from === "fechado" && to !== "fechado" ? from : to);
+
+// ---- facts + price (code, never the model)
+
+const SOCIAL = /instagram|facebook|linktr|wa\.me|whatsapp|ifood|tiktok/i;
+
+/** What we actually know, one line each. The model gets only this. */
+export function facts(b: SalesBusiness, siteUrl?: string): string[] {
+	const out = [`Nome: ${b.name}`];
+	if (b.category) out.push(`Categoria: ${b.category}`);
+	if (b.address) out.push(`Endereço: ${b.address}`);
+	out.push(b.rating != null ? `Google: nota ${b.rating}${b.reviews != null ? ` com ${b.reviews} avaliações` : ""}` : "Google: sem nota/avaliações conhecidas");
+	out.push(!b.website ? "Site próprio: NÃO TEM" : SOCIAL.test(b.website) ? `Site próprio: não tem, só rede social/app (${b.website})` : `Site: tem (${b.website})`);
+	if (b.phone) out.push(`Telefone no Google: ${b.phone}`);
+	if (b.openingHours?.length || b.hasHours) out.push("Horário no Google: tem");
+	else if (b.openingHours || b.hasHours === false) out.push("Horário no Google: não tem");
+	const bad = b.reviewSamples?.filter((r) => r.rating <= 3) ?? [];
+	if (b.reviewSamples?.length) out.push(`Avaliações recentes lidas: ${b.reviewSamples.length}, ${bad.length} negativa(s)${bad[0] ? ` — ex.: "${bad[0].text.slice(0, 140)}"` : ""}`);
+	if (b.photoCount != null && b.ownerPhotos != null) out.push(`Fotos no Google: ${b.photoCount}, ${b.ownerPhotos} postadas pelo dono`);
+	if (siteUrl) out.push(`Prévia do site que o herói já fez: ${siteUrl}`);
+	return out;
+}
+
+/** R$ 100–1000: more reviews = more people looking for them = more lost without a site. */
+export function suggestedPrice(b: SalesBusiness): number {
+	const n = b.reviews ?? 0;
+	let p = n >= 500 ? 800 : n >= 150 ? 500 : n >= 40 ? 300 : 150;
+	if (b.website && !SOCIAL.test(b.website)) p = Math.round(p / 2); // already has a site: sell the upgrade, cheaper
+	return Math.min(1000, Math.max(100, p));
+}
+
+// ---- prompts
+
+const RULES = `Você é o coach de vendas do Herói do Bairro. O herói é um jovem que fez um site pra um comércio do bairro e agora vai vender pro dono, pessoalmente, mostrando no celular.
+Regras:
+- Português do Brasil, formatação de WhatsApp (*negrito*, listas com "-"), sem # nem markdown de link. Curto.
+- Use SÓ os fatos dados. Nunca invente número, nota, avaliação, concorrente, faturamento ou dado que não esteja nos fatos. Se um fato não está lá, não fale dele.
+- O pagamento é Pix direto pra chave do próprio herói. O Herói do Bairro nunca recebe nem intermedia o dinheiro.
+- Nada de promessa de renda ou de clientes garantidos.`;
+
+export function kitPrompt(b: SalesBusiness, siteUrl?: string): string {
+	return `Fatos do negócio:\n${facts(b, siteUrl).map((f) => `- ${f}`).join("\n")}
+Preço sugerido: R$ ${suggestedPrice(b)} (pode ajustar entre R$ 100 e R$ 1000 se os fatos justificarem).
+
+Escreva o *kit de venda* com exatamente estas 5 partes, cada uma com o título em negrito:
+1. *Abordagem* (3 linhas): o que dizer primeiro, já mostrando a prévia no celular.
+2. *Preço*: quanto pedir e por quê, ancorado no que o negócio perde sem presença (use os fatos).
+3. *Objeções*: uma linha de resposta pra cada: "já tenho Instagram", "não tenho dinheiro agora", "meu sobrinho faz", "pra que site?".
+4. *Fechamento*: a frase pra fechar + como receber (Pix na chave do herói; site oficial depois do pagamento).
+5. *Follow-up*: a mensagem pronta pra mandar pro dono em 2 dias se ele não responder.`;
+}
+
+/** Offline kit (no key, or the model failed): same 5 parts, facts only. */
+export function templateKit(b: SalesBusiness, siteUrl?: string): string {
+	const price = suggestedPrice(b);
+	const proof = b.rating != null && b.reviews ? ` (${b.reviews} avaliações, nota ${b.rating})` : "";
+	return `*Kit de venda: ${b.name}* 💰
+
+*Abordagem*
+- "Oi, tudo bem? Sou aqui do bairro e fiz uma coisa pra vocês, posso mostrar?"
+- Mostra a prévia no celular${siteUrl ? ` (${siteUrl})` : ""}.
+- "Quem procura vocês no Google${proof} hoje ${b.website ? "cai num link que não mostra endereço, horário e WhatsApp juntos" : "não acha site nenhum"}. Esse aqui resolve."
+
+*Preço*: R$ ${price}. ${b.reviews ? `Com ${b.reviews} avaliações, tem gente procurando vocês todo dia` : "Cada cliente que procura e não acha vai pro concorrente"}; um cliente a mais por semana já paga.
+
+*Objeções*
+- "Já tenho Instagram" → O Instagram mostra foto; o site aparece no Google com endereço, horário e botão de WhatsApp.
+- "Não tenho dinheiro agora" → Dá pra dividir: metade agora no Pix, metade quando o site estiver oficial.
+- "Meu sobrinho faz" → Esse já está pronto hoje, é só aprovar.
+- "Pra que site?" → Pra quem pesquisa no Google achar vocês e chamar no WhatsApp na hora.
+
+*Fechamento*: "Fechamos em R$ ${price}? Você me manda o Pix e hoje mesmo eu tiro a faixa de prévia." Recebe no Pix na *sua* chave.
+
+*Follow-up (em 2 dias)*: "Oi! Passei aí com o site da ${b.name}. Ainda está guardado pra vocês, quer que eu deixe oficial essa semana?"`;
+}
+
+export async function salesKit(env: Env, b: SalesBusiness, siteUrl?: string): Promise<string> {
+	if (!env.OPENROUTER_API_KEY) return templateKit(b, siteUrl);
+	try {
+		const kit = await complete(env, [{ role: "system", content: RULES }, { role: "user", content: kitPrompt(b, siteUrl) }], { maxTokens: 3000 });
+		return kit ?? templateKit(b, siteUrl);
+	} catch (err) {
+		console.error("sales kit fell back to template", { name: b.name, err: String(err) });
+		return templateKit(b, siteUrl);
+	}
+}
+
+// ---- owner's reply → next message
+
+export interface Coaching {
+	kind: "interessado" | "objecao" | "nao";
+	objection?: string;
+	message: string;
+}
+const KIND_STATUS: Record<Coaching["kind"], Status> = { interessado: "abordado", objecao: "objecao", nao: "perdido" };
+
+export async function coach(env: Env, deal: Deal, said: string): Promise<Coaching> {
+	const b: SalesBusiness = deal.data ? JSON.parse(deal.data) : { name: deal.business };
+	const fallback: Coaching = { kind: "objecao", message: `Responde assim: "Entendo! Posso deixar a prévia com você e passo aqui de novo em 2 dias pra gente conversar?"` };
+	if (!env.OPENROUTER_API_KEY) return fallback;
+	const prompt = `Fatos do negócio:\n${facts(b).map((f) => `- ${f}`).join("\n")}
+Preço combinado/sugerido: R$ ${deal.price ?? suggestedPrice(b)}. Status: ${deal.status}.${deal.notes ? `\nHistórico:\n${deal.notes}` : ""}
+
+O dono disse: "${said}"
+
+Classifique e escreva a melhor PRÓXIMA mensagem pro herói falar/mandar pro dono (curta, natural, no máximo 3 linhas).
+Responda só JSON: {"kind":"interessado"|"objecao"|"nao","objection":"<qual, se objecao>","message":"<a mensagem>"}`;
+	try {
+		const text = (await complete(env, [{ role: "system", content: RULES }, { role: "user", content: prompt }])) ?? "";
+		const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+		if (!(j.kind in KIND_STATUS) || typeof j.message !== "string" || !j.message.trim()) return fallback;
+		return { kind: j.kind, objection: typeof j.objection === "string" ? j.objection : undefined, message: j.message.trim() };
+	} catch (err) {
+		console.error("sales coach fell back", { err: String(err) });
+		return fallback;
+	}
+}
+
+// ---- D1
+
+export async function latestDeal(db: D1Database, contact: string): Promise<Deal | undefined> {
+	const { results } = await db.prepare(`SELECT * FROM deals WHERE contact = ? ORDER BY updated_at DESC, id DESC LIMIT 1`).bind(contact).all<Deal>();
+	return results[0];
+}
+
+export async function listDeals(db: D1Database, contact?: string): Promise<Deal[]> {
+	const q = contact
+		? db.prepare(`SELECT * FROM deals WHERE contact = ? ORDER BY updated_at DESC LIMIT 100`).bind(contact)
+		: db.prepare(`SELECT * FROM deals ORDER BY updated_at DESC LIMIT 100`);
+	return (await q.all<Deal>()).results;
+}
+
+/** One deal per contact+slug: a regenerated site resets it to site_pronto (unless closed). */
+export async function upsertDeal(db: D1Database, contact: string, b: SalesBusiness, slug: string) {
+	await db
+		.prepare(
+			`INSERT INTO deals (contact, business, slug, status, price, notes, data, updated_at) VALUES (?, ?, ?, 'site_pronto', ?, NULL, ?, ?)
+			 ON CONFLICT(contact, slug) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at,
+			   status = CASE WHEN deals.status = 'fechado' THEN deals.status ELSE 'site_pronto' END`,
+		)
+		.bind(contact, b.name, slug, suggestedPrice(b), JSON.stringify(b), Date.now())
+		.run();
+}
+
+async function move(db: D1Database, deal: Deal, to: Status, opts: { price?: number; note?: string } = {}) {
+	const status = transition(deal.status, to);
+	const notes = opts.note ? `${deal.notes ? `${deal.notes}\n` : ""}${opts.note}`.slice(-2000) : deal.notes;
+	await db
+		.prepare(`UPDATE deals SET status = ?, price = ?, notes = ?, updated_at = ? WHERE id = ?`)
+		.bind(status, opts.price ?? deal.price, notes, Date.now(), deal.id)
+		.run();
+	return status;
+}
+
+// ---- WhatsApp
+
+export type Command = { kind: "kit" } | { kind: "said"; text: string } | { kind: "closed"; price?: number } | { kind: "lost" };
+
+const norm = (s: string) => s.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ");
+
+export function parseCommand(text: string): Command | undefined {
+	const t = norm(text);
+	if (/^(kit|kit de vendas?|como vendo\??|como (eu )?vendo( isso| o site)?\??|como vender\??)$/.test(t)) return { kind: "kit" };
+	const said = /^(?:ele|ela|o dono|a dona|dono)\s+(?:disse|falou|respondeu)\s*:?\s*(.+)$/is.exec(text.trim());
+	if (said?.[1].trim()) return { kind: "said", text: said[1].trim().slice(0, 500) };
+	const closed = /^fechei(?: (?:por|em|a))?(?: ?r\$)? ?(\d{1,5}(?:[.,]\d{1,2})?)?(?: reais)?!*$/.exec(t);
+	if (closed) return { kind: "closed", price: closed[1] ? Math.round(Number(closed[1].replace(",", "."))) : undefined };
+	if (/^perdi( (o negocio|a venda|ele|essa))?!*$/.test(t)) return { kind: "lost" };
+}
+
+const NO_DEAL = "Você ainda não tem nenhum site pronto pra vender 🙂 Me manda sua localização (📎 → Localização) que eu acho os negócios aqui perto.";
+const siteUrl = (d: Deal) => `https://${d.slug}.heroidobairro.com.br`;
+
+export const DELIVERY = (price?: number | null) => `*Checklist de entrega* ✅
+1. Confirma o Pix${price ? ` de R$ ${price}` : ""} na *sua* chave antes de entregar.
+2. Domínio: pede pro dono escolher o endereço (ex.: nomedaloja.com.br) e me avisa aqui pra tirar a faixa de prévia.
+3. Google: no Perfil da Empresa dele (business.google.com), cola o link do site e confere horário e telefone.
+4. Edição: mostra pro dono que é só te mandar a mudança (preço, foto, horário) que você atualiza.
+5. Pede uma indicação: "conhece outro comércio aqui que precisa disso?"`;
+
+/** WhatsApp sales commands, answered before reply(). Null = not a sales command. */
+export async function salesCommand(env: Env, contact: string, text: string): Promise<string | null> {
+	const cmd = parseCommand(text);
+	if (!cmd) return null;
+	const deal = await latestDeal(env.DB, contact);
+	if (!deal) return NO_DEAL;
+	const b: SalesBusiness = deal.data ? JSON.parse(deal.data) : { name: deal.business };
+
+	if (cmd.kind === "kit") return salesKit(env, b, siteUrl(deal));
+
+	if (cmd.kind === "said") {
+		const c = await coach(env, deal, cmd.text);
+		await move(env.DB, deal, KIND_STATUS[c.kind], { note: `dono: ${cmd.text} → ${c.kind}${c.objection ? ` (${c.objection})` : ""}` });
+		const head = c.kind === "interessado" ? "Ele tá interessado! 🔥 Agora é fechar." : c.kind === "nao" ? "Ele disse não, por enquanto. Sai deixando a porta aberta:" : `Objeção${c.objection ? `: _${c.objection}_` : ""}. Responde assim:`;
+		const tail = c.kind === "nao" ? `\n\nSe acabou mesmo, manda *perdi* que eu te passo o próximo negócio.` : `\n\nFechou? Manda *fechei <valor>*. Ele respondeu outra coisa? *ele disse: …*`;
+		return `${head}\n\n${c.message}${tail}`;
+	}
+
+	if (cmd.kind === "closed") {
+		const price = cmd.price && cmd.price > 0 ? cmd.price : (deal.price ?? undefined);
+		await move(env.DB, deal, "fechado", { price, note: `fechado${price ? ` por R$ ${price}` : ""}` });
+		return `🎉🦸 *Fechou ${deal.business}${price ? ` por R$ ${price}` : ""}!* Você é o herói do bairro.\n\n${DELIVERY(price)}`;
+	}
+
+	// lost: the next business from the last list that has no deal yet
+	await move(env.DB, deal, "perdido", { note: "perdido" });
+	const taken = new Set((await listDeals(env.DB, contact)).map((d) => d.business));
+	const next = (await loadNearby(env.DB, contact)).find((n) => !taken.has(n.name));
+	if (!next) return `Faz parte, nem todo dono fecha 💪 Bora pro próximo: me manda a localização (📎 → Localização) que eu acho outros negócios aí perto.`;
+	return `Faz parte, nem todo dono fecha 💪 Próximo da sua lista: *${next.name}*${next.category ? ` (${next.category})` : ""}${next.rating != null ? `, nota ${next.rating}` : ""}${next.website ? "" : ", sem site"}. Toca nele na lista lá em cima pra eu montar o site, ou manda uma nova localização.`;
+}
+
+export const sellHint = (price: number) =>
+	`\n\n💰 Agora é vender! Preço sugerido: *R$ ${price}*. Manda *kit* que eu te passo o que falar, o preço e as respostas pras objeções.`;
+
+/** Called once a site is published in the chat (reply.ts): opens the deal, returns the text to append. */
+export async function afterSite(env: Env, contact: string, b: SalesBusiness, site: { slug: string }): Promise<string> {
+	try {
+		await upsertDeal(env.DB, contact, b, site.slug);
+		return sellHint(suggestedPrice(b));
+	} catch (err) {
+		console.error("open deal failed", { contact, err: String(err) });
+		return "";
+	}
+}
