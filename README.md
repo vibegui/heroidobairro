@@ -96,7 +96,11 @@ Todo o código deste repositório foi escrito em 28/11/2026, a partir das 11h ([
 
 ## 🛠️ Como a IA foi usada para construir
 
-- **Três pessoas, vários agentes em paralelo.** Cada integrante tocou frentes separadas (WhatsApp e agente, gerador de site, raio-x, créditos e Pix, landing) com Claude Code, vários agentes em paralelo em workspaces isolados, um branch e um PR por frente: 30 PRs no dia.
+O dia inteiro está na **[linha do tempo](https://www.heroidobairro.com.br/timeline)**: 97 momentos das 07:47 às 16:35, da primeira mensagem ao pitch, montados a partir da sala do projeto no deco.chat, do git e dos deploys.
+
+<p align="center"><a href="https://www.heroidobairro.com.br/timeline" target="_blank" rel="noopener"><img src="docs/img/timeline.webp" alt="Linha do tempo &quot;Como o herói nasceu hoje&quot;: 07:47→16:35, 97 momentos, 59 PRs no GitHub, 3 pessoas + 3 Claudes; os primeiros cards: a sala do hackathon criada no deco.chat, &quot;Wow effect é o que faz ganhar&quot; e &quot;Tem que ter Suno na apresentação&quot;." width="100%"></a><br><sub>📅 <a href="https://www.heroidobairro.com.br/timeline" target="_blank" rel="noopener"><b>Veja a linha do tempo do dia</b></a></sub></p>
+
+- **Três pessoas, vários agentes em paralelo.** Cada integrante tocou frentes separadas (WhatsApp e agente, gerador de site, raio-x, créditos e Pix, landing) com Claude Code, vários agentes em paralelo em workspaces isolados, um branch e um PR por frente: mais de 60 PRs no dia.
 - **Uma sala no deco.chat** foi o canal do time e dos agentes: cada agente postava o que terminou, o que estava bloqueado e o link do PR, e os humanos decidiam por ali.
 - **`AGENTS.md`** é o mapa do código que todo agente lê antes de mexer, e `bun run check && bun test` é a régua que todo PR passa.
 - **Humano decide o que vai pro ar:** regras de negócio (preço, créditos, o que é fato e o que o modelo escreve) foram definidas por nós, e a conversa foi testada no WhatsApp de verdade.
