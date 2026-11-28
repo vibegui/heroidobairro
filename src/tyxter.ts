@@ -1,0 +1,119 @@
+// Tyxter: brokered WhatsApp Business API. Plain fetch, no SDK.
+// Docs: https://tyxter.com/docs/ai/docs/api-reference/messages, .../webhooks
+
+export class TyxterError extends Error {
+	constructor(
+		readonly status: number,
+		readonly code: string,
+		message: string,
+	) {
+		super(message);
+	}
+}
+
+export async function tyxter<T = unknown>(
+	env: { TYXTER_API_KEY?: string; TYXTER_API_BASE_URL?: string },
+	method: string,
+	path: string,
+	body?: unknown,
+): Promise<T> {
+	if (!env.TYXTER_API_KEY) throw new TyxterError(0, "no_api_key", "TYXTER_API_KEY not set");
+	const base = (env.TYXTER_API_BASE_URL || "https://api.tyxter.com").replace(/\/+$/, "");
+	const headers: Record<string, string> = { authorization: `Bearer ${env.TYXTER_API_KEY}` };
+	if (body !== undefined) {
+		headers["content-type"] = "application/json";
+		if (method === "POST") headers["idempotency-key"] = crypto.randomUUID();
+	}
+	const res = await fetch(`${base}${path}`, {
+		method,
+		headers,
+		body: body === undefined ? undefined : JSON.stringify(body),
+	});
+	const text = await res.text();
+	let json: any = {};
+	try {
+		json = text ? JSON.parse(text) : {};
+	} catch {}
+	if (!res.ok) {
+		throw new TyxterError(
+			res.status,
+			json?.error?.code ?? `http_${res.status}`,
+			json?.error?.message ?? `${method} ${path} failed`,
+		);
+	}
+	return json as T;
+}
+
+/** Free-form text: only valid inside the 24h window opened by an inbound message. */
+export const sendText = (
+	env: Parameters<typeof tyxter>[0] & { TYXTER_PHONE_NUMBER_ID: string },
+	to: string,
+	text: string,
+) =>
+	tyxter<{ id: string }>(env, "POST", "/v1/messages", {
+		channel: "whatsapp",
+		sender: { type: "whatsapp_phone_number", id: env.TYXTER_PHONE_NUMBER_ID },
+		recipient: { type: "phone_e164", id: to },
+		message: { type: "text", text: { body: text } },
+	});
+
+/** Marks read + shows typing indicator (~25s). */
+export const markRead = (env: Parameters<typeof tyxter>[0], messageId: string) =>
+	tyxter(env, "POST", `/v1/messages/${encodeURIComponent(messageId)}/typing`);
+
+/**
+ * The webhook's sender.id arrives without `+`, and Tyxter treats `5521…` and
+ * `+5521…` as different identities (the reply then fails with
+ * service_window_required). Always store and send E.164 with `+`.
+ */
+export function toE164(id: string): string {
+	const t = id.trim();
+	return /^\d{8,15}$/.test(t) ? `+${t}` : t;
+}
+
+/** Text of an inbound `message.received`; placeholders for non-text content. */
+export function inboundText(content: any): string {
+	switch (content?.type) {
+		case "text":
+			return content.text?.body ?? "";
+		case "media":
+			return content.media?.caption?.trim() || `[${content.media?.voice ? "voice" : (content.media?.kind ?? "media")}]`;
+		case "interactive": {
+			const i = content.interactive;
+			return `[${i?.button_reply?.title ?? i?.list_reply?.title ?? "interactive"}]`;
+		}
+		default:
+			return `[${content?.type ?? "unknown"}]`;
+	}
+}
+
+const TOLERANCE_S = 5 * 60;
+
+/**
+ * Headers tyxter-webhook-{id,timestamp,signature}; signature is hex
+ * HMAC-SHA256 over `${timestamp}.${rawBody}` with the endpoint's signing secret.
+ * A missing secret fails closed.
+ */
+export async function verifySignature(
+	rawBody: string,
+	headers: Headers,
+	secret: string | undefined,
+	nowMs = Date.now(),
+): Promise<boolean> {
+	const ts = headers.get("tyxter-webhook-timestamp");
+	const sig = headers.get("tyxter-webhook-signature");
+	if (!secret || !ts || !sig) return false;
+	if (!(Math.abs(nowMs / 1000 - Number(ts)) <= TOLERANCE_S)) return false;
+	const key = await crypto.subtle.importKey(
+		"raw",
+		new TextEncoder().encode(secret),
+		{ name: "HMAC", hash: "SHA-256" },
+		false,
+		["verify"],
+	);
+	const hex = sig.slice(sig.indexOf("=") + 1).trim(); // tolerate a `sha256=` prefix
+	if (!/^[0-9a-fA-F]{64}$/.test(hex)) return false;
+	const bytes = new Uint8Array(hex.match(/../g)!.map((b) => parseInt(b, 16)));
+	// crypto.subtle.verify compares in constant time.
+	return crypto.subtle.verify("HMAC", key, bytes, new TextEncoder().encode(`${ts}.${rawBody}`));
+}
