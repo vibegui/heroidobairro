@@ -22,7 +22,7 @@ export interface Props {
 	name?: string;
 }
 
-/** Call to action between sections. band (brand color, full width) · card (framed) · split (title | buttons). */
+/** Call to action between sections, title on the left and the button on the right. band (brand color) · card (framed) · split (tinted). */
 export default function Cta({ variant = "band", title, text, ...contact }: Props) {
 	return (
 		<section class={`ct ct-${variant}`}>
@@ -40,20 +40,17 @@ export default function Cta({ variant = "band", title, text, ...contact }: Props
 }
 
 export const css = `
-.ct h2{font-size:clamp(30px,4.6vw,48px);max-width:18ch}
-.ct .lead{max-width:44ch}
-.ct .actions{margin-top:calc(var(--space)*3.5)}
-.ct-band{padding:calc(var(--space)*10) 0;background:var(--primary);color:var(--primary-contrast);text-align:center}
-.ct-band h2,.ct-band .lead{margin-inline:auto}
-.ct-band .actions{justify-content:center}
-.ct-band .btn-main{background:var(--accent);color:var(--accent-contrast)}
-.ct-card{padding:calc(var(--space)*6) 0}
-.ct-card .ct-box{padding:calc(var(--space)*5) calc(var(--space)*4);border-radius:calc(var(--radius)*1.3);background:var(--surface);border:1px solid var(--line);border-left:8px solid var(--accent);box-shadow:0 24px 50px -36px var(--scrim)}
-.ct-split{padding:calc(var(--space)*9) 0;background:var(--tint);border-block:1px solid var(--line)}
-.ct-split h2{font-size:clamp(34px,5.4vw,60px)}
+.ct{padding:var(--s8) 0}
+.ct h2{font-size:clamp(30px,4vw,48px);max-width:16ch}
+.ct .lead{max-width:44ch;margin-top:var(--s3)}
+.ct .actions{margin-top:var(--s5)}
+.ct-band{background:var(--primary);color:var(--primary-contrast)}
+.ct-band .btn-main{background:var(--primary-contrast);color:var(--primary)}
+.ct-card .ct-box{padding:var(--s6) var(--s5);border:var(--card-bd);border-radius:var(--card-r);background:var(--card-bg)}
+.ct-split{background:var(--tint)}
 @media (min-width:860px){
-.ct-card .ct-box,.ct-split .ct-box{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--space)*6)}
-.ct-card .actions,.ct-split .actions{margin-top:0;flex:none}
-.ct-card .ct-box{padding:calc(var(--space)*6)}
+.ct-box{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s7)}
+.ct .actions{margin-top:0;flex:none}
+.ct-card .ct-box{padding:var(--s7)}
 }
 `;

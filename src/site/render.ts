@@ -10,6 +10,9 @@ import * as Hero from "./sections/Hero.tsx";
 import * as LocationHours from "./sections/LocationHours.tsx";
 import * as Reviews from "./sections/Reviews.tsx";
 import * as Services from "./sections/Services.tsx";
+import { OPEN_SCRIPT } from "./hours.ts";
+import { FONT_SPECS, fallbackFor, PERSONALITIES, type PersonalityName, SINGLE_WEIGHT } from "./personality.ts";
+import { mapsSearch, PhoneIcon, PinIcon, telLink, WhatsIcon, waLink } from "./ui.tsx";
 
 type Section = { default: (props: any) => unknown; css: string };
 export const SECTIONS: Record<string, Section> = {
@@ -25,8 +28,10 @@ export const SECTIONS: Record<string, Section> = {
 	"site/sections/Custom.tsx": Custom,
 };
 
-export const HEADING_FONTS = ["Fraunces", "Playfair Display", "Lora", "Bricolage Grotesque", "Poppins", "Outfit", "Space Grotesk", "Archivo"];
-export const BODY_FONTS = ["Inter", "DM Sans", "Nunito Sans", "Work Sans", "Manrope", "Source Sans 3"];
+const uniq = (xs: string[]) => [...new Set(xs)];
+const P = Object.values(PERSONALITIES);
+export const HEADING_FONTS = uniq(["Fraunces", "Playfair Display", "Lora", "Bricolage Grotesque", "Poppins", "Outfit", "Space Grotesk", "Archivo", ...P.flatMap((p) => p.heading)]);
+export const BODY_FONTS = uniq(["Inter", "DM Sans", "Nunito Sans", "Work Sans", "Manrope", "Source Sans 3", ...P.flatMap((p) => p.body)]);
 export const SPACING = { compact: 7, normal: 8, airy: 9.5 } as const;
 
 export interface Theme {
@@ -43,6 +48,8 @@ export interface Theme {
 	fontHeading: string;
 	fontBody: string;
 	spacing: keyof typeof SPACING;
+	/** Sets paper, ink, type, radius and the structural style; the model only brings the brand colors. */
+	personality?: PersonalityName;
 }
 
 export const DEFAULT_THEME: Theme = {
@@ -77,6 +84,7 @@ export interface Page {
 /** Any input → a valid, readable theme (bad colors, fonts or contrast fall back). */
 export function normalizeTheme(t: any = {}): Theme {
 	const hex = (v: unknown, d: string) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d);
+	if (t.personality && t.personality in PERSONALITIES) return withPersonality(t, t.personality as PersonalityName, hex);
 	const background = hex(t.background, DEFAULT_THEME.background);
 	const dark = luminance(background) < 0.3;
 	let text = hex(t.text, dark ? "#f4f1ec" : DEFAULT_THEME.text);
@@ -102,6 +110,48 @@ export function normalizeTheme(t: any = {}): Theme {
 	};
 }
 
+/**
+ * Personality theme: paper, ink, fonts (from its short list), radius and spacing come from the
+ * personality; primary/accent from the input. The paper takes a hint of the primary, and the
+ * primary is pushed until it reads on the paper, so any brand color works.
+ */
+function withPersonality(t: any, name: PersonalityName, hex: (v: unknown, d: string) => string): Theme {
+	const p = PERSONALITIES[name];
+	const pal = p.palette;
+	const dark = luminance(pal.background) < 0.3;
+	let primary = hex(t.primary, pal.primary);
+	for (let i = 0; i < 12 && contrast(primary, pal.background) < 3.2; i++) primary = mix(primary, pal.text, 0.18);
+	let accent = hex(t.accent, pal.accent);
+	if (contrast(accent, primary) < 1.6) accent = pal.accent;
+	const background = mix(pal.background, primary, pal.tint);
+	return {
+		personality: name,
+		primary,
+		primaryContrast: onColor(primary),
+		accent,
+		background,
+		surface: dark ? mix(pal.surface, primary, pal.tint) : pal.surface,
+		text: pal.text,
+		muted: pal.muted,
+		radius: p.radius,
+		fontHeading: (p.heading as string[]).includes(t.fontHeading) ? t.fontHeading : p.heading[0]!,
+		fontBody: (p.body as string[]).includes(t.fontBody) ? t.fontBody : p.body[0]!,
+		spacing: p.spacing,
+	};
+}
+
+/** Mix two #rrggbb colors (t = share of b). */
+export function mix(a: string, b: string, t: number): string {
+	const c = (h: string, i: number) => Number.parseInt(h.slice(i, i + 2), 16);
+	return `#${[1, 3, 5].map((i) => Math.round(c(a, i) * (1 - t) + c(b, i) * t).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Google Fonts URL for the two families, only the weights in use. */
+function fontsUrl(heading: string, body: string): string {
+	const spec = (f: string) => FONT_SPECS[f] ?? `${f.replaceAll(" ", "+")}:wght@400;600;700`;
+	return `https://fonts.googleapis.com/css2?family=${spec(heading)}${body === heading ? "" : `&family=${spec(body)}`}&display=swap`;
+}
+
 export async function renderPage(page: Page): Promise<string> {
 	const t = normalizeTheme(page.theme);
 	const used = new Set<string>();
@@ -113,16 +163,22 @@ export async function renderPage(page: Page): Promise<string> {
 		if (mod === Custom) p = { ...p, html: await Custom.sanitizeHtml(String(p.html ?? "")) };
 		if (mod === Footer) p = { ...p, preview: page.seo.noIndexing }; // the ribbon follows noindex, whatever the block says
 		try {
-			parts.push(String(mod.default(p)));
+			const out = mod.default(p);
+			if (out == null || out === false || out === "") continue; // a section can decide it has nothing worth showing
+			parts.push(String(out));
 			used.add(type);
 		} catch (err) {
 			console.error("section failed to render", { type, err: String(err) }); // bad props from an edit: skip it
 		}
 	}
 	const { seo } = page;
-	const family = (f: string, w: string) => `family=${f.replaceAll(" ", "+")}:wght@${w}`;
-	const fontsUrl = `https://fonts.googleapis.com/css2?${family(t.fontHeading, "600;700")}${t.fontBody === t.fontHeading ? "" : `&${family(t.fontBody, "400;500;600")}`}&display=swap`;
+	const f = pageFacts(page);
+	const bar = mobileBar(f);
+	const fonts = fontsUrl(t.fontHeading, t.fontBody);
 	const dark = luminance(t.background) < 0.3;
+	const persona = t.personality ? PERSONALITIES[t.personality] : undefined;
+	const weight = SINGLE_WEIGHT.has(t.fontHeading) ? 400 : (persona?.weight ?? 700);
+	const bodyClass = [persona ? `p-${t.personality}` : "", bar ? "has-mbar" : ""].filter(Boolean).join(" ");
 
 	return `<!doctype html>
 <html lang="pt-BR">
@@ -138,56 +194,122 @@ ${seo.noIndexing ? '<meta name="robots" content="noindex,nofollow">\n' : ""}<met
 ${seo.image ? `<meta property="og:image" content="${esc(seo.image)}">\n<meta name="twitter:card" content="summary_large_image">\n` : ""}<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(favicon(page.name, t.primary, t.primaryContrast!))}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="${esc(fontsUrl)}">
+<link rel="stylesheet" href="${esc(fonts)}">
+<script type="application/ld+json">${jsonLd(page, f)}</script>
 <style>
-:root{--primary:${t.primary};--primary-contrast:${t.primaryContrast};--accent:${t.accent};--accent-contrast:${onColor(t.accent)};--bg:${t.background};--surface:${t.surface};--text:${t.text};--muted:${t.muted};--radius:${t.radius}px;--space:${SPACING[t.spacing]}px;--font-heading:"${t.fontHeading}",Georgia,serif;--font-body:"${t.fontBody}",system-ui,-apple-system,sans-serif;color-scheme:${dark ? "dark" : "light"}}
-${BASE}
+:root{--primary:${t.primary};--primary-contrast:${t.primaryContrast};--accent:${t.accent};--accent-contrast:${onColor(t.accent)};--bg:${t.background};--surface:${t.surface};--text:${t.text};--muted:${t.muted};--radius:${t.radius}px;--space:${SPACING[t.spacing]}px;--font-heading:"${t.fontHeading}",${fallbackFor(t.fontHeading)};--font-body:"${t.fontBody}",system-ui,-apple-system,sans-serif;--h-w:${weight};color-scheme:${dark ? "dark" : "light"}}
+${BASE}${persona ? `:root{${persona.vars}}${persona.css}` : ""}
 ${[...used].map((k) => SECTIONS[k].css).join("")}
 </style>
 </head>
-<body>
+<body${bodyClass ? ` class="${bodyClass}"` : ""}>
 ${parts.join("\n")}
+${bar}${f.hours ? `<script>${OPEN_SCRIPT}</script>` : ""}
 </body>
 </html>`;
 }
 
-// Derived tokens + fixed ones (photo scrim, stars, the Herói ribbon) live here, once; then the shared primitives.
+// Derived tokens + fixed ones (photo scrim, the Herói ribbon) live here, once; then the shared primitives.
+// Spacing: one scale, all multiples of --space (7/8/9.5px by personality density), named by size:
+// --s1 .5 · --s2 1 · --s3 1.5 · --s4 2 · --s5 3 · --s6 4 · --s7 6 · --s8 8 · --s9 12 · --s10 16.
+// Every section uses the same gutter (--gutter), the same max width and the same vertical rhythm (--sec-y).
 const BASE = `
-:root{--line:color-mix(in srgb,var(--text) 13%,transparent);--tint:color-mix(in srgb,var(--primary) 7%,var(--bg));--accent-ink:color-mix(in srgb,var(--accent) 55%,var(--text));--on-photo:#fff;--scrim:rgb(14 11 8/.8);--star:#f5a623;--hb-yellow:#ffd400;--hb-yellow-2:#ffc700;--hb-ink:#111;--sec-y:calc(var(--space)*10)}
+:root{--s1:calc(var(--space)*.5);--s2:var(--space);--s3:calc(var(--space)*1.5);--s4:calc(var(--space)*2);--s5:calc(var(--space)*3);--s6:calc(var(--space)*4);--s7:calc(var(--space)*6);--s8:calc(var(--space)*8);--s9:calc(var(--space)*12);--s10:calc(var(--space)*16);--gutter:20px;--maxw:1200px;--sec-y:var(--s8)}
+:root{--h-lh:1.04;--h-tr:-.015em;--h-case:none;--h1:clamp(44px,7.4vw,96px);--h2:clamp(30px,4.4vw,56px);--h3:clamp(20px,2vw,23px);--btn-r:999px;--img-r:calc(var(--radius)*1.2);--card-r:var(--radius);--shadow:0 24px 48px -28px var(--scrim);--card-bg:var(--surface);--card-bd:1px solid var(--line)}
+:root{--line:color-mix(in srgb,var(--text) 14%,transparent);--line-strong:color-mix(in srgb,var(--text) 32%,transparent);--tint:color-mix(in srgb,var(--primary) 7%,var(--bg));--accent-ink:color-mix(in srgb,var(--accent) 55%,var(--text));--on-photo:#fff;--scrim:rgb(14 11 8/.78);--hb-yellow:#ffd400;--hb-yellow-2:#ffc700;--hb-ink:#111;--ok:#1f9d55}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text)}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{font:400 17px/1.6 var(--font-body);-webkit-font-smoothing:antialiased;overflow-x:clip}
+body{font:400 17px/1.6 var(--font-body);-webkit-font-smoothing:antialiased;overflow-x:clip;font-variant-numeric:lining-nums}
+::selection{background:color-mix(in srgb,var(--primary) 26%,transparent);color:var(--text)}
 img{display:block;max-width:100%}
-a{color:inherit}
-:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-h1,h2,h3{margin:0;font-family:var(--font-heading);font-weight:700;line-height:1.08;letter-spacing:-.01em;text-wrap:balance}
-.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.2em}
+:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+h1,h2,h3{margin:0;font-family:var(--font-heading);font-weight:var(--h-w);line-height:var(--h-lh);letter-spacing:var(--h-tr);text-wrap:balance}
+h1,h2{text-transform:var(--h-case)}
+h3{font-size:var(--h3);line-height:1.2}
+@media (max-width:480px){h1,h2{overflow-wrap:break-word}}
+p,li,blockquote{text-wrap:pretty}
+.wrap{max-width:calc(var(--maxw) + var(--gutter)*2);margin:0 auto;padding:0 var(--gutter)}
 .sec{padding:var(--sec-y) 0}
 .sec-tint{background:var(--tint)}
 .sec-tint+.sec-tint{padding-top:0}
-.sec h2{max-width:20ch;margin-bottom:calc(var(--space)*3.5);font-size:clamp(32px,5vw,50px)}
-.eyebrow{margin:0 0 calc(var(--space)*1.25);font:600 13px/1.3 var(--font-body);letter-spacing:.12em;text-transform:uppercase;color:var(--primary)}
-.lead{margin:calc(var(--space)*2) 0 0;font-size:clamp(18px,2.2vw,21px);opacity:.92}
-.prose{max-width:60ch;margin:0 0 calc(var(--space)*2);font-size:clamp(17px,1.9vw,19px)}
-.chips{list-style:none;display:flex;flex-wrap:wrap;gap:var(--space);margin:calc(var(--space)*2.75) 0 0;padding:0}
-.chips li{padding:8px 14px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:15px;font-weight:500}
-.actions{display:flex;flex-wrap:wrap;gap:calc(var(--space)*1.5)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 calc(var(--space)*3);border:2px solid transparent;border-radius:calc(var(--radius)*3);background:var(--primary);color:var(--primary-contrast);font:600 17px/1 var(--font-body);text-decoration:none;transition:transform .15s}
-.btn:hover{transform:translateY(-2px)}
-.btn-sm{min-height:44px;padding:0 calc(var(--space)*2);font-size:15px}
-.btn-ghost{background:transparent;color:inherit;border-color:color-mix(in srgb,currentColor 55%,transparent)}
-.btn-outline{margin-top:calc(var(--space)*3);background:transparent;color:var(--text);border-color:var(--line)}
-.chip-rating{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;margin:calc(var(--space)*3) 0 0;padding:7px 14px;border-radius:99px;background:color-mix(in srgb,currentColor 11%,transparent);font-size:15px}
-.chip-rating span{opacity:.8}
-.stars{position:relative;display:inline-block;line-height:1;letter-spacing:2px;color:color-mix(in srgb,currentColor 25%,transparent)}
-.stars::before{content:"★★★★★"}
-.stars>i{position:absolute;inset:0 auto 0 0;width:var(--fill);overflow:hidden;white-space:nowrap;font-style:normal;color:var(--star)}
-.hb-ribbon{margin:0;padding:14px 20px calc(14px + env(safe-area-inset-bottom));text-align:center;background:repeating-linear-gradient(-45deg,var(--hb-yellow) 0 18px,var(--hb-yellow-2) 18px 36px);color:var(--hb-ink);font:700 14px var(--font-body)}
+.sec h2{max-width:18ch;margin-bottom:var(--s6);font-size:var(--h2)}
+.lead{margin:var(--s4) 0 0;font-size:clamp(18px,2vw,20px);line-height:1.5;max-width:44ch}
+.prose{max-width:62ch;margin:0 0 var(--s4);font-size:clamp(17px,1.7vw,18px)}
+.prose:last-child{margin-bottom:0}
+.muted{color:var(--muted)}
+.ico{flex:none;display:block}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);min-height:48px;padding:0 var(--s5);border:1.5px solid transparent;border-radius:var(--btn-r);background:var(--primary);color:var(--primary-contrast);font:600 16px/1 var(--font-body);text-decoration:none;white-space:nowrap;transition:transform .2s cubic-bezier(.2,.8,.2,1),background-color .2s}
+.btn .ico{width:1.2em;height:1.2em}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn-sm{min-height:40px;padding:0 var(--s4);font-size:15px}
+.btn-ghost{background:transparent;color:inherit;border-color:currentColor}
+.link{display:inline-flex;align-items:center;gap:var(--s1);font-weight:600;text-decoration:underline;text-underline-offset:.25em}
+.rating-line{margin:0;color:var(--muted);font-size:15px}
+.rating-line b{color:var(--text);font-weight:700}
+.hb-ribbon{margin:0;padding:var(--s3) var(--gutter) calc(var(--s3) + env(safe-area-inset-bottom));text-align:center;background:repeating-linear-gradient(-45deg,var(--hb-yellow) 0 18px,var(--hb-yellow-2) 18px 36px);color:var(--hb-ink);font:700 14px var(--font-body)}
 .hb-ribbon a{text-decoration:none}
-@media (min-width:760px){:root{--sec-y:calc(var(--space)*14)}.wrap{padding:0 32px}}
+.open-now{display:inline-flex;align-items:center;gap:var(--s2);font-weight:600}
+.open-now::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.35}
+.open-now.is-open::before{opacity:1;background:var(--ok)}
+.mbar{position:fixed;left:var(--s3);right:var(--s3);bottom:calc(var(--s3) + env(safe-area-inset-bottom));z-index:30;display:flex;gap:var(--s1);padding:var(--s1);border-radius:calc(min(var(--radius),16px) + 10px);background:var(--surface);color:var(--text);border:1px solid var(--line);box-shadow:0 14px 34px -14px var(--scrim)}
+.mbar a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border-radius:calc(min(var(--radius),16px) + 6px);font:600 12px/1.1 var(--font-body);text-decoration:none}
+.mbar a .ico{width:20px;height:20px}
+.mbar a.mbar-main{flex:2.2;flex-direction:row;gap:var(--s2);background:var(--primary);color:var(--primary-contrast);font-size:16px}
+body.has-mbar{padding-bottom:84px}
+@media (min-width:760px){:root{--gutter:40px;--sec-y:var(--s9)}.mbar{display:none}body.has-mbar{padding-bottom:0}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
 `;
+
+type Facts = { name: string; whatsapp?: string; phone?: string; address?: string; mapsUrl?: string; rating?: number; reviews?: number; photo?: string; hours?: { days: string; time: string }[]; kind?: string };
+
+/** The business facts spread over the sections (first one wins), for the bar, JSON-LD and the open-now script. */
+function pageFacts(page: Page): Facts {
+	const f: Record<string, unknown> = { name: page.name };
+	for (const s of page.sections as Record<string, unknown>[]) {
+		for (const k of ["whatsapp", "phone", "address", "mapsUrl", "rating", "reviews", "photo"]) if (f[k] == null && s[k] != null && s[k] !== "") f[k] = s[k];
+		if (!f.hours && Array.isArray(s.hours) && s.hours.length) f.hours = s.hours;
+		if (!f.kind && s.__resolveType === "site/sections/Hero.tsx" && typeof s.eyebrow === "string") f.kind = s.eyebrow;
+	}
+	return f as Facts;
+}
+
+/** Phone-only bottom bar: WhatsApp (or call) big, plus call and directions. Hidden from 760px up. */
+function mobileBar(f: Facts): string {
+	const links: string[] = [];
+	const dir = f.mapsUrl || (f.address ? mapsSearch(f.address) : undefined);
+	if (f.whatsapp) links.push(`<a class="mbar-main" href="${esc(waLink(f.whatsapp, f.name))}" target="_blank" rel="noopener">${WhatsIcon({ size: 22 })}WhatsApp</a>`);
+	else if (f.phone) links.push(`<a class="mbar-main" href="${esc(telLink(f.phone))}">${PhoneIcon()}Ligar</a>`);
+	if (f.whatsapp && f.phone) links.push(`<a href="${esc(telLink(f.phone))}">${PhoneIcon()}Ligar</a>`);
+	if (dir) links.push(`<a href="${esc(dir)}" target="_blank" rel="noopener">${PinIcon()}Rotas</a>`);
+	return links.length ? `<nav class="mbar" aria-label="Contato rápido">${links.join("")}</nav>\n` : "";
+}
+
+const SCHEMA_TYPES: [RegExp, string][] = [
+	[/restaur|pizz|cantina|trattoria|bistr/i, "Restaurant"],
+	[/padar|confeit|bakery/i, "Bakery"],
+	[/caf[eé]/i, "CafeOrCoffeeShop"],
+	[/\bbar\b|boteco|chopp/i, "BarOrPub"],
+	[/barb/i, "BarberShop"],
+	[/sal[aã]o|beleza|cabel|manicure|unha|est[eé]tica/i, "BeautySalon"],
+	[/oficina|mec[aâ]n|auto/i, "AutoRepair"],
+	[/chavei|serralh/i, "Locksmith"],
+];
+
+/** schema.org LocalBusiness from the facts: name, phone, address, rating, photo, map. No invented fields. */
+function jsonLd(page: Page, f: Facts): string {
+	const type = SCHEMA_TYPES.find(([re]) => re.test(`${f.kind ?? ""} ${page.seo.title}`))?.[1] ?? "LocalBusiness";
+	const ld: Record<string, unknown> = { "@context": "https://schema.org", "@type": type, name: f.name, description: page.seo.description };
+	if (f.photo || page.seo.image) ld.image = f.photo || page.seo.image;
+	if (f.phone || f.whatsapp) ld.telephone = f.phone || f.whatsapp;
+	if (f.address) ld.address = { "@type": "PostalAddress", streetAddress: f.address, addressCountry: "BR" };
+	if (f.mapsUrl) ld.hasMap = f.mapsUrl;
+	if (f.rating && f.reviews) ld.aggregateRating = { "@type": "AggregateRating", ratingValue: f.rating, reviewCount: f.reviews, bestRating: 5 };
+	return JSON.stringify(ld).replace(/</g, "\\u003c");
+}
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 

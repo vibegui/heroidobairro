@@ -12,43 +12,79 @@ export const waLink = (whatsapp: string, name?: string) =>
 export const telLink = (phone: string) => `tel:+${br(phone)}`;
 export const mapsSearch = (q: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-const Svg = ({ d, size = 20 }: { d: string; size?: number }) => (
-	<svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-		<path d={d} />
+/**
+ * One icon family: 24px grid, 1.75 stroke, round joins, always currentColor (an icon sits on whatever
+ * the text sits on, so it can never vanish on a dark button). Size defaults to 1.15em of the text.
+ */
+const Icon = ({ children, size }: { children: unknown; size?: number }) => (
+	<svg
+		class="ico"
+		width={size ?? "1.15em"}
+		height={size ?? "1.15em"}
+		viewBox="0 0 24 24"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="1.75"
+		stroke-linecap="round"
+		stroke-linejoin="round"
+		aria-hidden="true"
+	>
+		{children}
 	</svg>
 );
 
-export const WhatsIcon = ({ size }: { size?: number }) => (
-	<Svg
-		size={size}
-		d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 1.8a8.2 8.2 0 1 1-4.2 15.3l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 0 1 12 3.8Zm-3.3 4.4c-.2 0-.5 0-.7.3-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.1 4.9 4.3 2.4 1 2.9.8 3.4.7.5 0 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4l-.5-.3-1.8-.9c-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.4.1-.2 0-.3 0-.5l-.8-2c-.2-.5-.4-.5-.6-.5h-.5Z"
-	/>
+/** WhatsApp: the speech bubble with its tail bottom-left and the handset inside, drawn in the same stroke. */
+export const WhatsIcon = ({ size }: { size?: number } = {}) => (
+	<Icon size={size}>
+		<path d="M3.6 20.4l1.2-4.1A8.6 8.6 0 1 1 8 19.4Z" />
+		<path d="M9.1 8.6c.3-.6.7-.7 1.1-.6l.9 2c.1.3 0 .6-.2.8l-.5.5a5.4 5.4 0 0 0 2.4 2.4l.5-.5c.2-.2.5-.3.8-.2l2 .9c.1.4 0 .8-.6 1.1-.7.4-1.6.5-2.6.1a8.5 8.5 0 0 1-4.1-4.1c-.4-1-.3-1.9.3-2.4Z" />
+	</Icon>
 );
-export const PhoneIcon = () => (
-	<Svg d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2Z" />
+export const PhoneIcon = ({ size }: { size?: number } = {}) => (
+	<Icon size={size}>
+		<path d="M6.3 3.5h2.4l1.3 4.1-1.9 1.4a11.6 11.6 0 0 0 5.9 5.9l1.4-1.9 4.1 1.3v2.4a2 2 0 0 1-2.1 2A15.5 15.5 0 0 1 4.3 5.6a2 2 0 0 1 2-2.1Z" />
+	</Icon>
 );
-export const PinIcon = () => (
-	<Svg d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z" />
+export const PinIcon = ({ size }: { size?: number } = {}) => (
+	<Icon size={size}>
+		<path d="M19 10c0 5.2-7 11.5-7 11.5S5 15.2 5 10a7 7 0 0 1 14 0Z" />
+		<circle cx="12" cy="10" r="2.6" />
+	</Icon>
 );
-export const ClockIcon = () => (
-	<Svg d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 10.4 3.5 2.1-.8 1.3L11 13V7h2v5.4Z" />
+export const ClockIcon = ({ size }: { size?: number } = {}) => (
+	<Icon size={size}>
+		<circle cx="12" cy="12" r="9" />
+		<path d="M12 7.5V12l3 2" />
+	</Icon>
 );
-export const Stars = ({ rating }: { rating: number }) => (
-	<span class="stars" role="img" aria-label={`${rating.toFixed(1).replace(".", ",")} de 5 estrelas`}>
-		<i style={`--fill:${Math.max(0, Math.min(100, (rating / 5) * 100))}%`}>★★★★★</i>
-	</span>
+export const ArrowIcon = ({ size }: { size?: number } = {}) => (
+	<Icon size={size}>
+		<path d="M5 12h14M13 6l6 6-6 6" />
+	</Icon>
 );
 
 const fmt = (n: number) => n.toFixed(1).replace(".", ",");
 
-/** "★★★★★ 4,6 · 212 avaliações no Google" */
-export const RatingChip = ({ rating, reviews }: { rating?: number; reviews?: number }) =>
-	rating ? (
-		<p class="chip-rating">
-			<Stars rating={rating} /> <b>{fmt(rating)}</b>
-			{!!reviews && <span>· {reviews} avaliações no Google</span>}
+/** A rating worth showing: 4,0 or more, and not from a handful of reviews. Below that it hurts more than it helps. */
+export const trusted = (rating?: number, reviews?: number) => !!rating && rating >= 4 && (reviews == null || reviews >= 10);
+
+/** "4,6 · 212 avaliações no Google", the link (once) on "avaliações no Google". Plain text: the number is the proof. */
+export const RatingLine = ({ rating, reviews, href }: { rating?: number; reviews?: number; href?: string }) => {
+	if (!rating) return null;
+	const said = reviews ? `${reviews.toLocaleString("pt-BR")} avaliações no Google` : "no Google";
+	return (
+		<p class="rating-line">
+			<b>{fmt(rating)}</b> ·{" "}
+			{href ? (
+				<a href={href} target="_blank" rel="noopener">
+					{said}
+				</a>
+			) : (
+				said
+			)}
 		</p>
-	) : null;
+	);
+};
 
 export interface Contact {
 	whatsapp?: string;
@@ -66,7 +102,7 @@ export function Actions({ whatsapp, phone, mapsUrl, name, ctaLabel }: Contact) {
 		</a>
 	) : phone ? (
 		<a class="btn btn-main" href={telLink(phone)}>
-			<PhoneIcon /> {ctaLabel || "Ligar agora"}
+			<PhoneIcon /> {ctaLabel || "Ligar"}
 		</a>
 	) : mapsUrl ? (
 		<a class="btn btn-main" href={mapsUrl} target="_blank" rel="noopener">

@@ -9,6 +9,7 @@ import { proposalCommand, proposalKey } from "./proposal.ts";
 import { salesCommand } from "./sales.ts";
 import { asText, type Outbound, reply, type Send } from "./reply.ts";
 import { RESERVED, SITE_DOMAIN, siteKey } from "./site/generate.ts";
+import { lab } from "./site/lab.ts";
 import { inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -103,6 +104,9 @@ app.get("/health", (c) =>
 
 // Agent playground for local dev (404 unless DEV_CHAT=1 on localhost).
 app.route("/dev", dev);
+
+// Section library on example businesses (admin auth, or local dev). See src/site/lab.ts.
+app.route("/lab/componentes", lab);
 
 // Tyxter: answer 2xx fast (10s deadline, never redirects), at-least-once delivery,
 // 20 consecutive failures disable the endpoint. So: verify, dedupe, ack, work in waitUntil.

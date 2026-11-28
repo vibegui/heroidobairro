@@ -9,74 +9,69 @@ export interface Service {
 	description?: string;
 	/** @title Preço (ex.: R$ 25) */
 	price?: string;
-	/** @title Ícone (um emoji) */
-	icon?: string;
 }
 
 export interface Props {
 	/** @title Variação */
 	variant?: "cards" | "list" | "icons" | "menu";
-	/** @title Rótulo */
-	eyebrow?: string;
 	/** @title Título */
 	title?: string;
 	/** @title Serviços */
 	items: Service[];
 }
 
-/** What they sell. cards · list (rows with prices) · icons (emoji grid) · menu (board with dotted leaders). */
-export default function Services({ variant = "cards", eyebrow, title = "O que a gente faz", items }: Props) {
-	const head = (
-		<>
-			<p class="eyebrow">{eyebrow || "Serviços"}</p>
-			<h2>{title}</h2>
-		</>
-	);
-	return (
-		<section id="servicos" class={`sec sv sv-${variant}`}>
-			<div class="wrap">
-				{variant === "menu" ? (
+/**
+ * What they sell, typeset like a menu: no cards, no numbers, no icons. cards / icons (a grid of
+ * items under hairlines) · list (rows, price on the right) · menu (dotted leaders, two columns; the
+ * boteco personality turns it into a chalkboard). Looks finished with or without prices.
+ */
+export default function Services({ variant = "cards", title, items }: Props) {
+	if (!items?.length) return "";
+	const priced = items.some((s) => s.price);
+	const layout = variant === "icons" ? "cards" : variant;
+	title ||= layout === "menu" ? "Cardápio" : "Serviços";
+	const long = items.length > 6 ? " sv-long" : "";
+	if (layout === "menu")
+		return (
+			<section id="servicos" class={`sec sv sv-menu${priced ? "" : " sv-noprice"}${long}`}>
+				<div class="wrap">
 					<div class="sv-board">
-						{head}
+						<h2>{title}</h2>
 						<ul class="sv-items">
 							{items.map((s) => (
 								<li>
 									<p class="sv-line">
 										<b>{s.title}</b>
-										<span class="sv-dots" aria-hidden="true" />
-										{s.price && <span class="sv-price">{s.price}</span>}
+										{s.price && (
+											<>
+												<span class="sv-dots" aria-hidden="true" />
+												<span class="sv-price">{s.price}</span>
+											</>
+										)}
 									</p>
 									{s.description && <p class="sv-desc">{s.description}</p>}
 								</li>
 							))}
 						</ul>
 					</div>
-				) : (
-					<>
-						{head}
-						<ul class="sv-items">
-							{items.map((s, i) => (
-								<li>
-									{variant === "cards" && (
-										<span class="sv-num" aria-hidden="true">
-											{String(i + 1).padStart(2, "0")}
-										</span>
-									)}
-									{variant === "icons" && (
-										<span class="sv-icon" aria-hidden="true">
-											{s.icon || s.title.charAt(0)}
-										</span>
-									)}
-									<div class="sv-text">
-										<h3>{s.title}</h3>
-										{s.description && <p>{s.description}</p>}
-									</div>
-									{s.price && <span class="sv-price">{s.price}</span>}
-								</li>
-							))}
-						</ul>
-					</>
-				)}
+				</div>
+			</section>
+		);
+	return (
+		<section id="servicos" class={`sec sv sv-${layout}${priced ? "" : " sv-noprice"}${long}`}>
+			<div class="wrap">
+				<h2>{title}</h2>
+				<ul class="sv-items">
+					{items.map((s) => (
+						<li>
+							<div class="sv-text">
+								<h3>{s.title}</h3>
+								{s.description && <p>{s.description}</p>}
+							</div>
+							{s.price && <span class="sv-price">{s.price}</span>}
+						</li>
+					))}
+				</ul>
 			</div>
 		</section>
 	);
@@ -84,30 +79,22 @@ export default function Services({ variant = "cards", eyebrow, title = "O que a 
 
 export const css = `
 .sv-items{list-style:none;margin:0;padding:0}
-.sv h3{font-size:22px}
-.sv-text p{margin:calc(var(--space)*.75) 0 0;color:var(--muted);font-size:16px}
-.sv-price{font-weight:600;white-space:nowrap}
-.sv-cards .sv-items{display:grid;gap:calc(var(--space)*2);grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
-.sv-cards li{display:flex;flex-direction:column;gap:var(--space);padding:calc(var(--space)*3.25) calc(var(--space)*3);border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:0 18px 36px -28px var(--scrim)}
+.sv h3{overflow-wrap:anywhere}
+.sv-text p{margin:var(--s2) 0 0;color:var(--muted);font-size:16px;max-width:46ch}
+.sv-price{font:var(--h-w) clamp(18px,1.8vw,21px)/1.2 var(--font-heading);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sv-cards .sv-items{display:grid;gap:0 var(--s6);grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.sv-cards li{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s5) 0 var(--s6);border-top:1px solid var(--line-strong)}
 .sv-cards .sv-text{flex:1}
-.sv-num{font:700 15px var(--font-heading);color:var(--primary)}
-.sv-cards .sv-price{align-self:flex-start;padding:4px 12px;border-radius:99px;background:var(--accent);color:var(--accent-contrast);font-size:15px}
-.sv-list .sv-items{max-width:820px;border-top:1px solid var(--line)}
-.sv-list li{display:flex;align-items:baseline;justify-content:space-between;gap:calc(var(--space)*3);padding:calc(var(--space)*3) 0;border-bottom:1px solid var(--line)}
-.sv-list h3{font-size:clamp(21px,2.6vw,26px)}
-.sv-list .sv-price{font:700 clamp(19px,2.4vw,23px) var(--font-heading);color:var(--primary)}
-.sv-icons .sv-items{display:grid;gap:calc(var(--space)*5) calc(var(--space)*3);grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
-.sv-icons li{display:flex;flex-direction:column;gap:calc(var(--space)*1.5)}
-.sv-icon{display:grid;place-items:center;width:64px;height:64px;border-radius:calc(var(--radius)*.9);background:var(--tint);color:var(--primary);font:700 28px/1 var(--font-heading)}
-.sv-icons .sv-price{color:var(--primary)}
-.sv-menu{background:var(--tint)}
-.sv-board{max-width:960px;margin:0 auto;padding:calc(var(--space)*5) calc(var(--space)*3);border:1px solid var(--line);outline:1px solid var(--line);outline-offset:-10px;border-radius:var(--radius);background:var(--surface);text-align:center}
-.sv-board h2{margin-inline:auto}
-.sv-menu .sv-items{display:grid;gap:calc(var(--space)*3) calc(var(--space)*6);text-align:left}
-.sv-line{display:flex;align-items:baseline;gap:var(--space);margin:0;font-size:19px}
-.sv-line b{font:700 21px var(--font-heading)}
-.sv-dots{flex:1;min-width:24px;border-bottom:2px dotted var(--line);translate:0 -5px}
-.sv-menu .sv-price{color:var(--primary);font-weight:700}
-.sv-desc{margin:4px 0 0;color:var(--muted);font-size:15px;font-style:italic}
-@media (min-width:760px){.sv-board{padding:calc(var(--space)*8)}.sv-menu .sv-items{grid-template-columns:1fr 1fr}}
+.sv-list .sv-items{max-width:920px}
+.sv-list li{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:var(--s4);padding:var(--s5) 0;border-top:1px solid var(--line)}
+.sv-list li:last-child{border-bottom:1px solid var(--line)}
+.sv-list h3{font-size:clamp(21px,2.4vw,27px)}
+.sv-long.sv-list .sv-items{max-width:none;display:grid;column-gap:var(--s7)}
+.sv-board h2{margin-bottom:var(--s6)}
+.sv-menu .sv-items{display:grid;gap:var(--s5) var(--s8)}
+.sv-line{display:flex;align-items:baseline;gap:var(--s2);margin:0}
+.sv-line b{font:var(--h-w) clamp(19px,1.9vw,22px)/1.25 var(--font-heading);letter-spacing:var(--h-tr);overflow-wrap:anywhere}
+.sv-dots{flex:1;min-width:24px;border-bottom:1.5px dotted var(--line-strong);translate:0 -5px}
+.sv-desc{margin:var(--s1) 0 0;color:var(--muted);font-size:15px;max-width:46ch}
+@media (min-width:760px){.sv-menu .sv-items{grid-template-columns:1fr 1fr}.sv-long.sv-list .sv-items{grid-template-columns:1fr 1fr}}
 `;

@@ -5,7 +5,9 @@ import { grant, spend } from "../credits.ts";
 import type { Env } from "../db.ts";
 import type { Business } from "../places.ts";
 import { DEFAULT_MODEL } from "../llm.ts";
-import { BODY_FONTS, HEADING_FONTS, normalizeTheme, type Page, renderPage, SPACING, type Theme } from "./render.ts";
+import { PERSONALITIES, PERSONALITY_NAMES, type PersonalityName } from "./personality.ts";
+import { normalizeTheme, type Page, renderPage } from "./render.ts";
+import { trusted } from "./ui.tsx";
 
 /** What we know about the place. A places.ts Business fits; the rest is optional extra data. */
 export interface SiteInput extends Omit<Business, "distanceM"> {
@@ -48,10 +50,10 @@ const COPY: Record<Name, Schema> = {
 	Header: obj({ variant: variant("simple", "centered", "bar"), ctaLabel: str }),
 	Hero: obj({ variant: variant("photo", "split", "centered", "minimal", "card"), eyebrow: str, title: str, subtitle: str, ctaLabel: str }, ["title"]),
 	Services: obj(
-		{ variant: variant("cards", "list", "icons", "menu"), eyebrow: str, title: str, items: arr(obj({ title: str, description: str, price: str, icon: str }, ["title"])) },
+		{ variant: variant("cards", "list", "icons", "menu"), title: str, items: arr(obj({ title: str, description: str, price: str }, ["title"])) },
 		["items"],
 	),
-	About: obj({ variant: variant("split", "centered", "highlights"), eyebrow: str, title: str, text: str, highlights: arr(str) }, ["text"]),
+	About: obj({ variant: variant("split", "centered", "highlights"), title: str, text: str, highlights: arr(str) }, ["text"]),
 	Gallery: obj({ variant: variant("mosaic", "grid", "strip"), title: str }),
 	Reviews: obj({ variant: variant("cards", "spotlight", "score"), title: str }),
 	LocationHours: obj({ variant: variant("map", "cards", "banner"), title: str }),
@@ -60,11 +62,15 @@ const COPY: Record<Name, Schema> = {
 	Custom: obj({ html: long, css: long }, ["html"]),
 };
 
+const EMOJI_RE = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]/gu;
+
 /** Drop unknown keys and wrong types; undefined when a required field is missing. */
 function clean(v: unknown, s: Schema): unknown {
 	if (s.type === "string") {
-		if (typeof v !== "string" || !v.trim() || (s.enum && !s.enum.includes(v))) return undefined;
-		return v.trim().slice(0, s.max ?? 600);
+		if (typeof v !== "string" || (s.enum && !s.enum.includes(v))) return undefined;
+		// Model copy never carries emoji (they render differently on every phone and read as template).
+		const t = s.enum ? v : v.replace(EMOJI_RE, "").replace(/[ \t]{2,}/g, " ").trim();
+		return t ? t.slice(0, s.max ?? 600) : undefined;
 	}
 	if (s.type === "number") return typeof v === "number" && Number.isFinite(v) ? v : undefined;
 	if (s.type === "boolean") return typeof v === "boolean" ? v : undefined;
@@ -114,13 +120,13 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const FACTS: Record<Name, (f: Facts) => Record<string, unknown> | null> = {
 	Header: (f) => ({ name: f.name, whatsapp: f.whatsapp, phone: f.phone }),
-	Hero: (f) => ({ name: f.name, photo: f.photos[0], whatsapp: f.whatsapp, phone: f.phone, mapsUrl: f.mapsUrl, rating: f.rating, reviews: f.reviews }),
+	Hero: (f) => ({ name: f.name, photo: f.photos[0], whatsapp: f.whatsapp, phone: f.phone, mapsUrl: f.mapsUrl, rating: f.rating, reviews: f.reviews, address: f.address, hours: f.hours }),
 	Services: () => ({}),
 	About: (f) => ({ photo: f.photos[1] }),
 	Gallery: (f) => (f.photos.length >= 5 ? { photos: f.photos.slice(2, 8).map((src) => ({ src, alt: f.name })) } : null),
-	Reviews: (f) => (f.rating || f.quotes?.length ? { rating: f.rating, reviews: f.reviews, mapsUrl: f.mapsUrl, quotes: f.quotes } : null),
+	Reviews: (f) => (trusted(f.rating, f.reviews) || f.quotes?.length ? { rating: f.rating, reviews: f.reviews, mapsUrl: f.mapsUrl, quotes: f.quotes } : null),
 	LocationHours: (f) =>
-		f.address || f.hours || f.phone || f.mapsUrl
+		f.address || f.hours || f.mapsUrl // a phone alone already lives in the header, the CTA and the bar
 			? { address: f.address, mapsUrl: f.mapsUrl, hours: f.hours, phone: f.phone, whatsapp: f.whatsapp }
 			: null,
 	Cta: (f) => (f.whatsapp || f.phone || f.mapsUrl ? { name: f.name, whatsapp: f.whatsapp, phone: f.phone, mapsUrl: f.mapsUrl } : null),
@@ -193,133 +199,237 @@ const priceInData = (price: string, b: SiteInput) => {
 	return !!n && !!b.info?.includes(n);
 };
 
-// ---- offline template: no key, or the model failed. Each kind is a distinct combo of variants.
+// ---- offline template: no key, or the model failed. Each kind has a few personalities and color
+// pairs; the business name picks one (stable hash), so two padarias don't come out the same.
 type Kind = {
 	re: RegExp;
-	theme: Theme;
-	v: Partial<Record<Name, string>>;
-	title: (n: string) => string;
-	services: { title: string; description: string; icon: string }[];
+	looks: { personality: PersonalityName; primary: string; accent: string }[];
+	v: Partial<Record<Name, string>>[];
+	title: (n: string, where: string) => string;
+	services: { title: string; description: string }[];
 	about: string;
 	highlights: string[];
 	cta: string;
+	ctaLabel: string;
 };
-const t = (x: Omit<Theme, "spacing"> & { spacing?: Theme["spacing"] }): Theme => ({ spacing: "normal", ...x });
 const KINDS: Kind[] = [
 	{
-		re: /padar|caf|confeit|doce|bolo|pão|bakery|lanch|restaur|pizz|açaí|acai|sorvet|bar\b|comida|food|hamburg/i,
-		theme: t({ primary: "#8a2e0f", accent: "#f2a93b", background: "#fdf7ef", surface: "#fffdf9", text: "#2a1a10", muted: "#6e5a4b", radius: 18, fontHeading: "Fraunces", fontBody: "Inter" }),
-		v: { Header: "simple", Hero: "photo", Services: "menu", About: "split", Gallery: "mosaic", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
-		title: () => "O sabor do bairro, todo dia",
-		services: [
-			{ title: "Feito todo dia", description: "Fresquinho, do jeito que o bairro gosta.", icon: "🥖" },
-			{ title: "Pra comer aqui ou levar", description: "Passa aqui ou pede pra viagem.", icon: "☕" },
-			{ title: "Encomendas", description: "Fala com a gente e combina.", icon: "🎂" },
+		re: /bar\b|boteco|botequim|choper|chopp|pub|cervej/i,
+		looks: [
+			{ personality: "boteco", primary: "#0d6a48", accent: "#f2c230" },
+			{ personality: "boteco", primary: "#a3201f", accent: "#f6c544" },
+			{ personality: "noturno", primary: "#d9a35a", accent: "#ff5b3a" },
 		],
-		about: "Somos do bairro e atendemos o bairro.\n\nCada cliente que volta é o melhor elogio que a gente recebe.",
-		highlights: ["Feito na hora", "Atendimento de bairro"],
-		cta: "Bateu a fome? Chama a gente.",
+		v: [
+			{ Header: "simple", Hero: "photo", Services: "menu", About: "centered", Gallery: "strip", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
+			{ Header: "bar", Hero: "card", Services: "menu", About: "split", Gallery: "mosaic", Reviews: "spotlight", Cta: "split", LocationHours: "banner", Footer: "brand" },
+		],
+		title: () => "Cerveja gelada e petisco na calçada",
+		services: [
+			{ title: "Chope e cerveja gelada", description: "No copo americano, do jeito certo." },
+			{ title: "Petiscos", description: "Pastel, bolinho e porção pra dividir." },
+			{ title: "Jogo na TV", description: "Os jogos do campeonato, com som." },
+		],
+		about: "Mesa na calçada, garçom que lembra o seu pedido e cerveja no ponto.\n\nVem no fim do expediente ou no domingo de jogo.",
+		highlights: ["Mesa na calçada", "Cerveja no ponto"],
+		cta: "A mesa tá esperando",
+		ctaLabel: "Reservar mesa",
 	},
 	{
-		re: /sal[aã]o|barb|beleza|estética|estetica|manicure|unha|cabel|hair|nail|beauty|spa|massag/i,
-		theme: t({ primary: "#6d2350", accent: "#e9a3bd", background: "#fcf6f7", surface: "#ffffff", text: "#24141d", muted: "#6f5964", radius: 26, fontHeading: "Playfair Display", fontBody: "DM Sans", spacing: "airy" }),
-		v: { Header: "centered", Hero: "split", Services: "list", About: "centered", Gallery: "strip", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "brand" },
-		title: () => "Seu momento de cuidado, aqui do lado",
-		services: [
-			{ title: "Cabelo", description: "Corte, cor e tratamento com quem entende.", icon: "✂️" },
-			{ title: "Unhas", description: "Mão e pé, com capricho em cada detalhe.", icon: "💅" },
-			{ title: "Horário marcado", description: "Fala com a gente e reserva o seu.", icon: "📅" },
+		re: /padar|confeit|doce|bolo|pão|bakery|caf[eé]|sorvet/i,
+		looks: [
+			{ personality: "classico", primary: "#7a3414", accent: "#cf9a3a" },
+			{ personality: "delicado", primary: "#a4566a", accent: "#e4bfb3" },
+			{ personality: "editorial", primary: "#1d1a17", accent: "#b4442c" },
 		],
-		about: "Um espaço de bairro, com atendimento de quem conhece cada cliente pelo nome.",
-		highlights: ["Sem pressa", "Atendimento acolhedor", "Pertinho de casa"],
-		cta: "Bora marcar seu horário?",
+		v: [
+			{ Header: "simple", Hero: "split", Services: "list", About: "split", Gallery: "mosaic", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
+			{ Header: "centered", Hero: "photo", Services: "menu", About: "centered", Gallery: "grid", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "light" },
+		],
+		title: () => "Fresquinho desde cedo",
+		services: [
+			{ title: "Do forno", description: "Pão e salgado saindo ao longo do dia." },
+			{ title: "Café no balcão", description: "Coado ou expresso, com pão na chapa." },
+			{ title: "Encomendas", description: "Bolos e salgados para festa. Combine pelo WhatsApp." },
+		],
+		about: "A fornada sai cedo e o balcão enche com quem mora por perto.\n\nPara encomendar, fale com a gente pelo WhatsApp.",
+		highlights: ["Feito aqui", "Encomenda pelo WhatsApp"],
+		cta: "Encomende pelo WhatsApp",
+		ctaLabel: "Encomendar",
 	},
 	{
-		re: /oficina|mec[aâ]n|auto|car\b|bicicl|moto|pneu|chave|conserto|repair|elétric|eletric|ferrag/i,
-		theme: t({ primary: "#1d3a8a", accent: "#f7c518", background: "#f5f6f9", surface: "#ffffff", text: "#101522", muted: "#555d70", radius: 6, fontHeading: "Space Grotesk", fontBody: "Inter", spacing: "compact" }),
-		v: { Header: "bar", Hero: "minimal", Services: "icons", About: "highlights", Gallery: "grid", Reviews: "score", Cta: "split", LocationHours: "banner", Footer: "light" },
-		title: () => "Resolvido, sem enrolação",
-		services: [
-			{ title: "Diagnóstico", description: "A gente olha, explica e só faz o que precisa.", icon: "🔍" },
-			{ title: "Conserto", description: "Serviço bem feito, com prazo combinado.", icon: "🔧" },
-			{ title: "Orçamento sem compromisso", description: "Manda uma foto do problema.", icon: "💬" },
+		re: /restaur|pizz|cantina|trattoria|bistr|lanch|hamburg|açaí|acai|comida|food|sushi|churrasc|quiosque/i,
+		looks: [
+			{ personality: "feira", primary: "#df3a1b", accent: "#ffc21a" },
+			{ personality: "editorial", primary: "#1b1917", accent: "#c2512e" },
+			{ personality: "boteco", primary: "#0e5a6f", accent: "#f4b23e" },
 		],
-		about: "Serviço honesto, preço justo e a confiança de quem trabalha no bairro.",
-		highlights: ["Preço combinado antes", "Explica tudo", "Prazo cumprido", "Gente do bairro"],
-		cta: "Barulho estranho? Traz que a gente olha.",
+		v: [
+			{ Header: "simple", Hero: "photo", Services: "menu", About: "split", Gallery: "mosaic", Reviews: "score", Cta: "band", LocationHours: "map", Footer: "dark" },
+			{ Header: "bar", Hero: "card", Services: "cards", About: "centered", Gallery: "strip", Reviews: "cards", Cta: "split", LocationHours: "banner", Footer: "brand" },
+		],
+		title: () => "Comida feita na hora",
+		services: [
+			{ title: "Pratos do dia", description: "Pergunte o que saiu hoje." },
+			{ title: "Para levar", description: "Peça pelo WhatsApp e retire no balcão." },
+			{ title: "Entrega no bairro", description: "Combine o pedido pelo WhatsApp." },
+		],
+		about: "Cozinha aberta, ingrediente comprado no dia e prato servido quente.\n\nPeça pelo WhatsApp ou venha sentar.",
+		highlights: ["Feito na hora", "Para levar"],
+		cta: "Bateu fome? Peça agora",
+		ctaLabel: "Pedir no WhatsApp",
+	},
+	{
+		re: /sal[aã]o|barb|beleza|estética|estetica|manicure|unha|cabel|hair|nail|beauty|spa|massag|sobrancelh/i,
+		looks: [
+			{ personality: "delicado", primary: "#8e4a5e", accent: "#e8c6ba" },
+			{ personality: "noturno", primary: "#c9a26a", accent: "#e2553c" },
+			{ personality: "editorial", primary: "#2a2023", accent: "#b98a72" },
+		],
+		v: [
+			{ Header: "centered", Hero: "split", Services: "list", About: "centered", Gallery: "strip", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "light" },
+			{ Header: "simple", Hero: "photo", Services: "cards", About: "split", Gallery: "grid", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
+		],
+		title: () => "Hora marcada, sem correria",
+		services: [
+			{ title: "Corte", description: "Com quem entende do seu cabelo." },
+			{ title: "Cor e tratamento", description: "Avaliação antes, resultado combinado." },
+			{ title: "Horário marcado", description: "Agende pelo WhatsApp." },
+		],
+		about: "Atendimento com hora marcada, sem pressa e sem fila.\n\nMande uma mensagem e escolha o melhor horário.",
+		highlights: ["Hora marcada", "Sem fila"],
+		cta: "Marque seu horário",
+		ctaLabel: "Agendar",
+	},
+	{
+		re: /oficina|mec[aâ]n|auto|car\b|bicicl|moto|pneu|borrach|chave|conserto|repair|elétric|eletric|ferrag|assist|celular|inform/i,
+		looks: [
+			{ personality: "moderno", primary: "#1f3cff", accent: "#ff5a1f" },
+			{ personality: "feira", primary: "#1d3a8a", accent: "#f7c518" },
+			{ personality: "moderno", primary: "#0d0d0d", accent: "#ffd400" },
+		],
+		v: [
+			{ Header: "bar", Hero: "minimal", Services: "icons", About: "highlights", Gallery: "grid", Reviews: "score", Cta: "split", LocationHours: "banner", Footer: "light" },
+			{ Header: "simple", Hero: "centered", Services: "list", About: "highlights", Gallery: "grid", Reviews: "cards", Cta: "band", LocationHours: "cards", Footer: "dark" },
+		],
+		title: () => "Conserto com preço combinado antes",
+		services: [
+			{ title: "Diagnóstico", description: "A gente olha, explica e só faz o que precisa." },
+			{ title: "Conserto", description: "Prazo combinado na hora." },
+			{ title: "Orçamento pelo WhatsApp", description: "Mande uma foto do problema." },
+		],
+		about: "Serviço explicado antes de começar e preço combinado na hora.\n\nMande uma foto pelo WhatsApp e receba o orçamento.",
+		highlights: ["Preço antes", "Prazo combinado", "Explica tudo"],
+		cta: "Mande uma foto do problema",
+		ctaLabel: "Pedir orçamento",
 	},
 ];
 const SHOP: Kind = {
 	re: /./,
-	theme: t({ primary: "#1f6f4a", accent: "#f2b134", background: "#fbf8f2", surface: "#ffffff", text: "#1c1917", muted: "#6b6259", radius: 16, fontHeading: "Bricolage Grotesque", fontBody: "Inter" }),
-	v: { Header: "simple", Hero: "card", Services: "cards", About: "split", Gallery: "grid", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
-	title: (n) => `${n}, pertinho de você`,
-	services: [
-		{ title: "Atendimento de perto", description: "Quem atende conhece o bairro e conhece você.", icon: "🤝" },
-		{ title: "Variedade", description: "Passa aqui e confere o que chegou.", icon: "🛍️" },
-		{ title: "Fala com a gente", description: "Tira a dúvida antes de vir.", icon: "💬" },
+	looks: [
+		{ personality: "editorial", primary: "#1c1a17", accent: "#c25b2e" },
+		{ personality: "classico", primary: "#1f5a43", accent: "#d39b3a" },
+		{ personality: "moderno", primary: "#1a1a1a", accent: "#ff5a1f" },
 	],
-	about: "Um comércio de bairro, feito por gente do bairro. Vem conhecer.",
-	highlights: ["Gente do bairro"],
-	cta: "Passa aqui ou fala com a gente",
+	v: [
+		{ Header: "simple", Hero: "card", Services: "cards", About: "split", Gallery: "grid", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
+		{ Header: "centered", Hero: "split", Services: "list", About: "centered", Gallery: "mosaic", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "light" },
+	],
+	title: (n, where) => `${n}${where}`,
+	services: [
+		{ title: "Atendimento no balcão", description: "Venha conhecer de perto." },
+		{ title: "Pedido pelo WhatsApp", description: "Pergunte antes de vir." },
+		{ title: "Entrega no bairro", description: "Combine pelo WhatsApp." },
+	],
+	about: "Um comércio do bairro, atendido por quem mora perto.\n\nPergunte pelo WhatsApp antes de vir.",
+	highlights: ["Do bairro"],
+	cta: "Fale com a gente",
+	ctaLabel: "Chamar no WhatsApp",
+};
+
+/** Stable small hash of a string (same name, same look). */
+const pick = <T,>(xs: T[], key: string): T => {
+	let h = 7;
+	for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+	return xs[h % xs.length]!;
 };
 
 export function template(input: SiteInput): Page {
 	const k = KINDS.find((x) => x.re.test(`${input.category ?? ""} ${input.name}`)) ?? SHOP;
-	const where = input.neighborhood ? ` em ${input.neighborhood}` : " no bairro";
-	const block = (n: Name, props: Record<string, unknown> = {}) => ({ __resolveType: type(n), variant: k.v[n], ...props });
+	const look = pick(k.looks, input.name);
+	const v = pick(k.v, `${input.name}·v`);
+	const where = input.neighborhood ? ` em ${input.neighborhood}` : "";
+	// Copy is written for WhatsApp; with only a landline it talks about calling instead.
+	const wa = !!facts(input).whatsapp;
+	const say = (t: string) =>
+		wa ? t : t.replace(/Mande uma foto do problema/g, "Ligue e conte o problema").replace(/Mande uma foto pelo WhatsApp e receba o orçamento/g, "Ligue e peça o orçamento").replace(/pelo WhatsApp/g, "por telefone").replace(/no WhatsApp/g, "por telefone").replace(/WhatsApp/g, "telefone");
+	const block = (n: Name, props: Record<string, unknown> = {}) => ({ __resolveType: type(n), variant: v[n], ...props });
 	return assemble(input, {
-		theme: k.theme,
+		theme: look,
 		sections: [
-			block("Header"),
+			block("Header", { ctaLabel: k.ctaLabel }),
 			block("Hero", {
 				eyebrow: [input.category, input.neighborhood].filter(Boolean).join(" · "),
-				title: k.title(input.name),
-				subtitle: `${input.name}${where}. ${input.rating && input.rating >= 4.3 ? "Bem avaliado por quem é daqui." : "Vem fazer parte."}`,
+				title: k === SHOP ? input.name : k.title(input.name, where),
+				subtitle: where ? `${input.name}${where}.` : undefined,
+				ctaLabel: k.ctaLabel,
 			}),
-			block("Services", { title: "O que você encontra aqui", items: k.services }),
-			block("About", { title: `Conheça ${input.name}`, text: k.about, highlights: k.highlights }),
+			block("Services", { items: k.services.map((x) => ({ title: say(x.title), description: say(x.description) })) }),
+			block("About", { text: say(k.about), highlights: k.highlights }),
 			block("Gallery"),
 			block("Reviews"),
-			block("Cta", { title: k.cta }),
+			block("Cta", { title: say(k.cta), ctaLabel: k.ctaLabel }),
 			block("LocationHours"),
-			block("Footer", { tagline: input.category }),
+			block("Footer", { tagline: [input.category, input.neighborhood].filter(Boolean).join(" · ") }),
 		],
 	});
 }
 
 // ---- the model call
+const PERSONAS = PERSONALITY_NAMES.map((n) => {
+	const p = PERSONALITIES[n];
+	return `- ${n} (${p.label}): ${p.fits}. Fontes de título: ${p.heading.join(", ")}. Corpo: ${p.body.join(", ")}.`;
+}).join("\n");
+
 const SYSTEM = `Você monta o site de um pequeno negócio de bairro no Brasil a partir de uma biblioteca de seções prontas.
-Seu trabalho: escolher seções e variantes, escrever o conteúdo e escolher o tema. Devolva SÓ um objeto JSON, sem markdown:
-{"theme":{"primary":"#rrggbb","primaryContrast":"#rrggbb","accent":"#rrggbb","background":"#rrggbb","surface":"#rrggbb","text":"#rrggbb","muted":"#rrggbb","radius":0-28,"fontHeading":"<${HEADING_FONTS.join("|")}>","fontBody":"<${BODY_FONTS.join("|")}>","spacing":"<${Object.keys(SPACING).join("|")}>"},
+Seu trabalho: escolher a personalidade visual e as cores, as seções e variantes, e escrever o texto. Devolva SÓ um objeto JSON, sem markdown:
+{"theme":{"personality":"<${PERSONALITY_NAMES.join("|")}>","primary":"#rrggbb","accent":"#rrggbb","fontHeading":"(uma da lista da personalidade)","fontBody":"(uma da lista da personalidade)"},
  "seo":{"title":"até 60 caracteres","description":"até 155 caracteres"},
  "sections":[{"__resolveType":"site/sections/<Nome>.tsx","variant":"…", ...props}]}
+
+Personalidades (cada uma já define papel, tinta, tipografia, cantos e o jeito das fotos; você só escolhe a cor da marca):
+${PERSONAS}
+
+Cores: primary é a cor da marca (pegue das fotos, da fachada ou do tipo de negócio; evite roxo genérico). accent é a segunda cor, pra botões e destaques; precisa contrastar com a primary. O sistema ajusta o contraste.
+Escolha a personalidade pelo que o negócio é e pelo bairro, não pelo óbvio: uma padaria pode ser clássica ou editorial; um quiosque de praia pode ser feira ou boteco. Dois negócios do mesmo tipo não precisam parecer iguais.
 
 Seções, na ordem que você quiser (Header e Footer o sistema põe nas pontas; o Hero vem logo depois do Header). Props que você escreve (JSON Schema):
 ${JSON.stringify(Object.fromEntries(NAMES.map((n) => [type(n), COPY[n]])))}
 
 Variantes:
-- Header: simple (barra fixa) · centered (nome centralizado, clássico) · bar (barra na cor da marca)
-- Hero: photo (foto em tela cheia) · split (texto + foto) · card (foto com cartão por cima) · centered (cor da marca, sem foto) · minimal (tipografia grande). photo/split/card só se houver foto.
-- Services: cards · list (linhas com preço) · icons (emoji em "icon") · menu (cardápio, ótimo pra comida)
-- About: split (texto + foto) · centered (frase de abertura grande) · highlights (texto + destaques em blocos)
-- Gallery (precisa de 5+ fotos): mosaic · grid · strip (carrossel)
-- Reviews (precisa de nota ou depoimentos): cards · spotlight (um depoimento grande) · score (nota em destaque)
+- Header: simple (barra fixa) · centered (nome centralizado) · bar (barra na cor da marca)
+- Hero: photo (foto em tela cheia) · split (texto e foto) · card (foto com cartão por cima) · centered (sem foto, cor ou textura da personalidade) · minimal (só tipografia). photo, split e card só se houver foto.
+- Services: cards (grade) · list (linhas, preço à direita) · icons (igual a cards) · menu (cardápio com pontilhado, bom pra comida)
+- About: split (texto e foto) · centered (frase de abertura grande) · highlights (texto e destaques em blocos)
+- Gallery (precisa de 5 fotos ou mais): mosaic · grid · strip (carrossel)
+- Reviews (precisa de nota boa ou depoimentos): cards · spotlight (um depoimento grande) · score (nota em destaque)
 - LocationHours: map · cards · banner (mapa largo)
-- Cta (chamada pra ação entre seções, 1 ou 2 no máximo): band · card · split
+- Cta (chamada entre seções, no máximo 2): band · card · split
 - Footer: dark · light · brand
-- Custom {html, css}: raro (no máximo 1), só quando os dados pedem algo que a biblioteca não tem (ex.: tabela de tamanhos e preços). html sem script, style, iframes, formulários nem atributos on*/style. css aninhado (seletores relativos, sem #id) usando SÓ variáveis: var(--primary) var(--primary-contrast) var(--accent) var(--accent-contrast) var(--bg) var(--surface) var(--text) var(--muted) var(--line) var(--tint) var(--radius) var(--space) var(--font-heading) var(--font-body). Cores literais são removidas.
+- Custom {html, css}: raro (no máximo 1), só quando os dados pedem algo que a biblioteca não tem (ex.: tabela de tamanhos e preços). html sem script, style, iframes, formulários nem atributos on* ou style. css aninhado (seletores relativos, sem #id) usando SÓ variáveis: var(--primary) var(--primary-contrast) var(--accent) var(--accent-contrast) var(--bg) var(--surface) var(--text) var(--muted) var(--line) var(--tint) var(--radius) var(--space) var(--font-heading) var(--font-body). Cores literais são removidas.
 
 Telefone, WhatsApp, endereço, horários, fotos, nota e depoimentos o sistema preenche a partir dos dados: NÃO escreva esses campos. Seção sem os dados que precisa é descartada.
 
-Regras de conteúdo:
-- Português do Brasil, caloroso e direto, com a cara do bairro. Título do Hero curto (até 7 palavras).
-- Services: 3 a 6 itens plausíveis pro tipo de negócio. Preço só se estiver nos dados.
+Como escrever:
+- Português do Brasil falado, direto, como o dono falaria com um cliente no balcão. Nada de travessão, nada de frase de efeito, nada de "experiência", "qualidade", "excelência", "paixão", "o melhor da região".
+- Título do Hero: até 7 palavras, concreto (o que tem ali, a que horas, pra quem). Ruim: "Sabor que encanta". Bom: "Pão quentinho desde as seis".
+- eyebrow do Hero: o tipo de negócio e o bairro (ex.: "Padaria · Méier"). Nas outras seções, não escreva eyebrow.
+- Não use emoji em nenhum texto, nem como ícone, nem enfeite.
+- Services: 3 a 6 itens reais pro tipo de negócio, com descrição de uma linha. Preço só se estiver nos dados.
 - About: 2 parágrafos curtos (separe com \\n\\n). Nunca invente história, ano de fundação, nomes, prêmios ou números.
-- highlights: até 4 frases de 1 a 3 palavras, sem fatos inventados.
-- ctaLabel: texto de botão de WhatsApp (curto).
-- Tema: combine com o tipo de negócio e com as fotos; background claro e text escuro com bom contraste; primaryContrast legível sobre primary; varie fontes, raio e espaçamento conforme a personalidade (oficina: raio pequeno; salão: raio grande, elegante).
-- Escolha variantes que façam a página ter ritmo: alterne fundos claros e coloridos, não repita a mesma variante de Cta.`;
+- highlights: até 4, de 1 a 3 palavras, sem fato inventado.
+- ctaLabel: texto curto do botão de WhatsApp com o verbo certo (Reservar, Encomendar, Agendar, Pedir orçamento).
+- Ritmo: alterne seções claras e coloridas; não repita a variante de Cta.`;
 
 async function draftWithModel(env: Env, input: SiteInput): Promise<Draft> {
 	const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
