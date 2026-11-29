@@ -1,4 +1,5 @@
 import { RatingLine, trusted } from "../ui.tsx";
+import { isSafeText } from "../safe.ts";
 
 /** @titleBy author */
 export interface Quote {
@@ -75,7 +76,8 @@ const Stars = ({ rating }: { rating: number }) => {
  * cards / score (rating beside a column of quotes) · spotlight (one quote at display size, then the rest).
  * A low or thin rating (below 4,0, or under 10 reviews) is left out; with no quotes either, the section doesn't render.
  */
-export default function Reviews({ variant = "cards", title = "Avaliações", rating: raw, reviews, mapsUrl, quotes = [] }: Props) {
+export default function Reviews({ variant = "cards", title = "Avaliações", rating: raw, reviews, mapsUrl, quotes: all = [] }: Props) {
+	const quotes = all.filter((q) => isSafeText(q.text) && isSafeText(q.author)); // pages stored before the filter, too
 	const rating = trusted(raw, reviews) ? raw : undefined;
 	if (!rating && !quotes.length) return "";
 	const line = <RatingLine rating={rating} reviews={reviews} href={mapsUrl} />;

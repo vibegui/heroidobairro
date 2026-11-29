@@ -11,6 +11,7 @@ import { formatAddress, groupHours } from "./hours.ts";
 import { normalizeTheme, type Page, renderPage } from "./render.ts";
 import type { SiteContent } from "../sitecheck.ts";
 import { trusted } from "./ui.tsx";
+import { isSafeText } from "./safe.ts";
 
 /** What we know about the place. A places.ts Business fits; the rest is optional extra data. */
 export interface SiteInput extends Omit<Business, "distanceM"> {
@@ -150,7 +151,7 @@ function facts(b: SiteInput) {
 		reviews: b.reviews,
 		hours: grouped.length ? grouped : undefined,
 		photos,
-		quotes: b.quotes?.filter((q) => q?.text?.trim()).slice(0, 6),
+		quotes: b.quotes?.filter((q) => q?.text?.trim() && isSafeText(q.text) && isSafeText(q.author)).slice(0, 6),
 		logo: undefined as string | undefined,
 	};
 }
