@@ -175,10 +175,10 @@ const CSS = String.raw`*{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:var(--page);color-scheme:dark}
 body{min-height:100svh;display:grid;place-items:center;align-content:center;gap:18px;padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-x:hidden}
 :root{--holo:repeating-linear-gradient(125deg,oklch(.76 .18 25/.58) 0%,oklch(.88 .15 88/.58) 8%,oklch(.85 .17 145/.58) 16%,oklch(.85 .13 195/.58) 24%,oklch(.72 .16 265/.58) 32%,oklch(.76 .2 320/.58) 40%,oklch(.76 .18 25/.58) 48%)}
-.stage{position:relative;perspective:1100px;width:min(92vw,440px,calc((100svh - 84px)*5/7));min-width:250px;touch-action:none}
-.holo-card{--mx:50%;--my:50%;--posx:50%;--posy:50%;--active:0;--rx:0deg;--ry:0deg;--r:clamp(20px,5vw,30px);position:relative;display:block;width:100%;aspect-ratio:5/7;border-radius:var(--r);padding:3px;transform-style:preserve-3d;transform:rotateX(var(--rx)) rotateY(var(--ry));will-change:transform;background:var(--frame);background-size:260% 260%;background-position:var(--posx) var(--posy);box-shadow:0 45px 90px -34px oklch(.04 .02 345/.85),0 14px 34px -18px oklch(.04 .02 345/.55);color:var(--ink)}
-.face{position:relative;display:grid;grid-template-rows:minmax(0,52%) minmax(0,1fr);height:100%;overflow:hidden;border-radius:calc(var(--r) - 3px);background:radial-gradient(120% 85% at 28% 0%,white 0 18%,transparent 58%),linear-gradient(155deg,color-mix(in oklch,var(--soft) 42%,var(--paper)),var(--soft))}
-.livre .face{grid-template-rows:minmax(0,1fr)}
+.stage{--w:min(92vw,440px,calc((100svh - 84px)*5/7));position:relative;perspective:1100px;width:var(--w);min-width:250px;touch-action:none}
+.holo-card{--mx:50%;--my:50%;--posx:50%;--posy:50%;--active:0;--rx:0deg;--ry:0deg;--r:clamp(20px,5vw,30px);position:relative;display:grid;width:100%;min-height:max(calc(var(--w)*1.4),min(calc(100svh - 84px),calc(var(--w)*1.78)));border-radius:var(--r);padding:3px;transform-style:preserve-3d;transform:rotateX(var(--rx)) rotateY(var(--ry));will-change:transform;background:var(--frame);background-size:260% 260%;background-position:var(--posx) var(--posy);box-shadow:0 45px 90px -34px oklch(.04 .02 345/.85),0 14px 34px -18px oklch(.04 .02 345/.55);color:var(--ink)}
+.face{position:relative;display:grid;grid-template-rows:minmax(calc(var(--w)*.62),1fr) auto;overflow:hidden;border-radius:calc(var(--r) - 3px);background:radial-gradient(120% 85% at 28% 0%,white 0 18%,transparent 58%),linear-gradient(155deg,color-mix(in oklch,var(--soft) 42%,var(--paper)),var(--soft))}
+.livre .face{grid-template-rows:1fr;align-content:center}
 .face::before{content:"";position:absolute;inset:52% 0 0;z-index:1;pointer-events:none;opacity:.32;background-image:radial-gradient(circle,color-mix(in oklch,var(--accent) 70%,white) 0 1px,transparent 1.5px),radial-gradient(circle,color-mix(in oklch,var(--accent) 45%,transparent) 0 2px,transparent 2.5px);background-position:0 0,17px 11px;background-size:37px 43px,53px 61px}
 .livre .face::before{inset:0}
 .photo{position:relative;margin:clamp(10px,3vw,14px) clamp(10px,3vw,14px) 0;overflow:hidden;border-radius:clamp(14px,3vw,20px);background:var(--art);isolation:isolate;display:grid;place-items:center}
@@ -222,7 +222,7 @@ h1{margin:0;font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif;font-si
 @media (hover:none){.photo-foil,.sparkle{animation:idle 7s ease-in-out infinite}}
 @keyframes idle{0%,100%{background-position:35% 45%}50%{background-position:70% 58%}}
 @media (prefers-reduced-motion:reduce){.holo-card{transform:none!important}.photo-foil,.sparkle,.snow,.cover{animation:none}.glare,.lines{display:none}}
-@media print{html,body{background:white}body{display:block;padding:0}.stage{width:120mm;margin:10mm auto}.holo-card{transform:none!important;box-shadow:none}.cover,.actions,.motion,.hint,.snow,.glare,.lines{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`;
+@media print{html,body{background:white}body{display:block;padding:0}.stage{--w:120mm;width:120mm;margin:10mm auto}.holo-card{transform:none!important;box-shadow:none}.cover,.actions,.motion,.hint,.snow,.glare,.lines{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`;
 
 // From holocard's INTERACTION_SCRIPT: eased tilt (rAF, no overshoot), light follows the tilt, fine pointer
 // hovers, touch drags, deviceorientation relative to how the phone was held when it started, permission
@@ -320,7 +320,7 @@ export function holoOgHtml(card: Omit<Card, "preview">, photo?: string): string 
 ${CSS}
 html,body{width:1200px;height:630px;overflow:hidden}
 body{display:flex;align-items:center;justify-content:flex-start;gap:64px;padding:0 90px}
-.stage{width:340px;min-width:0;flex:none;touch-action:auto}
+.stage{--w:340px;width:340px;min-width:0;flex:none;touch-action:auto}
 .side{color:white;max-width:620px}
 .side p{margin:0;font-size:28px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
 .side h2{margin:14px 0 26px;font:780 76px/1 ui-rounded,system-ui,sans-serif;letter-spacing:-.035em;text-wrap:balance}
