@@ -195,7 +195,7 @@ function slideHtml(sl: Slide): string {
 		case "two-column":
 			return `${eyebrow}<h2>${esc(sl.heading)}</h2><div class="cols">${[sl.left, sl.right].map((c) => `<div class="card"><h3>${esc(c.title)}</h3><p>${esc(c.text)}</p></div>`).join("")}</div>`;
 		case "kpis":
-			return `${eyebrow}<h2>${esc(sl.heading)}</h2><div class="cols">${sl.kpis.map((k) => `<div class="card kpi"><p class="value">${esc(k.value)}</p><p>${esc(k.label)}</p></div>`).join("")}</div>`;
+			return `${eyebrow}<h2>${esc(sl.heading)}</h2><div class="cols kpis">${sl.kpis.map((k) => `<div class="card kpi"><p class="value">${esc(k.value)}</p><p>${esc(k.label)}</p></div>`).join("")}</div>`;
 		case "timeline":
 			return `${eyebrow}<h2>${esc(sl.heading)}</h2><ol class="cols steps">${sl.steps.map((st) => `<li>${opt(st.label, (v) => `<p class="label">${v}</p>`)}<h3>${esc(st.title)}</h3>${opt(st.description, (v) => `<p>${v}</p>`)}</li>`).join("")}</ol>`;
 		case "quote":
@@ -215,7 +215,7 @@ const PALETTES: Record<Deck["theme"], string> = {
 // One unit --u: 1/100 of the 16:9 canvas width (container units), so the canvas scales like a picture. Phones in
 // portrait get a full-height slide and a bigger unit instead (the 16:9 canvas would be a strip of 7px text).
 const CSS = `*{box-sizing:border-box}html{scroll-snap-type:y mandatory;background:var(--bg)}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;counter-reset:slide}
-.slide{height:100vh;height:100svh;scroll-snap-align:start;scroll-snap-stop:always;display:grid;place-items:center;overflow:hidden}
+.slide{min-height:100vh;min-height:100svh;scroll-snap-align:start;scroll-snap-stop:always;display:grid;place-items:center;overflow:hidden}
 .canvas{position:relative;width:min(100vw,177.78vh);width:min(100vw,177.78svh);aspect-ratio:16/9;container-type:inline-size;padding:6.5cqw 7.8cqw;display:flex;flex-direction:column;justify-content:center;--u:1cqw;counter-increment:slide;background:radial-gradient(60% 70% at 92% -10%,color-mix(in srgb,var(--hi) 16%,transparent),transparent 70%),var(--bg)}
 .canvas::after{content:counter(slide);position:absolute;right:3cqw;bottom:2.4cqw;font-size:calc(var(--u)*1.1);color:var(--muted)}
 h1,h2,h3,p,ul,ol,blockquote,figure{margin:0}
@@ -241,7 +241,7 @@ blockquote{font-size:calc(var(--u)*3.6);line-height:1.25;font-weight:600;letter-
 figcaption{margin-top:calc(var(--u)*2.4);font-size:calc(var(--u)*1.8);color:var(--muted)}
 .hint{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);margin:0;padding:6px 14px;border-radius:99px;background:#ffd400;color:#111;font:700 13px system-ui,sans-serif;z-index:9;white-space:nowrap}
 .hint a{color:inherit}
-@media (orientation:portrait) and (max-width:820px){.canvas{width:100vw;height:100%;aspect-ratio:auto;padding:12vw 7vw 16vw;--u:2.3vw;container-type:normal}h1{font-size:calc(var(--u)*5.2)}h2{font-size:calc(var(--u)*3.6)}p,li{font-size:calc(var(--u)*2.15)}.cols{flex-direction:column;gap:calc(var(--u)*1.6)}.kpi .value{font-size:calc(var(--u)*4.4)}}
+@media (orientation:portrait) and (max-width:820px){.canvas{width:100vw;min-height:100vh;min-height:100svh;aspect-ratio:auto;padding:12vw 7vw 16vw;--u:2.3vw;container-type:normal}.kpis{display:grid;grid-template-columns:1fr 1fr}.kpi .value{font-size:calc(var(--u)*3.6)}.kpis .card{padding:calc(var(--u)*1.8)}.kpis .card p:not(.value){font-size:calc(var(--u)*1.85);line-height:1.3}.slide{scroll-snap-stop:normal}h1{font-size:calc(var(--u)*5.2)}h2{font-size:calc(var(--u)*3.6)}p,li{font-size:calc(var(--u)*2.15)}.cols{flex-direction:column;gap:calc(var(--u)*1.6)}}
 @media print{@page{size:1600px 900px;margin:0}html{scroll-snap-type:none}.slide{height:900px;width:1600px;break-after:page}.canvas{width:1600px;height:900px}.hint{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`;
 
 export function renderDeck(deck: Deck): string {
