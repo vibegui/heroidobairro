@@ -101,7 +101,7 @@ const LANDING_PHOTOS = 8;
 /** The profile as the landing's facts and photos, or what to tell the hero when it can't be read. */
 export async function instagramInput(env: Env, handle: string, base: SiteInput): Promise<SiteInput | string> {
 	const ask = "Me conta em poucas palavras o que ele faz (serviços, onde atende, preço, contato) que eu monto a página com isso. (Nenhum crédito foi gasto.)";
-	const p = await instagramProfile(env, handle, LANDING_PHOTOS);
+	const p = await instagramProfile(env, handle, LANDING_PHOTOS, 55); // runs in the queue consumer: no 30s cap
 	if (!p) return `Não consegui ler o Instagram @${handle} agora 😕 (não achei o perfil ou o Instagram não respondeu). ${ask}`;
 	if (p.private) return `O Instagram @${handle} é fechado (privado), então não consigo ver o que tem lá 🔒 ${ask}`;
 	if (!p.bio && !p.captions?.length && !p.postImages?.length) return `O Instagram @${handle} tá vazio pra mim (sem bio nem posts) 😕 ${ask}`;
