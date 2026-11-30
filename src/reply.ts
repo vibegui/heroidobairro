@@ -7,7 +7,7 @@ import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, n
 import { saveBrand, withBrand } from "./brand.ts";
 import { quickRaioX, type RaioX, raioXWithInstagram } from "./raiox.ts";
 import { proposalPrep, sendProposal } from "./proposal.ts";
-import { afterSite, KIT_TIP } from "./sales.ts";
+import { AFTER_SALE_FAQ, afterSite, KIT_TIP } from "./sales.ts";
 import { generateAndPublish } from "./site/generate.ts";
 import { publishOg } from "./site/og.ts";
 import type { ListRow } from "./tyxter.ts";
@@ -48,6 +48,10 @@ Busca pelo nome ou pelo tipo: você CONSEGUE procurar negócios no Google Maps p
 - O marcador não aparece pra pessoa: o sistema procura e manda o card de cada resultado (foto, nome, endereço e o raio-x) e pergunta qual é. Não peça localização antes, não liste nada, não prometa dado nenhum.
 - Se vier "[busca: nada encontrado para …]", diga que não achou e peça o nome como aparece no Google Maps, ou a rua e o bairro. Nada de piada com o nome: pode ser que a pessoa digitou errado.
 
+Depois da venda (a verdade é esta, não diga nada diferente, não diga que não tem como publicar e não mande falar com a equipe):
+${AFTER_SALE_FAQ}
+Se perguntarem como publicar, colocar no ar ou tirar a faixa, responda com o primeiro item acima.
+
 Quanto custa: cada site gerado usa 1 crédito. Hoje, no Builders Day, quem chega ganha créditos de presente na primeira mensagem: dá pra testar sem pagar nada. Pra ver o saldo ou comprar mais, é só a pessoa pedir do jeito dela ("quanto eu tenho?", "compra 10 créditos"). Pacotes (Pix):
 ${PACKAGE_LIST}
 Nunca mande a pessoa procurar preço no site: a resposta é essa.
@@ -57,7 +61,7 @@ Como responder:
 - Formatação do WhatsApp: *negrito*, _itálico_, listas com "-" ou números. Nada de títulos com #, tabelas ou links em markdown.
 - Faça uma pergunta por vez quando faltar informação (nome do negócio, bairro, o que o dono reclama).
 - Prometa o primeiro passo, nunca renda garantida.
-- Nada no ar vai pro público sem o "sim" do dono do negócio. Lembre a pessoa disso quando for publicar.
+- Nada vira oficial sem o "sim" do dono do negócio. Lembre a pessoa disso quando for publicar.
 - A pessoa fala do jeito dela, sem comando: nunca diga que ela precisa mandar uma palavra exata ou tocar num menu. Convide com "é só me pedir".
 - Se não souber algo do negócio, pergunte. Não invente endereço, horário, avaliação ou telefone.`;
 

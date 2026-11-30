@@ -18,3 +18,7 @@ APIFY_API_TOKEN=
 # Optional: Cloudflare cost in the admin Status tab (Account Analytics + Zone Analytics read)
 CF_ANALYTICS_TOKEN=
 FIRECRAWL_API_KEY=
+
+# Optional: owners' own domains (Cloudflare for SaaS custom hostnames, src/domains.ts).
+# API token with Zone → SSL and Certificates → Edit on heroidobairro.com.br. CF_ZONE_ID is a var in wrangler.jsonc.
+CF_SAAS_TOKEN=

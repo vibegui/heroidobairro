@@ -6,7 +6,7 @@ import { ROUTER_MODEL, routed } from "../src/router.ts";
 import { afterSite } from "../src/sales.ts";
 import { editsLeft } from "../src/site/edit.ts";
 import { generateAndPublish } from "../src/site/generate.ts";
-import { fakeD1 } from "./helpers.ts";
+import { fakeD1, fakeR2 } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -15,20 +15,6 @@ afterEach(() => {
 
 const C = "+5521999990000";
 const biz = { name: "Padaria Estrela", category: "Padaria", phone: "(21) 99999-0000", address: "R. A, 1 - Tijuca", rating: 4.6, reviews: 212 };
-
-/** Just enough of R2 over a Map. */
-function fakeR2() {
-	const store = new Map<string, string>();
-	const obj = (k: string) => ({ json: async () => JSON.parse(store.get(k)!), text: async () => store.get(k)! });
-	return {
-		store,
-		head: async (k: string) => (store.has(k) ? {} : null),
-		get: async (k: string) => (store.has(k) ? obj(k) : null),
-		put: async (k: string, body: string) => void store.set(k, String(body)),
-		delete: async (k: string) => void store.delete(k),
-		list: async ({ prefix }: { prefix: string }) => ({ objects: [...store.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })) }),
-	};
-}
 
 async function setup() {
 	const DB = fakeD1();

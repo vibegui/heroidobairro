@@ -730,7 +730,7 @@ export async function generatePage(env: Env, input: SiteInput): Promise<{ page: 
 // ---- storage + publish
 export const SITE_DOMAIN = "heroidobairro.com.br";
 /** Subdomains that are never a site. */
-export const RESERVED = new Set(["www", "app", "api", "admin", "mail", "mcp", "dev"]);
+export const RESERVED = new Set(["www", "app", "api", "admin", "mail", "mcp", "dev", "sites"]);
 
 export const slugify = (s: string) =>
 	s

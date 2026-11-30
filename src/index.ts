@@ -3,6 +3,8 @@ import { mcpAuthorized } from "./auth.ts";
 import { creditsCommand, grantPromo, notify, onPaymentPaid, reconcilePending } from "./credits.ts";
 import { type Env, ensureSchema, firstDelivery, getConversation, rememberWaId, saveMessage, setName } from "./db.ts";
 import { dev } from "./dev.ts";
+import { checkPendingDomains, domainCommand, hostSlug } from "./domains.ts";
+import { sendFollowups } from "./followup.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { makeDeckFromDocument } from "./make.ts";
 import { handleMcp } from "./mcp.ts";
@@ -20,7 +22,8 @@ const app = new Hono<{ Bindings: Env }>();
 // Generated sites: <slug>.heroidobairro.com.br (needs the wildcard route), or /s/<slug> on any host.
 const SITE_HOST = new RegExp(`^([a-z0-9-]+)\\.${SITE_DOMAIN.replaceAll(".", "\\.")}$`);
 app.use("*", async (c, next) => {
-	const slug = SITE_HOST.exec(new URL(c.req.url).hostname)?.[1];
+	const host = new URL(c.req.url).hostname;
+	const slug = SITE_HOST.exec(host)?.[1] ?? (isCustomHost(host) ? await hostSlug(c.env, host) : null);
 	if (!slug || RESERVED.has(slug)) return next();
 	if (c.req.path.startsWith("/m/")) return next(); // brand images, on every host
 	if (c.req.path === "/") return serveSite(c.env, slug);
@@ -28,6 +31,9 @@ app.use("*", async (c, next) => {
 	const proposal = /^\/p\/([^/]+)$/.exec(c.req.path)?.[1];
 	return proposal ? serveProposal(c.env, slug, proposal) : notFound();
 });
+
+/** An owner's own domain reaching us through Cloudflare for SaaS (src/domains.ts): not ours, not workers.dev/local. */
+const isCustomHost = (host: string) => host.includes(".") && host !== SITE_DOMAIN && !host.endsWith(`.${SITE_DOMAIN}`) && !host.endsWith(".workers.dev") && !/^[\d.]+$/.test(host);
 app.get("/s/:slug", (c) => serveSite(c.env, c.req.param("slug")));
 app.get("/s/:slug/og.jpg", (c) => serveOg(c.env, c.req.param("slug")));
 app.get("/s/:slug/p/:file", (c) => serveProposal(c.env, c.req.param("slug"), c.req.param("file")));
@@ -278,7 +284,7 @@ async function work(env: Env, job: Job) {
 		}
 		// "saldo", "comprar 10", "kit", "ele disse: …", "fechei 300", "proposta"…: answered here (src/credits.ts,
 		// src/sales.ts, src/proposal.ts), the agent never sees them.
-		const answer = (await creditsCommand(env, contact, text)) ?? (await salesCommand(env, contact, text));
+		const answer = (await creditsCommand(env, contact, text)) ?? (await salesCommand(env, contact, text)) ?? (await domainCommand(env, contact, text));
 		if (answer) return await notify(env, contact, answer);
 		if (await proposalCommand(env, contact, text, outbox(env, contact).send)) return;
 		await respond(env, contact, text, job.messageId);
@@ -373,9 +379,18 @@ app.all("/mcp", async (c) => {
 
 export default {
 	fetch: app.fetch,
-	/** Every minute: credit Pix payments whose payment.paid never arrived. */
+	/** Every minute: credit Pix payments whose payment.paid never arrived, tell heroes their domain is live, the ~20h nudge. */
 	async scheduled(_e: ScheduledController, env: Env, ctx: ExecutionContext) {
-		ctx.waitUntil(ensureSchema(env.DB).then(() => reconcilePending(env)).then((done) => Promise.all(done.map((d) => notify(env, d.contact, d.text)))));
+		const run = (name: string, job: () => Promise<unknown>) => job().catch((err) => console.error("cron job failed", { name, err: String(err) }));
+		ctx.waitUntil(
+			ensureSchema(env.DB).then(() =>
+				Promise.all([
+					run("payments", async () => Promise.all((await reconcilePending(env)).map((d) => notify(env, d.contact, d.text)))),
+					run("domains", async () => Promise.all((await checkPendingDomains(env)).map((d) => notify(env, d.contact, d.text)))),
+					run("followups", () => sendFollowups(env)),
+				]),
+			),
+		);
 	},
 	/** REPLIES: one inbound message per batch (max_batch_size 1), acked whatever happens (max_retries 0). */
 	async queue(batch: MessageBatch<Job>, env: Env) {

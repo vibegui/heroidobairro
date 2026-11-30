@@ -125,6 +125,19 @@ export async function editSite(env: Env, slug: string, feedback: string): Promis
 	return { changed: true, changes };
 }
 
+/**
+ * The hero said "fechei": the site goes official (no "não oficial" ribbon, no noindex). Same page otherwise.
+ * False when it was official already.
+ */
+export async function makeOfficial(env: Env, slug: string): Promise<boolean> {
+	if (!env.SITES) throw new Error("R2 binding SITES missing");
+	const page = await readJson<Page>(env, siteKey(slug, "pages-home.json"));
+	if (!page) throw new Error(`site ${slug} not found`);
+	if (!page.seo.noIndexing) return false;
+	await publish(env, slug, { ...page, seo: { ...page.seo, noIndexing: false } }, "official");
+	return true;
+}
+
 /** Restores the version before the last edit. False when there is nothing to undo. */
 export async function undoSite(env: Env, slug: string): Promise<boolean> {
 	if (!env.SITES) throw new Error("R2 binding SITES missing");
