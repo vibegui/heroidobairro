@@ -26,7 +26,7 @@ export interface Card {
 	/** Absolute URL of the hero's photo (sites/<slug>/photo.jpg); none → the preset's art. */
 	photo?: string;
 	preview: boolean;
-	/** The page's own URL (WhatsApp share button) and og:image. */
+	/** The page's own URL (og:url) and og:image. */
 	url?: string;
 	image?: string;
 }
@@ -175,14 +175,15 @@ const CSS = String.raw`*{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:var(--page);color-scheme:dark}
 body{min-height:100svh;display:grid;place-items:center;align-content:center;gap:18px;padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-x:hidden}
 :root{--holo:repeating-linear-gradient(125deg,oklch(.76 .18 25/.58) 0%,oklch(.88 .15 88/.58) 8%,oklch(.85 .17 145/.58) 16%,oklch(.85 .13 195/.58) 24%,oklch(.72 .16 265/.58) 32%,oklch(.76 .2 320/.58) 40%,oklch(.76 .18 25/.58) 48%)}
-.stage{position:relative;perspective:1100px;width:min(92vw,440px,calc((100svh - 120px)*5/7));min-width:250px;touch-action:none}
+.stage{position:relative;perspective:1100px;width:min(92vw,440px,calc((100svh - 84px)*5/7));min-width:250px;touch-action:none}
 .holo-card{--mx:50%;--my:50%;--posx:50%;--posy:50%;--active:0;--rx:0deg;--ry:0deg;--r:clamp(20px,5vw,30px);position:relative;display:block;width:100%;aspect-ratio:5/7;border-radius:var(--r);padding:3px;transform-style:preserve-3d;transform:rotateX(var(--rx)) rotateY(var(--ry));will-change:transform;background:var(--frame);background-size:260% 260%;background-position:var(--posx) var(--posy);box-shadow:0 45px 90px -34px oklch(.04 .02 345/.85),0 14px 34px -18px oklch(.04 .02 345/.55);color:var(--ink)}
 .face{position:relative;display:grid;grid-template-rows:minmax(0,52%) minmax(0,1fr);height:100%;overflow:hidden;border-radius:calc(var(--r) - 3px);background:radial-gradient(120% 85% at 28% 0%,white 0 18%,transparent 58%),linear-gradient(155deg,color-mix(in oklch,var(--soft) 42%,var(--paper)),var(--soft))}
 .livre .face{grid-template-rows:minmax(0,1fr)}
 .face::before{content:"";position:absolute;inset:52% 0 0;z-index:1;pointer-events:none;opacity:.32;background-image:radial-gradient(circle,color-mix(in oklch,var(--accent) 70%,white) 0 1px,transparent 1.5px),radial-gradient(circle,color-mix(in oklch,var(--accent) 45%,transparent) 0 2px,transparent 2.5px);background-position:0 0,17px 11px;background-size:37px 43px,53px 61px}
 .livre .face::before{inset:0}
 .photo{position:relative;margin:clamp(10px,3vw,14px) clamp(10px,3vw,14px) 0;overflow:hidden;border-radius:clamp(14px,3vw,20px);background:var(--art);isolation:isolate;display:grid;place-items:center}
-.photo img{width:100%;height:100%;display:block;object-fit:cover}
+.photo img{position:absolute;inset:0;z-index:1;width:100%;height:100%;display:block;object-fit:contain}
+.photo img.fill{position:absolute;inset:-12%;z-index:0;width:124%;height:124%;object-fit:cover;filter:blur(18px) saturate(1.2);opacity:.85}
 .glyph{font-size:clamp(4rem,22vw,8rem);line-height:1;color:oklch(.97 .05 90);text-shadow:0 0 30px oklch(.9 .12 90/.8)}
 .copy{position:relative;z-index:4;display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:clamp(16px,5vw,26px)}
 .livre .copy{justify-content:center;text-align:center;align-items:center}
@@ -213,9 +214,10 @@ h1{margin:0;font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif;font-si
 .motion{display:none;margin:0;padding:9px 14px;border:1px solid oklch(1 0 0/.6);border-radius:12px;background:oklch(.15 .02 345/.75);color:white;font:inherit;font-size:.85rem;font-weight:700}
 .motion.show{display:block}
 .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
-.share{display:inline-flex;align-items:center;min-height:42px;padding:10px 16px;border-radius:12px;background:#25d366;color:#06301a;font-weight:750;font-size:.95rem;text-decoration:none}
-.hint{margin:0;padding:6px 14px;border-radius:12px;background:#ffd400;color:#111;font:700 13px system-ui,sans-serif}
-.hint a{color:inherit}
+.hint{margin:0;font:600 11px/1 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:oklch(1 0 0/.55)}
+.hint a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:inherit;text-decoration:none}
+.hint a:hover,.hint a:focus-visible{color:white}
+.hint b{font-weight:800;color:oklch(1 0 0/.8)}
 @media (pointer:coarse){.foil,.lines,.glare,.photo-foil,.sparkle{mix-blend-mode:normal}.lines{opacity:calc(var(--active)*.14)}.photo-foil{opacity:calc(.12 + var(--active)*.32)}}
 @media (hover:none){.photo-foil,.sparkle{animation:idle 7s ease-in-out infinite}}
 @keyframes idle{0%,100%{background-position:35% 45%}50%{background-position:70% 58%}}
@@ -262,7 +264,7 @@ function blockHtml(b: Block): string {
 /** The card itself (no page): the og card reuses it with fixed light variables. */
 export function cardMarkup(card: Omit<Card, "preview">, style = ""): string {
 	const look = LOOK[card.preset];
-	const art = card.photo ? `<img src="${esc(card.photo)}" alt="">` : `<span class="glyph" aria-hidden="true">${look.glyph}</span>`;
+	const art = card.photo ? `<img class="fill" src="${esc(card.photo)}" alt="" aria-hidden="true"><img src="${esc(card.photo)}" alt="">` : `<span class="glyph" aria-hidden="true">${look.glyph}</span>`;
 	return `<div class="holo-card${card.layout === "livre" ? " livre" : ""}" style="${look.vars}${style}" role="img" aria-label="${esc([card.occasion, card.title, card.message].filter(Boolean).join(". "))}">
 <div class="face">
 ${card.layout === "foto" ? `<div class="photo">${art}<span class="photo-foil" aria-hidden="true"></span><span class="sparkle" aria-hidden="true"></span></div>` : ""}
@@ -281,7 +283,6 @@ ${card.from ? `<p class="from">${esc(card.from)}</p>` : ""}
 export function renderCard(card: Card): string {
 	const look = LOOK[card.preset];
 	const description = [card.to && `Para ${card.to}`, card.message].filter(Boolean).join(". ").slice(0, 180);
-	const share = card.url ? `<a class="share" href="https://wa.me/?text=${encodeURIComponent(`${card.title} ✨ ${card.url}`)}">Mandar no WhatsApp</a>` : "";
 	return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -302,7 +303,7 @@ ${cardMarkup(card)}
 <button class="cover" type="button" aria-label="Abrir o cartão"><strong>Tem um cartão pra você</strong><small>Toque pra abrir ✦</small></button>
 </main>
 <button class="motion" type="button">Ativar movimento</button>
-<div class="actions">${share}${card.preview ? `<p class="hint">Prévia · feita no <a href="https://${SITE_DOMAIN}">Herói do Bairro</a></p>` : ""}</div>
+${card.preview ? `<footer class="actions"><p class="hint"><a href="https://${SITE_DOMAIN}">Prévia · feito no&nbsp;<b>Herói do Bairro</b></a></p></footer>` : ""}
 <noscript><style>.cover{display:none}</style></noscript>
 <script>${JS}</script>
 </body>
