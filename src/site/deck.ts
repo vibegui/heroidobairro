@@ -30,6 +30,8 @@ export interface Deck {
 	accent: string;
 	slides: Slide[];
 	preview: boolean;
+	/** og:image (the first slide as a card, og.ts). */
+	image?: string;
 }
 
 const MAX_SLIDES = 16;
@@ -163,9 +165,10 @@ export async function publishDeck(env: Env, src: DeckSource, opts: { contact?: s
 	const charge = opts.contact ? `deck:${crypto.randomUUID().slice(0, 8)}` : undefined;
 	if (opts.contact) await spend(env.DB, opts.contact, charge!);
 	try {
-		const deck: Deck = { ...(await generateDeck(env, src)), preview: true };
-		let slug = opts.slug ? slugify(opts.slug) : slugify(deck.title).slice(0, 50).replace(/-+$/, "") || "slides";
+		const made = await generateDeck(env, src);
+		let slug = opts.slug ? slugify(opts.slug) : slugify(made.title).slice(0, 50).replace(/-+$/, "") || "slides";
 		if (!opts.slug && (RESERVED.has(slug) || (await env.SITES.head(`sites/${slug}/index.html`)))) slug = `${slug}-${crypto.randomUUID().slice(0, 4)}`;
+		const deck: Deck = { ...made, preview: true, image: `${siteBase(slug, opts.origin)}/og.jpg` };
 		const meta = { customMetadata: { preview: "1", source: "deck" } };
 		await Promise.all([
 			env.SITES.put(`sites/${slug}/deck.json`, JSON.stringify(deck, null, 2), { httpMetadata: { contentType: "application/json" }, ...meta }),
@@ -253,6 +256,7 @@ export function renderDeck(deck: Deck): string {
 <title>${esc(deck.title)}</title>
 ${deck.preview ? '<meta name="robots" content="noindex,nofollow">\n' : ""}<meta property="og:type" content="website">
 <meta property="og:title" content="${esc(deck.title)}">
+${deck.image ? `<meta property="og:image" content="${esc(deck.image)}">\n<meta name="twitter:card" content="summary_large_image">\n` : ""}
 <meta name="theme-color" content="${deck.theme === "vibrante" ? deck.accent : deck.theme === "escuro" ? "#0f0f13" : "#f7f7f9"}">
 <style>:root{--accent:${deck.accent};${PALETTES[deck.theme]};color-scheme:${deck.theme === "claro" ? "light" : "dark"}}
 ${CSS}</style>
@@ -262,4 +266,9 @@ ${deck.slides.map((sl, i) => `<section class="slide" id="${i + 1}"><div class="c
 ${deck.preview ? `<p class="hint">Prévia · feita no <a href="https://${SITE_DOMAIN}">Herói do Bairro</a></p>` : ""}
 </body>
 </html>`;
+}
+
+/** The link-preview card for slides: the first slide alone, no selo (og.ts screenshots it at 1200×630). */
+export function deckOgHtml(deck: Deck): string {
+	return renderDeck({ ...deck, slides: deck.slides.slice(0, 1), preview: false, image: undefined }).replace("</style>", ".slide,.canvas{width:100vw;height:100vh;min-height:0;aspect-ratio:auto}.canvas::after{display:none}</style>");
 }

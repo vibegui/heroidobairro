@@ -93,6 +93,8 @@ ${f.photo ? `<img class="photo" src="${esc(f.photo)}" alt="" onerror="document.b
 </body></html>`;
 }
 
+import { type Deck, deckOgHtml } from "./deck.ts";
+
 /** HTML → JPEG with Browser Rendering. Undefined without the BROWSER binding. */
 export async function screenshot(env: Env, html: string): Promise<Uint8Array | undefined> {
 	if (!env.BROWSER) return;
@@ -116,10 +118,19 @@ export async function screenshot(env: Env, html: string): Promise<Uint8Array | u
  */
 export async function publishOg(env: Env, slug: string): Promise<Uint8Array | undefined> {
 	try {
+		if (!env.BROWSER) return;
 		const obj = await env.SITES?.get(`sites/${slug}/pages-home.json`);
-		if (!obj || !env.BROWSER) return;
-		const page = (await obj.json()) as Page;
-		const jpg = await screenshot(env, ogHtml(ogFacts(page, `${slug}.${SITE_DOMAIN}`), page.theme));
+		let html: string | undefined;
+		if (obj) {
+			const page = (await obj.json()) as Page;
+			html = ogHtml(ogFacts(page, `${slug}.${SITE_DOMAIN}`), page.theme);
+		} else {
+			// Slides (deck.ts): the card is the first slide.
+			const deck = await env.SITES?.get(`sites/${slug}/deck.json`);
+			if (deck) html = deckOgHtml((await deck.json()) as Deck);
+		}
+		if (!html) return;
+		const jpg = await screenshot(env, html);
 		if (jpg) await env.SITES!.put(ogKey(slug), jpg, { httpMetadata: { contentType: "image/jpeg" } });
 		return jpg;
 	} catch (err) {

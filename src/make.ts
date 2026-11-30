@@ -6,6 +6,7 @@ import type { Send, Who } from "./reply.ts";
 import { afterSite, KIT_TIP } from "./sales.ts";
 import { type DeckSource, publishDeck } from "./site/deck.ts";
 import { generateAndPublish, siteBase } from "./site/generate.ts";
+import { publishOg } from "./site/og.ts";
 import { downloadMedia } from "./tyxter.ts";
 
 const MAX_PDF_BYTES = 15_000_000;
@@ -34,10 +35,12 @@ export async function makeDeck(env: Env, src: DeckSource, send: Send, who: Who):
 	await send({ text: `${src.pdf ? "Recebi o PDF!" : "Bora!"} Tô montando a apresentação 🎞️ Leva uns 30 segundos.` });
 	try {
 		const r = await publishDeck(env, src, { contact: who.charge ? who.contact : undefined, origin: who.origin });
+		const og = publishOg(env, r.slug); // the first slide as the link preview card (never rejects)
 		await afterSite(env, who.contact, { name: r.deck.title, category: "Apresentação" }, r);
 		await send({
 			text: `Pronto! 🎞️ *${r.deck.title}* virou apresentação (${r.slides} slides):\n${r.url}\n\nPassa com as setas, o espaço ou deslizando. Pra virar PDF é só imprimir. É uma prévia, com o selo do Herói.${await creditsLine(env, who)}${KIT_TIP}`,
 		});
+		await og;
 	} catch (err) {
 		await failed(send, err, "a apresentação");
 	}

@@ -28,7 +28,7 @@ const CATALOG = {
 	Stat: (p) => `<div class="stat"><b>${esc(p.value)}</b><span>${esc(p.label)}</span></div>`,
 	Text: (p) => `<p class="${p.muted ? "muted" : ""}">${esc(p.text)}${p.href ? ` <a href="${url(p.href)}">${esc(p.link ?? p.href)}</a>` : ""}</p>`,
 	SiteCard: (p) =>
-		`<article class="site"><a href="${url(p.href)}" target="_blank" rel="noopener"><img src="${url(p.image)}" alt="" loading="lazy" width="1200" height="630"></a><div class="body"><div class="row"><h3>${esc(p.title)}</h3><span class="pill ${esc(p.status)}">${esc(p.statusLabel)}</span></div><p class="muted">${esc([p.kind, p.date].filter(Boolean).join(" · "))}</p><div class="row"><a href="${url(p.href)}" target="_blank" rel="noopener">Abrir site →</a><b>${esc(p.price)}</b></div></div></article>`,
+		`<article class="site"><a href="${url(p.href)}" target="_blank" rel="noopener"><img src="${url(p.image)}" alt="" loading="lazy" width="1200" height="630"></a><div class="body"><div class="row"><h3>${esc(p.title)}</h3><span class="pill ${esc(p.status)}">${esc(p.statusLabel)}</span></div><p class="muted">${esc([p.kind, p.date].filter(Boolean).join(" · "))}</p><div class="row"><a href="${url(p.href)}" target="_blank" rel="noopener">${esc(p.cta || "Abrir site")} →</a><b>${esc(p.price)}</b></div></div></article>`,
 	LinkList: (p) =>
 		`<ul class="links">${(p.items as { label: string; href: string; meta?: string }[]).map((i) => `<li><a href="${url(i.href)}" target="_blank" rel="noopener">${esc(i.label)}</a><span class="muted">${esc(i.meta)}</span></li>`).join("")}</ul>`,
 	Table: (p) =>
