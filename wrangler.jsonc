@@ -36,7 +36,7 @@
 		"PROMO_CREDITS": "10",
 		// heroidobairro.com.br zone id (dashboard → zone → Overview → API, or printed by scripts/saas-setup.ts):
 		// owners' own domains (src/domains.ts). Empty = "domínio próprio está chegando". Also needs CF_SAAS_TOKEN.
-		"CF_ZONE_ID": ""
+		"CF_ZONE_ID": "fa3027916f7f2618543ed1d460fd1ef0"
 	},
 	"d1_databases": [
 		{
