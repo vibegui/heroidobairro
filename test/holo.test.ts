@@ -93,7 +93,7 @@ test("renderCard: escaped, cover + iOS permission on tap, no share button, noind
 	expect(html).toContain("deviceorientation");
 	expect(html).not.toContain("wa.me"); // the page is the link people already got on WhatsApp
 	expect(html).toContain('content="noindex,nofollow"');
-	expect(html).toContain('class="hint"');
+	expect(html).toContain('class="hb-pill"');
 	expect(html).toContain('class="snow"');
 	expect(html).toContain('property="og:image" content="https://x.heroidobairro.com.br/og.jpg"');
 	expect(html).toContain("@media print");
@@ -101,7 +101,7 @@ test("renderCard: escaped, cover + iOS permission on tap, no share button, noind
 	expect(html).toContain('<span class="glyph"'); // no photo: the preset's art
 	const official = renderCard({ ...cleanCard(CARD, "obrigado")!, preview: false, photo: "https://x/photo.jpg" });
 	expect(official).not.toContain("noindex");
-	expect(official).not.toContain('class="hint"');
+	expect(official).not.toContain('class="hb-pill"');
 	expect(official).not.toContain('class="snow"');
 	expect(official).toContain('<img src="https://x/photo.jpg"');
 });

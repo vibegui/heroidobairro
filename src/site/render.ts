@@ -22,6 +22,7 @@ import { shiftL } from "./color.ts";
 import { OPEN_SCRIPT } from "./hours.ts";
 import { FONT_SPECS, fallbackFor, PERSONALITIES, type Personality, type PersonalityName, POSTER_K, SINGLE_WEIGHT } from "./personality.ts";
 import { mapsSearch, PhoneIcon, PinIcon, STICKER_CSS, telLink, WhatsIcon, waLink } from "./ui.tsx";
+import { PILL_CSS, pillHtml } from "./pill.ts";
 
 type Section = { default: (props: any) => unknown; css: string };
 export const SECTIONS: Record<string, Section> = {
@@ -241,7 +242,7 @@ export async function renderPage(page: Page): Promise<string> {
 	const persona = t.personality ? PERSONALITIES[t.personality] : undefined;
 	const weight = SINGLE_WEIGHT.has(t.fontHeading) ? 400 : (persona?.weight ?? 700);
 	const mbarStyle = (persona as Personality | undefined)?.mbar;
-	const bodyClass = [persona ? `p-${t.personality}` : "", bar ? "has-mbar" : "", bar && mbarStyle && mbarStyle !== "pill" ? `mbar-${mbarStyle}` : ""].filter(Boolean).join(" ");
+	const bodyClass = [persona ? `p-${t.personality}` : "", bar ? "has-mbar" : "", page.seo.noIndexing ? "hb-prev" : "", bar && mbarStyle && mbarStyle !== "pill" ? `mbar-${mbarStyle}` : ""].filter(Boolean).join(" ");
 
 	return `<!doctype html>
 <html lang="pt-BR">
@@ -262,12 +263,12 @@ ${seo.image ? `<meta property="og:image" content="${esc(seo.image)}">\n${seo.ima
 <style>
 :root{--primary:${t.primary};--primary-contrast:${t.primaryContrast};--accent:${t.accent};--accent-contrast:${d.accentContrast};--accent-ink:${d.accentInk};--primary-ink:${d.primaryInk};--accent-on-text:${d.accentOnText};--wash:${d.wash};--bg:${t.background};--surface:${t.surface};--text:${t.text};--muted:${t.muted};--radius:${t.radius}px;--space:${SPACING[t.spacing]}px;--font-heading:"${t.fontHeading}",${fallbackFor(t.fontHeading)};--font-body:"${t.fontBody}",system-ui,-apple-system,sans-serif;--h-w:${weight};--poster-k:${POSTER_K[t.fontHeading] ?? 0.86};color-scheme:${dark ? "dark" : "light"}}
 ${BASE}${STICKER_CSS}${persona ? `:root{${persona.vars}}${persona.css}` : ""}
-${[...used].map((k) => SECTIONS[k].css).join("")}
+${[...used].map((k) => SECTIONS[k].css).join("")}${page.seo.noIndexing ? PILL_CSS : ""}
 </style>
 </head>
 <body${bodyClass ? ` class="${bodyClass}"` : ""}>
 ${parts.join("\n")}
-${bar}${f.hours ? `<script>${OPEN_SCRIPT}</script>` : ""}
+${bar}${page.seo.noIndexing ? pillHtml() : ""}${f.hours ? `<script>${OPEN_SCRIPT}</script>` : ""}
 </body>
 </html>`;
 }
@@ -333,7 +334,8 @@ body.mbar-full.has-mbar{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
 .mbar-fab .mbar a.mbar-main{flex:none;width:62px;height:62px;padding:0;border-radius:50%;font-size:0;box-shadow:0 14px 30px -10px var(--scrim),0 0 0 3px var(--bg)}
 .mbar-fab .mbar a.mbar-main .ico{width:28px;height:28px}
 body.mbar-fab.has-mbar{padding-bottom:0}
-@media (min-width:760px){:root{--gutter:40px;--sec-y:var(--s9)}.mbar{display:none}body.has-mbar{padding-bottom:0}}
+body.has-mbar.hb-prev{--hb-lift:72px}body.mbar-full.has-mbar.hb-prev{--hb-lift:64px}body.mbar-fab.has-mbar.hb-prev{--hb-lift:76px}body.hb-prev:has(.mbar.is-away){--hb-lift:0px}
+@media (min-width:760px){body.has-mbar.hb-prev{--hb-lift:0px}:root{--gutter:40px;--sec-y:var(--s9)}.mbar{display:none}body.has-mbar{padding-bottom:0}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.mbar{transition:none}}
 `;
 
