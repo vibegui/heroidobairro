@@ -1,0 +1,101 @@
+// Beyond the shop site: the hero can also make slides (from a PDF, a document or a pasted text) or a
+// simple landing page from a description, and sell them like a site (same deal, kit and "fechei").
+import { balance, NoCredits, PACKAGE_LIST } from "./credits.ts";
+import type { Env, Message } from "./db.ts";
+import type { Send, Who } from "./reply.ts";
+import { afterSite, KIT_TIP } from "./sales.ts";
+import { type DeckSource, publishDeck } from "./site/deck.ts";
+import { generateAndPublish, siteBase } from "./site/generate.ts";
+import { downloadMedia } from "./tyxter.ts";
+
+const MAX_PDF_BYTES = 15_000_000;
+const OUT_OF_CREDITS = (what: string) => `Pra montar ${what} precisa de 1 crédito, e os seus acabaram.\n\nPacotes (Pix):\n${PACKAGE_LIST}`;
+
+async function hasCredit(env: Env, who: Who, what: string, send: Send) {
+	if (!who.charge || (await balance(env.DB, who.contact)) >= 1) return true;
+	await send({ text: OUT_OF_CREDITS(what) });
+	return false;
+}
+
+const creditsLine = async (env: Env, who: Who) => {
+	const left = who.charge ? await balance(env.DB, who.contact).catch(() => null) : null;
+	return left === null ? "" : `\n\nUsou 1 crédito (saldo: ${left}).`;
+};
+
+async function failed(send: Send, err: unknown, what: string) {
+	if (err instanceof NoCredits) return send({ text: err.message });
+	console.error(`${what} failed`, { err: String(err) });
+	await send({ text: `Deu ruim pra montar ${what} agora 😕 Me pede de novo daqui a pouco? (Nenhum crédito foi gasto.)` });
+}
+
+/** Slides from a text or a PDF → the link, a deal (so "como eu vendo?" and "fechei" work) and the kit tip. */
+export async function makeDeck(env: Env, src: DeckSource, send: Send, who: Who): Promise<true> {
+	if (!(await hasCredit(env, who, "a apresentação", send))) return true;
+	await send({ text: `${src.pdf ? "Recebi o PDF!" : "Bora!"} Tô montando a apresentação 🎞️ Leva uns 30 segundos.` });
+	try {
+		const r = await publishDeck(env, src, { contact: who.charge ? who.contact : undefined, origin: who.origin });
+		await afterSite(env, who.contact, { name: r.deck.title, category: "Apresentação" }, r);
+		await send({
+			text: `Pronto! 🎞️ *${r.deck.title}* virou apresentação (${r.slides} slides):\n${r.url}\n\nPassa com as setas, o espaço ou deslizando. Pra virar PDF é só imprimir. É uma prévia, com o selo do Herói.${await creditsLine(env, who)}${KIT_TIP}`,
+		});
+	} catch (err) {
+		await failed(send, err, "a apresentação");
+	}
+	return true;
+}
+
+/** A PDF sent on WhatsApp → slides. The caption, if any, is what the hero wants. Other documents: ask for a PDF or text. */
+export async function makeDeckFromDocument(env: Env, media: any, caption: string | undefined, send: Send, who: Who): Promise<true> {
+	let file: { bytes: Uint8Array; mime: string };
+	try {
+		file = await downloadMedia(env, media, MAX_PDF_BYTES);
+	} catch (err) {
+		console.error("document download failed", { err: String(err) });
+		await send({ text: "Não consegui abrir esse arquivo 😕 Manda de novo, ou cola o texto aqui que eu monto a apresentação." });
+		return true;
+	}
+	if (!isPdf(file.bytes)) {
+		await send({ text: "Por enquanto eu leio PDF 📄 Exporta esse arquivo como PDF e me manda, ou cola o texto aqui que eu monto a apresentação." });
+		return true;
+	}
+	return makeDeck(env, { pdf: { data: base64(file.bytes), filename: media?.filename }, ask: caption }, send, who);
+}
+
+/** A landing page from a description: the site generator with the hero's text as the only facts. */
+export async function makeLanding(env: Env, req: { name: string; description: string }, send: Send, who: Who): Promise<true> {
+	if (!(await hasCredit(env, who, "a página", send))) return true;
+	await send({ text: `Bora! Tô montando a página de *${req.name}* 🛠️ Leva uns 20 segundos.` });
+	try {
+		const r = await generateAndPublish(env, { name: req.name, category: "Landing page", info: req.description, whatsapp: phoneIn(req.description) }, { contact: who.charge ? who.contact : undefined, origin: who.origin });
+		await afterSite(env, who.contact, { name: req.name, category: "Landing page" }, r);
+		await send({
+			text: `Pronto! 🦸 A página de *${req.name}* tá no ar:\n${siteBase(r.slug, who.origin)}\n\nÉ uma prévia, com a faixa "não oficial". Quer mudar algo? É só me pedir.${await creditsLine(env, who)}${KIT_TIP}`,
+		});
+	} catch (err) {
+		await failed(send, err, "a página");
+	}
+	return true;
+}
+
+/** The material for slides asked in text: this message plus the long texts pasted right before it. */
+export function deckMaterial(text: string, history: Message[]): string {
+	const pasted = history
+		.slice(-6, -1)
+		.filter((m) => m.direction === "in" && m.text.length > 200)
+		.map((m) => m.text);
+	return [...pasted, text].join("\n\n");
+}
+
+/** A Brazilian phone written in the description ("21 99999-0000", "(11) 3333-4444") → +55…, for the WhatsApp button. */
+export function phoneIn(text: string): string | undefined {
+	const m = /(?:\+?55[\s.-]?)?\(?(\d{2})\)?[\s.-]?(9?\d{4})[\s.-]?(\d{4})\b/.exec(text);
+	return m ? `+55${m[1]}${m[2]}${m[3]}` : undefined;
+}
+
+export const isPdf = (b: Uint8Array) => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46; // %PDF
+
+export function base64(bytes: Uint8Array): string {
+	let s = "";
+	for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+	return btoa(s);
+}
