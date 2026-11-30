@@ -181,3 +181,11 @@ test("webhook: a document is marked in the text and handed to the job", async ()
 	expect(inboundDocument(content)).toMatchObject({ asset_id: "mda_9" });
 	expect(inboundDocument({ type: "media", media: { kind: "image" } })).toBeUndefined();
 });
+
+test("phones: slides grow with their content (never cut) and KPIs go 2×2", () => {
+	const html = renderDeck({ ...cleanDeck(DECK)!, preview: true });
+	expect(html).toContain(".slide{min-height:100vh");
+	expect(html).not.toMatch(/\.slide\{height:100/);
+	expect(html).toContain('class="cols kpis"');
+	expect(html).toMatch(/@media \(orientation:portrait\)[^@]*\.kpis\{display:grid;grid-template-columns:1fr 1fr\}/);
+});
