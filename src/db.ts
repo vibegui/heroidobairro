@@ -28,10 +28,6 @@ export interface Env {
 	BROWSER?: Fetcher;
 	/** Inbound messages, worked after the webhook's ack by the queue consumer (src/index.ts work()). Without it, waitUntil. */
 	REPLIES?: Queue<import("./index.ts").Job>;
-	/** Cloudflare for SaaS custom hostnames (src/domains.ts): API token with SSL and Certificates: Edit on the zone. */
-	CF_SAAS_TOKEN?: string;
-	/** The heroidobairro.com.br zone id (wrangler.jsonc var), for the custom hostnames API. */
-	CF_ZONE_ID?: string;
 	/** public/ (the landing), for `/` once the Worker runs first there. */
 	ASSETS?: Fetcher;
 }
@@ -80,9 +76,6 @@ export function ensureSchema(db: D1Database) {
 				`CREATE INDEX IF NOT EXISTS usage_service_at ON usage (service, at)`,
 				`CREATE TABLE IF NOT EXISTS brands (key TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)`,
 				// The raw WhatsApp id each contact last wrote from (tyxter.contactKey/sendTo): the key adds the BR 9th digit.
-				// The owner's own domain on a site (src/domains.ts): Cloudflare custom hostname → slug.
-				`CREATE TABLE IF NOT EXISTS domains (host TEXT PRIMARY KEY, slug TEXT NOT NULL, contact TEXT NOT NULL, cf_id TEXT NOT NULL, status TEXT NOT NULL, at INTEGER NOT NULL, checked_at INTEGER NOT NULL)`,
-				`CREATE INDEX IF NOT EXISTS domains_contact ON domains (contact, at)`,
 				// The ~20h "mostrou pro dono?" nudge (src/followup.ts): one per deal, ever.
 				`CREATE TABLE IF NOT EXISTS followups (deal_id INTEGER PRIMARY KEY, at INTEGER NOT NULL)`,
 				// The contact's newest search (src/reply.ts): an older one still running stops sending.
@@ -164,15 +157,8 @@ export async function claimSearch(db: D1Database, contact: string): Promise<() =
 	};
 }
 
-/** Newest inbound message time (0 = never). */
-export async function lastInbound(db: D1Database, contact: string): Promise<number> {
-	const r = await db.prepare(`SELECT MAX(at) AS at FROM messages WHERE contact = ? AND direction = 'in'`).bind(contact).first<{ at: number | null }>();
-	return Number(r?.at ?? 0);
-}
-
 /** WhatsApp only takes free-form sends within 24h of the contact's last inbound; 30 min of margin. */
 export const WINDOW_MS = 24 * 3_600_000 - 30 * 60_000;
-export const inWindow = async (db: D1Database, contact: string, now = Date.now()) => now - (await lastInbound(db, contact)) < WINDOW_MS;
 
 /** The raw id a contact wrote from, so replies go where Tyxter's 24h window is open. */
 export async function rememberWaId(db: D1Database, contact: string, waId: string) {

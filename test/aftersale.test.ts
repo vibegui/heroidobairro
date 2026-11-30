@@ -1,8 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import { saveMessage, ensureSchema } from "../src/db.ts";
-import { checkPendingDomains, domainCommand, domainHost, hostSlug, parseDomainCommand } from "../src/domains.ts";
+import { ensureSchema } from "../src/db.ts";
 import { FOLLOWUP_AFTER_MS, sendFollowups } from "../src/followup.ts";
-import app from "../src/index.ts";
 import { AFTER_SALE, afterSite, parseCommand, salesCommand } from "../src/sales.ts";
 import { generateAndPublish, siteKey } from "../src/site/generate.ts";
 import { fakeD1, fakeR2 } from "./helpers.ts";
@@ -41,53 +39,6 @@ test("fechei removes the preview ribbon and the noindex (that IS the publish)", 
 	expect(out).toContain(AFTER_SALE.google);
 	expect(JSON.parse(SITES.store.get(siteKey(slug, "pages-home.json"))!).seo.noIndexing).toBe(false);
 	expect(SITES.store.get(siteKey(slug, "index.html"))).not.toContain("noindex");
-});
-
-test("domainHost / parseDomainCommand", () => {
-	expect(domainHost("padariaestrela.com.br")).toBe("www.padariaestrela.com.br");
-	expect(domainHost("https://PadariaEstrela.com.br/")).toBe("www.padariaestrela.com.br");
-	expect(domainHost("loja.padaria.com")).toBe("loja.padaria.com");
-	expect(domainHost("padaria.com")).toBe("www.padaria.com");
-	expect(domainHost("x.heroidobairro.com.br")).toBeUndefined();
-	expect(domainHost("oi")).toBeUndefined();
-	expect(parseDomainCommand("domínio padariaestrela.com.br")).toEqual({ kind: "set", host: "www.padariaestrela.com.br" });
-	expect(parseDomainCommand("meu domínio tá ok?")).toEqual({ kind: "status" });
-	expect(parseDomainCommand("oi tudo bem")).toBeUndefined();
-});
-
-test("domain: no config → says so, no charge; with config → hostname created, mapped, served; cron says when live", async () => {
-	const { env, slug } = await setup();
-	const bal = async () => (await env.DB.prepare("SELECT SUM(delta) b FROM credits WHERE contact = ?").bind(C).first()).b ?? 0;
-	await env.DB.prepare("INSERT INTO credits (contact, delta, reason, ref, at) VALUES (?, 10, 'admin', 'x', 1)").bind(C).run();
-	expect(await domainCommand(env, C, "domínio padariaestrela.com.br")).toContain("ainda não está disponível");
-	expect(await bal()).toBe(10);
-
-	const calls: { method: string; url: string; body?: any }[] = [];
-	let status = "pending";
-	globalThis.fetch = (async (url: string, init: RequestInit) => {
-		calls.push({ method: init.method!, url: String(url), body: init.body ? JSON.parse(String(init.body)) : undefined });
-		return Response.json({ success: true, result: { id: "ch_1", hostname: "www.padariaestrela.com.br", status, ssl: { status } } });
-	}) as any;
-	Object.assign(env, { CF_SAAS_TOKEN: "t", CF_ZONE_ID: "z" });
-	const out = await domainCommand(env, C, "domínio padariaestrela.com.br");
-	expect(out).toContain("*Nome:* www");
-	expect(out).toContain("sites.heroidobairro.com.br");
-	expect(calls[0]).toMatchObject({ method: "POST", url: "https://api.cloudflare.com/client/v4/zones/z/custom_hostnames", body: { hostname: "www.padariaestrela.com.br", ssl: { method: "http" } } });
-	expect(await bal()).toBe(5);
-	expect(await domainCommand(env, C, "domínio padariaestrela.com.br")).toContain("já está ligado"); // no second charge
-	expect(await bal()).toBe(5);
-
-	expect(await hostSlug(env, "www.padariaestrela.com.br")).toBe(slug);
-	const res = await app.fetch(new Request("https://www.padariaestrela.com.br/"), env, { waitUntil() {}, passThroughOnException() {} } as any);
-	expect(res.status).toBe(200);
-	expect(await res.text()).toContain("Padaria Estrela");
-
-	expect(await domainCommand(env, C, "meu domínio tá ok?")).toContain("ainda não está no ar");
-	status = "active";
-	await env.DB.prepare("UPDATE domains SET checked_at = 0").run();
-	await saveMessage(env.DB, C, "in", "oi");
-	expect(await checkPendingDomains(env)).toEqual([{ contact: C, text: expect.stringContaining("está no ar") }]);
-	expect(await checkPendingDomains(env)).toEqual([]); // active now, not checked again
 });
 
 test("follow-up: one nudge ~20h after the site, only if quiet and inside the 24h window, never twice", async () => {

@@ -14,16 +14,13 @@
 	// The webhook stays on *.workers.dev (registered at Tyxter).
 	// Keep *.workers.dev on: the Tyxter webhook and the deco.chat admin connection point there.
 	"workers_dev": true,
-	// Every minute: Pix reconcile, custom domains going live, the ~20h "mostrou pro dono?" nudge (index.ts scheduled).
+	// Every minute: Pix reconcile, the ~20h "mostrou pro dono?" nudge (index.ts scheduled).
 	"triggers": { "crons": ["* * * * *"] },
 	"routes": [
 		{ "pattern": "heroidobairro.com.br", "custom_domain": true },
 		{ "pattern": "www.heroidobairro.com.br", "custom_domain": true },
 		// One site per shop: <slug>.heroidobairro.com.br. Needs a proxied wildcard DNS record (* AAAA 100::).
-		{ "pattern": "*.heroidobairro.com.br/*", "zone_name": "heroidobairro.com.br" },
-		// Owners' own domains (Cloudflare for SaaS custom hostnames, src/domains.ts) arrive on the zone with their
-		// own Host: this catch-all sends them to the Worker, which serves the mapped site (index.ts isCustomHost).
-		{ "pattern": "*/*", "zone_name": "heroidobairro.com.br" }
+		{ "pattern": "*.heroidobairro.com.br/*", "zone_name": "heroidobairro.com.br" }
 	],
 	"vars": {
 		// Empty = the Tyxter project's first active number (src/tyxter.ts senderId).
@@ -32,10 +29,7 @@
 		// Who may open /mcp from deco.chat without a token (X-Vibebook-Identity JWT email).
 		"ADMIN_EMAILS": "gui@deco.cx,tavano@deco.cx,valls@deco.cx",
 		// Free credits on a contact's first message (Builders Day promo). "0" turns it off.
-		"PROMO_CREDITS": "10",
-		// heroidobairro.com.br zone id (dashboard → zone → Overview → API): custom hostnames (src/domains.ts).
-		// Empty = "domínio próprio ainda não está disponível". Also needs the CF_SAAS_TOKEN secret.
-		"CF_ZONE_ID": ""
+		"PROMO_CREDITS": "10"
 	},
 	"d1_databases": [
 		{

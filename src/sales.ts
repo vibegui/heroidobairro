@@ -2,7 +2,6 @@
 // touch the money). One deal per hero+business in D1 (`deals`), moved by WhatsApp commands handled in the
 // webhook before reply(): "kit", "ele disse: …", "fechei 300", "perdi". Facts come from the Business only.
 import type { Env } from "./db.ts";
-import { DOMAIN_CREDITS } from "./domains.ts";
 import { complete } from "./llm.ts";
 import { loadNearby } from "./pick.ts";
 import type { Business } from "./places.ts";
@@ -211,7 +210,7 @@ const siteUrl = (d: Deal) => `https://${d.slug}.heroidobairro.com.br`;
  */
 export const AFTER_SALE = {
 	official: `Como deixar o site oficial: o dono diz sim → ele paga o Pix na *sua* chave (o Herói do Bairro não recebe nem vê esse dinheiro, então não existe "confirmação de pagamento" do nosso lado) → você me manda *fechei <valor>* (ex.: fechei 300) → na hora eu tiro a faixa "não oficial" e o site passa a poder aparecer no Google.`,
-	domain: `Domínio: o site já funciona em nomedaloja.heroidobairro.com.br. Pra usar o domínio do dono (ex.: padariaestrela.com.br, registrado no nome dele no registro.br), me manda *domínio padariaestrela.com.br* (${DOMAIN_CREDITS} créditos, uma vez): eu te passo o registro DNS pro dono criar e aviso quando estiver no ar.`,
+	domain: (slug = "nomedaloja") => `Domínio: por enquanto o site fica em ${slug}.heroidobairro.com.br; domínio próprio está chegando.`,
 	edits: `Quem edita: você, por aqui no chat ("muda o horário", "troca a foto", "desfaz"). O dono pede pra você. ${FREE_EDITS} ajustes inclusos por site; depois, 1 crédito libera mais ${EDITS_PER_CREDIT}.`,
 	hosting: `Manutenção: o site fica hospedado com a gente e hoje não tem mensalidade. Se quiser, combine com o dono um valor mensal pelos ajustes que você faz.`,
 	google: `Google: no Perfil da Empresa do dono (business.google.com), cola o link do site e confere horário e telefone.`,
@@ -219,13 +218,13 @@ export const AFTER_SALE = {
 };
 
 /** The FAQ the agent answers from (reply.ts SYSTEM) and "como publico?" gets verbatim. */
-export const AFTER_SALE_FAQ = [AFTER_SALE.official, AFTER_SALE.domain, AFTER_SALE.edits, AFTER_SALE.hosting, AFTER_SALE.bigger].map((l) => `- ${l}`).join("\n");
+export const AFTER_SALE_FAQ = [AFTER_SALE.official, AFTER_SALE.domain(), AFTER_SALE.edits, AFTER_SALE.hosting, AFTER_SALE.bigger].map((l) => `- ${l}`).join("\n");
 
-export const DELIVERY = (price?: number | null, official?: boolean) => `*Checklist de entrega* ✅
+export const DELIVERY = (price?: number | null, official?: boolean, slug?: string) => `*Checklist de entrega* ✅
 1. Confirma o Pix${price ? ` de R$ ${price}` : ""} na *sua* chave antes de entregar (a gente não vê esse pagamento).
 2. ${official ? `Faixa: tirei a faixa "não oficial", o site agora é oficial e pode aparecer no Google.` : `Faixa: não consegui tirar a faixa agora; me manda *fechei* de novo daqui a pouco.`}
 3. ${AFTER_SALE.google}
-4. ${AFTER_SALE.domain}
+4. ${AFTER_SALE.domain(slug)}
 5. ${AFTER_SALE.edits}
 6. Pede uma indicação: "conhece outro comércio aqui que precisa disso?"`;
 
@@ -258,7 +257,7 @@ export async function salesCommand(env: Env, contact: string, text: string): Pro
 					(err) => (console.error("make official failed", { slug: deal.slug, err: String(err) }), false),
 				)
 			: false;
-		return `🎉🦸 *Fechou ${deal.business}${price ? ` por R$ ${price}` : ""}!* Você é o herói do bairro.${official ? `\n\nO site já é oficial: ${siteUrl(deal)}` : ""}\n\n${DELIVERY(price, official)}`;
+		return `🎉🦸 *Fechou ${deal.business}${price ? ` por R$ ${price}` : ""}!* Você é o herói do bairro.${official ? `\n\nO site já é oficial: ${siteUrl(deal)}` : ""}\n\n${DELIVERY(price, official, deal.slug)}`;
 	}
 
 	// lost: the next business from the last list that has no deal yet
