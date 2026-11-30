@@ -6,7 +6,7 @@
 import { balance, creditsCommand, isCreditsCommand, isPackage, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
-import { deckMaterial, handleIn, lastWork, makeCard, makeDeck, makeLanding } from "./make.ts";
+import { deckMaterial, DID_YOU_MEAN, didYouMean, findExisting, handleIn, lastWork, makeCard, makeDeck, makeLanding } from "./make.ts";
 import { loadNearby, pickedNumber, tapped } from "./pick.ts";
 import { cepIn } from "./places.ts";
 import { isProposalCommand, proposalCommand } from "./proposal.ts";
@@ -125,6 +125,13 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 		const offered = (await listDeals(env.DB, who.contact)).find((d) => lastOut.text.includes(`*${d.business}*`)) ?? deal;
 		if (offered) return unlock(env, offered, history, send, who);
 	}
+	if (lastOut?.text.startsWith(DID_YOU_MEAN) && YES.test(text)) {
+		// "sim" to "você quis dizer Filhos do Vento?": that page, from what he asked + the profile we found.
+		const name = /\*([^*]+)\*/.exec(lastOut.text)?.[1];
+		const ask = history.slice(0, history.lastIndexOf(lastOut)).reverse().find((m) => m.direction === "in")?.text ?? "";
+		const instagram = handleIn(lastOut.text) ?? (name && (await findExisting(env, name, ask))?.instagram);
+		if (name) return makeLanding(env, { name, description: `${ask}\n(O nome certo é ${name}.)`, instagram: instagram || undefined, found: true }, send, who);
+	}
 	const kind = deal?.data ? (JSON.parse(deal.data) as { category?: string }).category : undefined;
 	const intent = await route(env, text, { history: history.slice(-9, -1), found, deal: deal && { ...deal, kind }, credits: who.charge ? await balance(env.DB, who.contact) : undefined, choosing: choosing?.business.name });
 	if (!intent) return false;
@@ -195,7 +202,15 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 				if (instagram) return makeLanding(env, { name: instagram, description: intent.feedback?.trim() || text, instagram }, send, who);
 				return say("Bora! Me conta o nome que vai no topo da página e o que ela precisa ter (o que é, preço, contato, data).");
 			}
-			return makeLanding(env, { name: intent.query.trim(), description: intent.feedback?.trim() || text, instagram }, send, who);
+			const name = intent.query.trim();
+			const description = intent.feedback?.trim() || text;
+			// A named thing with no Instagram: does it already exist (and did he mistype it)? Not again right after we asked.
+			if (!instagram && !lastOut?.text.startsWith(DID_YOU_MEAN)) {
+				const found = await findExisting(env, name, text);
+				if (found?.exists && !found.same) return say(didYouMean(found));
+				if (found?.exists && found.instagram) return makeLanding(env, { name, description, instagram: found.instagram, found: true }, send, who);
+			}
+			return makeLanding(env, { name, description, instagram }, send, who);
 		}
 		case "convert": {
 			if (!deal) return say("Ainda não fiz nada pra você converter. Me manda o PDF ou me conta o que vai na página.");
