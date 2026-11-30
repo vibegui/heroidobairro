@@ -3,6 +3,7 @@
 // webhook before reply(): "kit", "ele disse: …", "fechei 300", "perdi". Facts come from the Business only.
 import { record } from "./funnel.ts";
 import type { Env } from "./db.ts";
+import { type DomainCommand, FALLBACK_ORIGIN, parseDomainCommand } from "./domains.ts";
 import { complete } from "./llm.ts";
 import { loadNearby } from "./pick.ts";
 import type { Business } from "./places.ts";
@@ -187,7 +188,7 @@ async function move(db: D1Database, deal: Deal, to: Status, opts: { price?: numb
 
 // ---- WhatsApp
 
-export type Command = { kind: "kit" } | { kind: "said"; text: string } | { kind: "closed"; price?: number } | { kind: "lost" } | { kind: "publish" } | { kind: "publish_now" };
+export type Command = { kind: "kit" } | { kind: "said"; text: string } | { kind: "closed"; price?: number } | { kind: "lost" } | { kind: "publish" } | { kind: "publish_now" } | { kind: "domain"; domain: DomainCommand };
 
 /** "como publico?", "como coloco no ar", "tirar a faixa", "como deixo oficial": the AFTER_SALE answer. */
 const PUBLISH = /\b(como|quero|posso|da pra|pra) .*\b(publico|publicar|publica|coloco no ar|colocar no ar|por no ar|boto no ar|deixo oficial|deixar oficial|oficializar|tiro a faixa|tirar a faixa)\b|^(tira|tirar) (a|essa) faixa/;
@@ -204,6 +205,8 @@ export function parseCommand(text: string): Command | undefined {
 	if (/^perdi( (o negocio|a venda|ele|essa))?!*$/.test(t)) return { kind: "lost" };
 	if (/^(publicar|publica|publique)( (o |a )?(site|slides?|apresentacao|cartao|agora|ja))?!*$/.test(t)) return { kind: "publish_now" };
 	if (t.length < 100 && PUBLISH.test(t)) return { kind: "publish" };
+	const domain = parseDomainCommand(text);
+	if (domain) return { kind: "domain", domain };
 }
 
 export const NO_DEAL = "Você ainda não tem nenhum site pronto pra vender 🙂 Me manda sua localização (📎 → Localização) que eu acho os negócios aqui perto.";
@@ -216,7 +219,8 @@ const siteUrl = (d: Deal) => `https://${d.slug}.heroidobairro.com.br`;
  */
 export const AFTER_SALE = {
 	official: `Como publicar: você me manda *publicar* e eu tiro a faixa "não oficial" (ou o selo do Herói). O site custa ${PUBLISH_PRICE.site} créditos e fica 1 ano no ar, oficial e aparecendo no Google; depois de 1 ano, se não renovar (é só mandar *publicar* de novo no último mês), a faixa volta. Slides e cartões custam ${PUBLISH_PRICE.slides} crédito, sem prazo. Vendeu o site pra um comércio? O dono paga o Pix na *sua* chave (o Herói do Bairro não recebe nem vê esse dinheiro) e você me manda *fechei <valor>* (ex.: fechei 300): eu registro a venda e publico na hora, pelos mesmos ${PUBLISH_PRICE.site} créditos.`,
-	domain: (slug = "nomedaloja") => `Domínio: por enquanto o site fica em ${slug}.heroidobairro.com.br; domínio próprio está chegando.`,
+	domain: (slug = "nomedaloja") =>
+		`Domínio: o site fica em ${slug}.heroidobairro.com.br. Publicado, ele também pode ficar no domínio do dono (ex.: padariadojoao.com.br, registrado no nome dele), sem custo a mais: me manda *meu domínio é padariadojoao.com.br* e o dono cria um CNAME *www* → *${FALLBACK_ORIGIN}* (e redireciona o domínio sem www pro www). Se a publicação vencer, o domínio passa a levar pro ${slug}.heroidobairro.com.br até renovar.`,
 	edits: `Quem edita: você, por aqui no chat ("muda o horário", "troca a foto", "desfaz"). O dono pede pra você. ${FREE_EDITS} ajustes inclusos por site; depois, 1 crédito libera mais ${EDITS_PER_CREDIT}.`,
 	hosting: `Manutenção: o site fica hospedado com a gente e hoje não tem mensalidade. Se quiser, combine com o dono um valor mensal pelos ajustes que você faz.`,
 	google: `Google: no Perfil da Empresa do dono (business.google.com), cola o link do site e confere horário e telefone.`,
@@ -242,6 +246,7 @@ export async function salesCommand(env: Env, contact: string, text: string): Pro
 	const cmd = parseCommand(text);
 	if (!cmd) return null;
 	if (cmd.kind === "publish") return PUBLISH_ANSWER;
+	if (cmd.kind === "domain") return (await import("./domains.ts")).domainCommand(env, contact, cmd.domain);
 	// Lazy: publish.ts → site/deck, site/holo → … → sales.ts is an import cycle.
 	const { publishedText, publishWork } = await import("./publish.ts");
 	const deal = await latestDeal(env.DB, contact);

@@ -4,6 +4,7 @@ import { creditsCommand, grantPromo, notify, onPaymentPaid, reconcilePending } f
 import { type Env, ensureSchema, firstDelivery, getConversation, rememberWaId, saveMessage, setName } from "./db.ts";
 import { dev } from "./dev.ts";
 import { sweepChoices } from "./choice.ts";
+import { checkPendingDomains, hostSite } from "./domains.ts";
 import { sendFollowups } from "./followup.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { makeDeckFromDocument, savePhoto } from "./make.ts";
@@ -24,8 +25,16 @@ const app = new Hono<{ Bindings: Env }>();
 
 // Generated sites: <slug>.heroidobairro.com.br (needs the wildcard route), or /s/<slug> on any host.
 const SITE_HOST = new RegExp(`^([a-z0-9-]+)\\.${SITE_DOMAIN.replaceAll(".", "\\.")}$`);
+// Owners' own domains (src/domains.ts) arrive through Cloudflare for SaaS with their own Host: the mapped site
+// while its publication is live, else a 302 to <slug>.heroidobairro.com.br (302: renewing brings the domain back).
 app.use("*", async (c, next) => {
-	const slug = SITE_HOST.exec(new URL(c.req.url).hostname)?.[1];
+	const url = new URL(c.req.url);
+	let slug = SITE_HOST.exec(url.hostname)?.[1];
+	if (!slug && isCustomHost(url.hostname)) {
+		const own = await hostSite(c.env, url.hostname);
+		if (own && !own.live) return c.redirect(`https://${own.slug}.${SITE_DOMAIN}${url.pathname}${url.search}`, 302);
+		slug = own?.slug;
+	}
 	if (!slug || RESERVED.has(slug)) return next();
 	if (c.req.path.startsWith("/m/")) return next(); // brand images, on every host
 	if (c.req.path === "/") return viewed(c, "site_view", slug, await serveSite(c.env, slug));
@@ -34,6 +43,9 @@ app.use("*", async (c, next) => {
 	const proposal = /^\/p\/([^/]+)$/.exec(c.req.path)?.[1];
 	return proposal ? viewed(c, "proposal_view", slug, await serveProposal(c.env, slug, proposal), { pdf: proposal.endsWith(".pdf") }) : notFound();
 });
+
+/** Not ours, not workers.dev, not local: an owner's domain reaching us on the zone-wide route (wrangler.jsonc). */
+const isCustomHost = (host: string) => host.includes(".") && host !== SITE_DOMAIN && !host.endsWith(`.${SITE_DOMAIN}`) && !host.endsWith(".workers.dev") && !/^[\d.]+$/.test(host) && !host.includes(":");
 
 app.get("/s/:slug", async (c) => viewed(c, "site_view", c.req.param("slug"), await serveSite(c.env, c.req.param("slug"))));
 app.get("/s/:slug/og.jpg", (c) => serveOg(c.env, c.req.param("slug")));
@@ -427,13 +439,14 @@ app.all("/mcp", async (c) => {
 
 export default {
 	fetch: app.fetch,
-	/** Every minute: credit Pix payments whose payment.paid never arrived, the "1 ou 2?" nudge / auto-choice, the ~20h nudge. */
+	/** Every minute: credit Pix payments whose payment.paid never arrived, the "1 ou 2?" nudge / auto-choice, the ~20h nudge, owner domains going live. */
 	async scheduled(_e: ScheduledController, env: Env, ctx: ExecutionContext) {
 		const run = (name: string, job: () => Promise<unknown>) => job().catch((err) => console.error("cron job failed", { name, err: String(err) }));
 		ctx.waitUntil(
 			ensureSchema(env.DB).then(() =>
 				Promise.all([
 					run("publications", async () => (await import("./publish.ts")).expirePublications(env)),
+					run("domains", async () => Promise.all((await checkPendingDomains(env)).map((d) => notify(env, d.contact, d.text)))),
 					run("payments", async () => Promise.all((await reconcilePending(env)).map((d) => notify(env, d.contact, d.text)))),
 					// The versions sweep first: an auto-chosen site opens its deal, then the followup sees it.
 					run("followups", async () => (await sweepChoices(env).catch((err) => console.error("choices sweep failed", { err: String(err) })), sendFollowups(env))),
