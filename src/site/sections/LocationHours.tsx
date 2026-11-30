@@ -1,5 +1,5 @@
 import { prettyTime } from "../hours.ts";
-import { mapsSearch, PhoneIcon, PinIcon, telLink, WhatsIcon, waLink } from "../ui.tsx";
+import { ArrowIcon, mapsSearch, PhoneIcon, PinIcon, telLink, WhatsIcon, waLink, wazeLink } from "../ui.tsx";
 
 /** @titleBy days */
 export interface Hours {
@@ -11,7 +11,7 @@ export interface Hours {
 
 export interface Props {
 	/** @title Variação */
-	variant?: "map" | "cards" | "banner";
+	variant?: "map" | "cards" | "banner" | "poster" | "route";
 	/** @title Título */
 	title?: string;
 	/** @title Endereço */
@@ -30,11 +30,23 @@ export interface Props {
  * Where and when, said once: address, today's hours (today's row marked by the open-now script),
  * one "Como chegar" button, phone and WhatsApp as plain links, and a quiet map that is a picture
  * linking to directions (no scroll-trap, no Google info card).
- * map (info | map) · banner (wide map above, info below) · cards (no map: three columns).
+ * map (info | map) · banner (wide map above, info below) · cards (no map: three columns) · poster (the
+ * address set huge, like a street sign, with Google Maps and Waze buttons; hours beside) · route (wide
+ * map, then a bar of big "Google Maps" / "Waze" buttons, then hours and contact).
  */
 export default function LocationHours({ variant = "map", title = "Onde fica", address, mapsUrl, hours = [], phone, whatsapp }: Props) {
 	const v = !address && variant !== "cards" ? "cards" : variant;
 	const directions = mapsUrl || (address ? mapsSearch(address) : undefined);
+	const go = address && directions && (
+		<div class="actions lh-go2">
+			<a class="btn" href={directions} target="_blank" rel="noopener">
+				<PinIcon /> Google Maps
+			</a>
+			<a class="btn btn-ghost" href={wazeLink(address)} target="_blank" rel="noopener">
+				<ArrowIcon /> Waze
+			</a>
+		</div>
+	);
 	const map = address && directions && (
 		<a class="lh-map" href={directions} target="_blank" rel="noopener" aria-label={`Abrir ${address} no mapa`}>
 			{/* Under the iframe: what shows while the map loads, or if it never does (a pin on the street grid, not a grey box). */}
@@ -97,6 +109,35 @@ export default function LocationHours({ variant = "map", title = "Onde fica", ad
 			</p>
 		</div>
 	);
+	if (v === "poster" || v === "route")
+		return (
+			<section id="onde" class={`sec lh lh-v-${v}`} data-hours={dataHours}>
+				<div class="wrap">
+					<h2>{title}</h2>
+					{v === "poster" ? (
+						<div class="lh-poster">
+							<div>
+								<p class="lh-big">{address}</p>
+								{go}
+							</div>
+							<div class="lh-info">
+								{when}
+								{talk}
+							</div>
+						</div>
+					) : (
+						<div class="lh-grid">
+							{map}
+							{go}
+							<div class="lh-info">
+								{when}
+								{talk}
+							</div>
+						</div>
+					)}
+				</div>
+			</section>
+		);
 	return (
 		<section id="onde" class={`sec lh lh-v-${v}`} data-hours={dataHours}>
 			<div class="wrap">
@@ -145,4 +186,11 @@ export const css = `
 .lh-v-cards .lh-info,.lh-v-banner .lh-info{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--s7)}
 .lh-v-banner .lh-map{aspect-ratio:21/8}
 }
+.lh-big{margin:0;max-width:20ch;font:var(--h-w) clamp(30px,4.6vw,64px)/1.04 var(--font-heading);letter-spacing:var(--h-tr);text-transform:var(--h-case);text-wrap:balance;overflow-wrap:normal;hyphens:manual}
+.lh-go2{margin-top:var(--s5)}
+.lh-poster{display:grid;gap:var(--s7)}
+.lh-v-route .lh-map{aspect-ratio:16/10}
+.lh-v-route .lh-go2{margin:0;padding-bottom:var(--s5);border-bottom:1px solid var(--line-strong)}
+.lh-v-route .lh-go2 .btn{flex:1 1 200px}
+@media (min-width:860px){.lh-poster{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:var(--s8);align-items:end}.lh-v-route .lh-map{aspect-ratio:21/8}.lh-v-route .lh-info{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--s7)}.lh-v-route .lh-go2 .btn{flex:0 1 auto}}
 `;

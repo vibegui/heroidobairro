@@ -131,15 +131,15 @@ test("library: every variant of every section renders; section CSS uses only the
 	const full = { ...padaria, info: "Pão francês saindo a cada hora desde 1998.", photos, address: "Rua A, 1", phone: "(21) 98765-4321", hours: ["segunda-feira: 07:00–20:00"], quotes: [{ text: "Ótimo", author: "Ana" }] };
 	const base = template(full);
 	const VARIANTS: Record<string, string[]> = {
-		Header: ["simple", "centered", "bar"],
-		Hero: ["photo", "split", "centered", "minimal", "card", "poster", "collage"],
-		Services: ["cards", "list", "icons", "menu", "big"],
+		Header: ["simple", "centered", "bar", "masthead"],
+		Hero: ["photo", "split", "centered", "minimal", "card", "poster", "collage", "type", "board", "ticket", "cover", "map", "frame"],
+		Services: ["cards", "list", "icons", "menu", "big", "board", "tags", "columns", "tiles"],
 		About: ["split", "centered", "highlights"],
-		Gallery: ["mosaic", "grid", "strip", "collage"],
-		Reviews: ["cards", "spotlight", "score", "wall"],
-		LocationHours: ["map", "cards", "banner"],
-		Cta: ["band", "card", "split"],
-		Footer: ["dark", "light", "brand"],
+		Gallery: ["mosaic", "grid", "strip", "collage", "feed", "film"],
+		Reviews: ["cards", "spotlight", "score", "wall", "carousel", "chat"],
+		LocationHours: ["map", "cards", "banner", "poster", "route"],
+		Cta: ["band", "card", "split", "ticket", "chat"],
+		Footer: ["dark", "light", "brand", "big"],
 	};
 	for (const [name, variants] of Object.entries(VARIANTS)) {
 		const block = base.sections.find((s) => s.__resolveType === `site/sections/${name}.tsx`);
@@ -224,8 +224,8 @@ test("edge cases: weak rating hidden, minimal store, landline only", async () =>
 	expect(weak).not.toContain('id="avaliacoes"');
 	const min = FIXTURES.minima.page;
 	// No "A casa" without the owner's own words; the chaveiro gets chaveiro copy, not the oficina's.
-	// (A Marquee band is the direction's grammar, from facts only; it doesn't count as content.)
-	const kinds = min.sections.map((s) => s.__resolveType.split("/").pop()).filter((n) => n !== "Marquee.tsx");
+	// (A Marquee band or a Divider is the direction's grammar, from facts only; it doesn't count as content.)
+	const kinds = min.sections.map((s) => s.__resolveType.split("/").pop()).filter((n) => n !== "Marquee.tsx" && n !== "Divider.tsx"); // decoration, not content
 	expect(kinds).toEqual(["Header.tsx", "Hero.tsx", "Services.tsx", "Cta.tsx", "Footer.tsx"]);
 	expect(JSON.stringify(min.sections)).toContain("Cópia de chaves");
 	expect(JSON.stringify(min.sections)).not.toMatch(/oficina|Conserto com preço/i);
@@ -296,7 +296,8 @@ test("model copy: no em dash, ~, arrows or emoji; sentence-long section titles f
 
 test("template copy: no rhetorical questions, exclamations or em dashes", () => {
 	for (const category of ["Bar", "Padaria", "Restaurante", "Salão de beleza", "Barbearia", "Oficina", "Chaveiro", "Açaí", "Doceria", "Loja de roupas", "Assistência técnica", "Papelaria"]) {
-		const text = JSON.stringify(template({ name: "Loja Teste", category, neighborhood: "Méier", address: "Rua A, 1", whatsapp: "21999998888" } as SiteInput).sections);
+		// FAQ questions are real questions (answered from the facts), not rhetorical ones.
+		const text = JSON.stringify(template({ name: "Loja Teste", category, neighborhood: "Méier", address: "Rua A, 1", whatsapp: "21999998888" } as SiteInput).sections.filter((x) => x.__resolveType !== "site/sections/Faq.tsx"));
 		expect(text).not.toMatch(/[?!—~→]/);
 	}
 });
@@ -406,4 +407,82 @@ test("generate: the current site's text goes to the model as its own block; its 
 	// The site's photo comes after Google's 4: it's the 5th, so the gallery (5+) shows, ending with it.
 	const gallery = page.sections.find((s) => s.__resolveType === "site/sections/Gallery.tsx") as any;
 	expect(gallery.photos.at(-1).src).toBe("https://doisirmaos.com.br/sonho.jpg");
+});
+
+test("vocabulary: new sections render every variant; fact sections say only what the data says", async () => {
+	const SAMPLES: Record<string, [string[], Record<string, unknown>]> = {
+		Stats: [["strip", "big", "stamps"], { items: [{ value: "4,7", label: "nota no Google" }, { value: "212", label: "avaliações no Google" }] }],
+		Faq: [["accordion", "columns", "chat"], { items: [{ q: "Qual é o horário?", a: "Seg a sex: 8h às 18h." }] }],
+		Timeline: [["line", "steps", "years"], { items: [{ when: "1987", title: "Abriu" }, { when: "2010", title: "Reforma" }] }],
+		Team: [["list", "cards", "signature"], { items: [{ name: "Cida", role: "cabeleireira", text: "Corto aqui há anos." }] }],
+		Schedule: [["board", "list", "week"], { items: [{ day: "Quinta", title: "Karaokê", time: "20h" }] }],
+		Badges: [["row", "stamps", "tags"], { items: ["Nota 4,7 no Google", "Atende no WhatsApp"] }],
+		Divider: [["wave", "zigzag", "tiles", "dots", "calcadao", "stitch", "ornament"], {}],
+	};
+	const base = template({ ...padaria });
+	for (const [name, [variants, props]] of Object.entries(SAMPLES))
+		for (const variant of variants) {
+			const html = await renderPage({ ...base, sections: [{ __resolveType: `site/sections/${name}.tsx`, variant, ...props }] });
+			expect(html.split(/<body[^>]*>/)[1]!).toMatch(name === "Divider" ? /class="dv dv-/ : /<section/);
+		}
+
+	const input: SiteInput = {
+		...padaria,
+		address: "Rua Conde de Bonfim, 100 - Tijuca",
+		whatsapp: "(21) 99876-5432",
+		hours: ["segunda-feira: 07:00–20:00", "terça-feira: 07:00–20:00", "quarta-feira: 07:00–20:00", "quinta-feira: 07:00–20:00", "sexta-feira: 07:00–20:00", "sábado: 07:00–14:00", "domingo: Fechado"],
+		info: "Aberta em 1987 pelo seu Manuel. Na quinta tem sonho recheado.",
+		quotes: [{ text: "A Dona Rosa do caixa é um amor.", author: "Ana" }],
+	};
+	const page = assemble(input, {
+		sections: [
+			{ __resolveType: "site/sections/Stats.tsx", variant: "big", items: [{ value: "30 anos", label: "inventado" }] },
+			{ __resolveType: "site/sections/Faq.tsx", items: [{ q: "Aceita cartão?", a: "Aceitamos todos os cartões." }, { q: "Quando abriu?", a: "Em 1987, com o seu Manuel." }] },
+			{ __resolveType: "site/sections/Timeline.tsx", variant: "years", items: [{ when: "1987", title: "Seu Manuel abre a padaria" }, { when: "1999", title: "Inventado" }, { when: "Hoje", title: "Sonho na quinta" }] },
+			{ __resolveType: "site/sections/Team.tsx", items: [{ name: "Seu Manuel", role: "fundador" }, { name: "Joaquim", role: "padeiro" }, { name: "Dona Rosa", role: "caixa" }] },
+			{ __resolveType: "site/sections/Schedule.tsx", items: [{ day: "Quinta", title: "Sonho recheado" }, { day: "Sábado", title: "Feijoada", time: "12h" }] },
+			{ __resolveType: "site/sections/Badges.tsx", items: ["Desde 1987", "Desde 1950", "Melhor pão do Rio"] },
+			{ __resolveType: "site/sections/Divider.tsx", variant: "tiles" },
+		],
+	});
+	const by = (n: string) => page.sections.find((x) => x.__resolveType === `site/sections/${n}.tsx`) as any;
+	expect(by("Stats").items).toEqual([
+		{ value: "4,6", label: "nota no Google" },
+		{ value: "212", label: "avaliações no Google" },
+		{ value: "6", label: "dias abertos por semana" },
+	]); // from the data; the model's "30 anos" is gone
+	const faq = JSON.stringify(by("Faq").items);
+	expect(faq).not.toContain("cartão"); // not in the owner's words
+	expect(faq).toContain("Em 1987, com o seu Manuel.");
+	expect(faq).toContain("Seg a sex: 7h às 20h");
+	expect(faq).toContain("Não, domingo fica fechado.");
+	expect(faq).toContain("Rua Conde de Bonfim, 100 · Tijuca.");
+	expect(by("Timeline").items.map((x: any) => x.when)).toEqual(["1987", "Hoje"]);
+	expect(by("Team").items.map((x: any) => x.name)).toEqual(["Seu Manuel", "Dona Rosa"]); // Rosa is in a review
+	expect(by("Schedule").items).toEqual([{ day: "Quinta", title: "Sonho recheado" }]);
+	expect(by("Badges").items).toEqual(["Nota 4,6 no Google", "212 avaliações", "Atende no WhatsApp", "Desde 1987", "Melhor pão do Rio"]);
+	expect(by("Divider").variant).toBe("tiles");
+	// Without the owner's words a story, a team or an agenda can't exist.
+	const bare = assemble(padaria, { sections: [{ __resolveType: "site/sections/Timeline.tsx", items: [{ when: "1987", title: "A" }, { when: "1990", title: "B" }] }, { __resolveType: "site/sections/Team.tsx", items: [{ name: "Zé" }] }, { __resolveType: "site/sections/Schedule.tsx", items: [{ day: "Sexta", title: "Samba" }] }] });
+	expect(bare.sections.map((x) => x.__resolveType.split("/").pop())).toEqual(["Header.tsx", "Hero.tsx", "Footer.tsx"]);
+	const html = await renderPage(page);
+	expect(html).toContain('class="dv dv-tiles"');
+});
+
+test("vocabulary: the 6 new directions ship their fonts, grammar and phone bar", async () => {
+	for (const [personality, hero, bar] of [
+		["azulejo", "hero-frame", ""],
+		["cordel", "hero-frame", ""],
+		["tropicalia", "hero-type", "mbar-fab"],
+		["jornal", "hero-cover", "mbar-full"],
+		["calcadao", "hero-map", ""],
+		["consultorio", "hero-ticket", "mbar-full"],
+	] as const) {
+		const page = assemble({ ...padaria, address: "Rua A, 1 - Tijuca", whatsapp: "(21) 99876-5432", photos: ["https://x/2.jpg", "https://x/3.jpg", "https://x/4.jpg", "https://x/5.jpg", "https://x/6.jpg"] }, { theme: { personality } });
+		expect(page.theme?.personality).toBe(personality);
+		const html = await renderPage(page);
+		expect(html).toContain(`p-${personality}`);
+		expect(html).toContain(`class="hero ${hero}`);
+		if (bar) expect(html).toContain(bar);
+	}
 });

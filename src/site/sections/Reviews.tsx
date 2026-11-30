@@ -25,7 +25,7 @@ export interface Quote {
 
 export interface Props {
 	/** @title Variação */
-	variant?: "cards" | "spotlight" | "score" | "wall";
+	variant?: "cards" | "spotlight" | "score" | "wall" | "carousel" | "chat";
 	/** @title Título */
 	title?: string;
 	/** @title Nota no Google */
@@ -74,7 +74,9 @@ const Stars = ({ rating }: { rating: number }) => {
  * Real quotes lead (generate.ts never invents them). When the rating is good enough to show, it is the
  * anchor of the left column: the number large, five stars, the count as a link. No empty column.
  * cards / score (rating beside a column of quotes) · spotlight (one quote at display size, then the rest) ·
- * wall (the quotes as notes pinned to a wall, different sizes and tilts, the rating as a sticker).
+ * wall (the quotes as notes pinned to a wall, different sizes and tilts, the rating as a sticker) ·
+ * carousel (cards in a row you swipe, scroll-snap, no JS; the rating beside the title) · chat (each quote
+ * as a WhatsApp message bubble from the customer, name and stars on top).
  * A low or thin rating (below 4,0, or under 10 reviews) is left out; with no quotes either, the section doesn't render.
  */
 export default function Reviews({ variant = "cards", title = "Avaliações", rating: raw, reviews, mapsUrl, quotes: all = [] }: Props) {
@@ -159,6 +161,20 @@ export default function Reviews({ variant = "cards", title = "Avaliações", rat
 					</div>
 					<ul class="rv-quotes rv-wall">{quotes.slice(0, 6).map(item)}</ul>
 					{!trusted(rating, reviews) && line}
+				</div>
+			</section>
+		);
+	if ((variant === "carousel" && quotes.length >= 2) || variant === "chat")
+		return (
+			<section id="avaliacoes" class={`sec rv rv-v-${variant}`}>
+				<div class={variant === "chat" ? "wrap rv-chat-grid" : ""}>
+				<div class={variant === "chat" ? "rv-row-head" : "wrap rv-row-head"}>
+					<h2>{title}</h2>
+					{rating ? line : null}
+				</div>
+				<div class={variant === "carousel" ? "rv-scroll" : ""}>
+					<ul class={`rv-quotes rv-${variant}`}>{quotes.slice(0, variant === "chat" ? 4 : 6).map(item)}</ul>
+				</div>
 				</div>
 			</section>
 		);
@@ -264,4 +280,22 @@ export const css = `
 .rv-v-wall .rating-line{margin-top:var(--s4)}
 @media (min-width:700px){.rv-wall{columns:2}}
 @media (min-width:1100px){.rv-wall{columns:3}}
+.rv-row-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--s2) var(--s5);margin-bottom:var(--s5)}
+.rv-row-head h2{margin:0}
+.rv-scroll{overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0 var(--gutter) var(--s3);scroll-padding-inline:var(--gutter)}
+.rv-scroll::-webkit-scrollbar{display:none}
+.rv-carousel{display:flex;gap:var(--s4);width:max-content}
+.rv-carousel li,.rv-carousel li:first-child{flex:none;width:min(82vw,400px);padding:var(--s5);border:var(--card-bd);border-radius:var(--card-r);background:var(--surface);scroll-snap-align:start}
+.rv-carousel blockquote{font-size:clamp(19px,1.9vw,22px)}
+.rv-chat{display:grid;gap:var(--s4);max-width:720px;padding:var(--s5);border-radius:var(--card-r);background:var(--tint)}
+.rv-chat li,.rv-chat li:first-child{position:relative;max-width:88%;padding:var(--s3) var(--s4);border:0;border-radius:18px 18px 18px 4px;background:var(--surface);box-shadow:0 1px 0 var(--line)}
+.rv-chat li:nth-child(2n){justify-self:end;border-radius:18px 18px 4px 18px;background:var(--primary);color:var(--primary-contrast)}
+.rv-chat li:nth-child(2n) :is(.rv-line,.rv-g,.rv-lm,cite){color:inherit}
+.rv-chat li:nth-child(2n) .rv-stars{color:currentColor}
+.rv-chat li:nth-child(2n) .rv-av{background:color-mix(in srgb,var(--primary-contrast) 22%,transparent);color:inherit}
+.rv-chat blockquote{font:400 16px/1.5 var(--font-body);letter-spacing:0}
+.rv-chat .rv-who{margin-bottom:var(--s2)}
+.rv-chat .rv-av{width:32px;height:32px;font-size:13px}
+@media (min-width:860px){.rv-chat-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:var(--s8);align-items:start}.rv-chat-grid .rv-row-head{flex-direction:column;align-items:flex-start;position:sticky;top:96px}}
+@media (min-width:860px){.rv-scroll{padding:0 max(var(--gutter),calc((100vw - var(--maxw))/2)) var(--s3);scroll-padding-inline:max(var(--gutter),calc((100vw - var(--maxw))/2))}.rv-chat{padding:var(--s6)}}
 `;
