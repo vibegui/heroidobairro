@@ -99,3 +99,18 @@ test("costs: a GraphQL error is 'sem acesso', the rest still counts", async () =
 	expect((c.cloudflare as any).error).toContain("sem acesso");
 	expect(c.totalUsd).toBe(0);
 });
+
+test("costs: Apify is the plan's limit and this cycle's usage (no wallet), read with the token", async () => {
+	const db = fakeD1();
+	await ensureSchema(db);
+	const seen: string[] = [];
+	globalThis.fetch = mock(async (url: string, init?: RequestInit) => {
+		seen.push(`${url} ${new Headers(init?.headers).get("authorization")}`);
+		if (String(url).includes("api.apify.com")) return Response.json({ data: { limits: { maxMonthlyUsageUsd: 39 }, current: { monthlyUsageUsd: 1.25 }, monthlyUsageCycle: { endAt: "2026-12-29T23:59:59.999Z" } } });
+		return Response.json({ errors: [{ message: "no" }] });
+	}) as any;
+	const c = await costs({ DB: db, APIFY_API_TOKEN: "apify_k" } as any, "1d");
+	expect(c.apify).toEqual({ usedUsd: 1.25, limitUsd: 39, cycleEnd: "2026-12-29T23:59:59.999Z" });
+	expect(seen).toContain("https://api.apify.com/v2/users/me/limits Bearer apify_k");
+	expect((await costs({ DB: db } as any, "1d")).apify).toBeNull();
+});

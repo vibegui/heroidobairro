@@ -55,7 +55,7 @@ export type ServiceCost = { service: string; units: number; costUsd: number; ser
 export async function costs(env: Env, range: Range) {
 	const now = Date.now();
 	const f = frame(range, now);
-	const [ops, points, cloudflare, tyxter, openrouter, firecrawl] = await Promise.all([
+	const [ops, points, cloudflare, tyxter, openrouter, firecrawl, apify] = await Promise.all([
 		env.DB.prepare(`SELECT service, op, SUM(units) AS units, SUM(cost_usd) AS costUsd FROM usage WHERE at > ? GROUP BY 1, 2 ORDER BY 4 DESC`)
 			.bind(f.start)
 			.all<Row>()
@@ -68,6 +68,7 @@ export async function costs(env: Env, range: Range) {
 		tyxterBalance(env),
 		openrouterBalance(env),
 		firecrawlBalance(env),
+		apifyBalance(env),
 	]);
 	const byService = new Map<string, ServiceCost>();
 	for (const r of ops) {
@@ -81,7 +82,7 @@ export async function costs(env: Env, range: Range) {
 	for (const s of byService.values()) s.series = bucketize(range, points.filter((p) => p.service === s.service).map((p) => [Number(p.t), Number(p.v)]), now);
 	if (!("error" in cloudflare)) byService.set("cloudflare", { service: "cloudflare", units: cloudflare.workers.requests, costUsd: cloudflare.totalUsd, series: cloudflare.series, ops: cloudflare.ops });
 	const list = [...byService.values()].sort((a, b) => b.costUsd - a.costUsd);
-	return { totalUsd: list.reduce((n, s) => n + s.costUsd, 0), usdBrl: USD_BRL, byService: list, cloudflare, tyxter, openrouter, firecrawl };
+	return { totalUsd: list.reduce((n, s) => n + s.costUsd, 0), usdBrl: USD_BRL, byService: list, cloudflare, tyxter, openrouter, firecrawl, apify };
 }
 
 /** Tyxter's prepaid wallet (real, from its billing API); null without a key, {error} on 403 etc. */
@@ -121,6 +122,22 @@ function firecrawlBalance(env: Env, now = Date.now()) {
 		})
 		.catch((err) => ({ error: String(err?.message ?? err) }));
 	fcCache = { at: now, value };
+	return value;
+}
+
+let apCache: { at: number; value: Promise<{ usedUsd: number; limitUsd: number; cycleEnd: string } | { error: string }> } | undefined;
+/** Apify (real): no prepaid wallet, a monthly plan; what this cycle used of the plan's limit. Cached 60s per isolate. */
+function apifyBalance(env: Env, now = Date.now()) {
+	if (!env.APIFY_API_TOKEN) return Promise.resolve(null);
+	if (apCache && now - apCache.at < 60_000) return apCache.value;
+	const value = fetch("https://api.apify.com/v2/users/me/limits", { headers: { authorization: `Bearer ${env.APIFY_API_TOKEN}` }, signal: AbortSignal.timeout(5_000) })
+		.then(async (r) => {
+			if (!r.ok) throw new Error(`apify ${r.status}`);
+			const { data } = (await r.json()) as { data: { limits: { maxMonthlyUsageUsd: number }; current: { monthlyUsageUsd: number }; monthlyUsageCycle: { endAt: string } } };
+			return { usedUsd: data.current.monthlyUsageUsd, limitUsd: data.limits.maxMonthlyUsageUsd, cycleEnd: data.monthlyUsageCycle.endAt };
+		})
+		.catch((err) => ({ error: String(err?.message ?? err) }));
+	apCache = { at: now, value };
 	return value;
 }
 

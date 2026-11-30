@@ -342,6 +342,7 @@ async function loadStatus() {
       kpi(ty && !ty.error ? brl(Math.round(ty.balanceBrl * 100)) : "—", "saldo Tyxter"),
       kpi(c.openrouter && !c.openrouter.error ? money(c.openrouter.balanceUsd) : "—", "saldo OpenRouter"),
       kpi(c.firecrawl && !c.firecrawl.error ? num(c.firecrawl.remaining) + " créditos" : "—", "saldo Firecrawl"),
+      kpi(c.apify && !c.apify.error ? money(c.apify.limitUsd - c.apify.usedUsd) : "—", c.apify && !c.apify.error ? "saldo Apify · usou " + money(c.apify.usedUsd) + " no mês" : "saldo Apify"),
       kpi(cf && !cf.error ? num(cf.workers.requests) : "—", "requests Worker")),
     charts(
       ...(c.byService || []).map((sv) => chart(sv.service + " · custo (US$)" + (sv.service === "cloudflare" ? "" : " · " + num(sv.units) + " unidades"), sv.ops.map((o) => ({ name: o.op + " (" + num(o.units) + ")", series: o.series })), money)),
