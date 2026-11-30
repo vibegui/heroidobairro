@@ -257,6 +257,17 @@ export function replyText(r?: { id?: string; title?: string }): string | undefin
 }
 
 /** Text of an inbound `message.received`; placeholders for non-text content. */
+/**
+ * The caption of an inbound photo, audio or document. Tyxter's webhook `content.media` comes without it
+ * (seen 30/nov: "faz um cartão de amor pra minha esposa…" on a photo arrived as a photo alone); the raw
+ * provider payload on GET /v1/messages/{id} keeps it (`payload.image.caption`). Undefined when there is none.
+ */
+export async function fetchCaption(env: Parameters<typeof tyxter>[0], messageId: string): Promise<string | undefined> {
+	const m = await tyxter<{ payload?: any }>(env, "GET", `/v1/messages/${encodeURIComponent(messageId)}`);
+	const c = m.payload?.[m.payload?.type]?.caption;
+	return typeof c === "string" && c.trim() ? c.trim() : undefined;
+}
+
 export function inboundText(content: any): string {
 	switch (content?.type) {
 		case "text":

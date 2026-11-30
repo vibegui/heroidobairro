@@ -18,7 +18,7 @@ import { asText, type Outbound, reply, type Send } from "./reply.ts";
 import { RESERVED, SITE_DOMAIN, siteKey } from "./site/generate.ts";
 import { lab } from "./site/lab.ts";
 import { ogKey, publishOg } from "./site/og.ts";
-import { contactKey, inboundDocument, inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
+import { contactKey, fetchCaption, inboundDocument, inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -303,6 +303,9 @@ async function work(env: Env, job: Job) {
 		}
 		const { contact } = job;
 		let { text } = job;
+		// The webhook drops media captions: read it off the message (src/tyxter.ts fetchCaption) before anything uses it.
+		for (const m of [job.media, job.doc] as ({ caption?: string } | undefined)[])
+			if (m && !m.caption?.trim()) m.caption = await fetchCaption(env, job.messageId).catch(() => undefined);
 		if (job.media) {
 			// "[áudio] …" / "[imagem: …] legenda", then the normal flow as if typed (src/media.ts). A photo is also
 			// kept for the next holographic card (src/make.ts): "cartão de Natal pra minha mãe" as caption or after.
