@@ -12,6 +12,7 @@ import { generateAndPublish, type SiteInput, siteBase } from "./site/generate.ts
 import { publishCard } from "./site/holo.ts";
 import { publishOg } from "./site/og.ts";
 import { downloadMedia } from "./tyxter.ts";
+import { complete } from "./llm.ts";
 
 const MAX_PDF_BYTES = 15_000_000;
 const OUT_OF_CREDITS = (what: string) => `Pra montar ${what} precisa de 1 crédito, e os seus acabaram.\n\nPacotes (Pix):\n${PACKAGE_LIST}`;
@@ -74,27 +75,73 @@ export async function makeDeckFromDocument(env: Env, media: any, caption: string
  * the link in bio scraped too) and becomes the page's facts and photos. A profile we can't read (no token,
  * Apify down, not found, private, empty) stops here and says so: never a generic page passed off as his.
  */
-export async function makeLanding(env: Env, req: { name: string; description: string; instagram?: string }, send: Send, who: Who): Promise<true> {
+export async function makeLanding(env: Env, req: { name: string; description: string; instagram?: string; found?: boolean }, send: Send, who: Who): Promise<true> {
 	if (!(await hasCredit(env, who, "a página", send))) return true;
 	const ig = req.instagram?.replace(/^@/, "");
 	await send({ text: ig ? `Bora! Tô lendo o Instagram @${ig} pra montar a página de *${req.name}* 🛠️ Leva uns 40 segundos.` : `Bora! Tô montando a página de *${req.name}* 🛠️ Leva uns 20 segundos.` });
 	let input: SiteInput = { name: req.name, category: "Landing page", info: req.description, whatsapp: phoneIn(req.description) };
+	let read = false;
 	if (ig) {
 		const fromIg = await instagramInput(env, ig, input);
-		if (typeof fromIg === "string") return send({ text: fromIg }).then(() => true as const);
-		input = fromIg;
+		read = typeof fromIg !== "string";
+		// A profile we found ourselves (web search) that can't be read: the page from what he wrote, as before.
+		if (typeof fromIg !== "string") input = fromIg;
+		else if (!req.found) return send({ text: fromIg }).then(() => true as const);
 	}
 	try {
 		const r = await generateAndPublish(env, input, { contact: who.charge ? who.contact : undefined, origin: who.origin });
 		await afterSite(env, who.contact, { name: input.name, category: "Landing page" }, r);
 		await send({
-			text: `Pronto! 🦸 A página de *${input.name}* tá no ar:\n${siteBase(r.slug, who.origin)}\n\n${ig ? `Fiz com o que tá no Instagram @${ig}${input.currentSite ? " e no link da bio" : ""}: as fotos e os serviços são dele. ` : ""}É uma prévia, com a faixa "não oficial". Quer mudar algo? É só me pedir. Pra publicar (1 ano no ar, sem a faixa e no Google), manda *publicar* (${PUBLISH_PRICE.site} créditos).${await creditsLine(env, who)}${KIT_TIP}`,
+			text: `Pronto! 🦸 A página de *${input.name}* tá no ar:\n${siteBase(r.slug, who.origin)}\n\n${read ? `Fiz com o que tá no Instagram @${ig}${input.currentSite ? " e no link da bio" : ""}: as fotos e os serviços são dele. ` : ""}É uma prévia, com a faixa "não oficial". Quer mudar algo? É só me pedir. Pra publicar (1 ano no ar, sem a faixa e no Google), manda *publicar* (${PUBLISH_PRICE.site} créditos).${await creditsLine(env, who)}${KIT_TIP}`,
 		});
 	} catch (err) {
 		await failed(send, err, "a página");
 	}
 	return true;
 }
+
+export const DID_YOU_MEAN = "Antes de montar: você quis dizer";
+
+export interface Existing {
+	exists: boolean;
+	name?: string;
+	instagram?: string;
+	same?: boolean; // every word of the name found is in the ask (no typo)
+}
+
+const EXISTING_PROMPT = `Alguém pediu uma página (landing) no WhatsApp. Pesquise na web se o assunto é um negócio, equipe, grupo, profissional ou projeto que JÁ EXISTE (site, Instagram, Google Maps, Facebook). O nome pedido pode ter erro de digitação ("Filhos do Rento" quando existe "Filhos do Vento" no mesmo lugar e ramo).
+Responda SÓ um objeto JSON: {"exists": true|false, "name": "nome como aparece na internet", "instagram": "perfil sem @, ou null"}
+- exists: true só se achou um resultado claro, do mesmo ramo e do mesmo lugar (se o pedido diz o lugar).
+- Festa, aniversário, evento pessoal, curso ou projeto novo sem presença na internet: exists false.`;
+
+/**
+ * Does the page's subject already exist online (and did the hero mistype it)? One web-search model call
+ * (OpenRouter's web plugin). Undefined on any failure: the landing goes on as before.
+ */
+export async function findExisting(env: Env, name: string, ask: string): Promise<Existing | undefined> {
+	if (!env.OPENROUTER_API_KEY) return;
+	try {
+		const out = await complete(env, [{ role: "system", content: EXISTING_PROMPT }, { role: "user", content: `Nome pedido: ${name}\nPedido: ${ask}` }], {
+			model: env.OPENROUTER_ROUTER_MODEL || "anthropic/claude-haiku-5.5",
+			plugins: [{ id: "web", max_results: 5 }],
+			maxTokens: 300,
+			timeoutMs: 20_000,
+			json: true,
+		});
+		const j = JSON.parse(out!.slice(out!.indexOf("{"), out!.lastIndexOf("}") + 1)) as Existing;
+		const instagram = typeof j.instagram === "string" ? j.instagram.replace(/^@/, "").trim() || undefined : undefined;
+		const found = typeof j.name === "string" ? shortName(j.name) : undefined;
+		// Same name = every word of the name found is in what he wrote (the model's "same" alone let a typo through).
+		const said = new Set(words(ask));
+		return { exists: j.exists === true && !!found, name: found, instagram, same: !!found && words(found).every((w) => said.has(w)) };
+	} catch (err) {
+		console.error("existing lookup failed", { name, err: String(err) });
+	}
+}
+
+/** "Você quis dizer X (instagram.com/x)?": the name found isn't the one asked. */
+export const didYouMean = (e: Existing) =>
+	`${DID_YOU_MEAN} *${e.name}*${e.instagram ? ` (instagram.com/${e.instagram})` : ""}? Achei na internet com um nome parecido. Se for, responde *sim* que eu monto a página com o que tem lá. Se não, me manda o nome certo.`;
 
 const LANDING_PHOTOS = 8;
 
@@ -108,7 +155,8 @@ export async function instagramInput(env: Env, handle: string, base: SiteInput):
 	const linkInBio = p.externalUrl && !/instagram\.com|wa\.me|whatsapp\.com/i.test(p.externalUrl) ? p.externalUrl : undefined;
 	const shop = { name: base.name, mapsUrl: `https://instagram.com/${handle}` }; // brand key: one per handle
 	const [brand, content] = await Promise.all([saveBrand(env, shop, { handle, via: "site", ...p }), linkInBio ? linkInBioContent(env, linkInBio) : undefined]);
-	const name = p.fullName && (base.name === handle || norm(p.fullName).includes(norm(base.name))) ? p.fullName : base.name; // "Vivaldo" → "Vivaldo Lucas"
+	const full = p.fullName && shortName(p.fullName);
+	const name = full && (base.name === handle || norm(full).includes(norm(base.name))) ? full : base.name; // "Vivaldo" → "Vivaldo Lucas"
 	const info = [
 		base.info,
 		`Instagram @${handle}${p.fullName ? ` (${p.fullName})` : ""}${p.category ? `, categoria: ${p.category}` : ""}${p.followers ? `, ${p.followers} seguidores` : ""}.`,
@@ -133,7 +181,11 @@ async function linkInBioContent(env: Env, url: string): Promise<SiteContent | un
 	return c && { ...c, photos: undefined }; // its images are link thumbnails (e-book covers, banners), not his photos
 }
 
+/** "Equipe Filhos do Vento | Assessoria Esportiva" → "Equipe Filhos do Vento": the name, not the tagline. */
+const shortName = (s: string) => s.split(/\s[|–-]\s/)[0]!.trim();
+
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const words = (s: string) => norm(s).split(/[^a-z0-9]+/).filter((w) => w.length > 2);
 
 /** An Instagram handle in what the hero wrote: an instagram.com link or an "@perfil" (not an e-mail). */
 export function handleIn(text: string): string | undefined {
