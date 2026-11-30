@@ -134,14 +134,15 @@ const APIFY_ACTOR = "apify~instagram-profile-scraper"; // ~US$ 0,0026 per profil
  * has to fetch a URL it might not reach (that would fail the whole raio-x). Best effort:
  * undefined without a token, on a missing profile, a timeout or any failure.
  */
-export async function instagramProfile(env: Env, handle: string, maxImages = 2): Promise<InstagramProfile | undefined> {
+/** `timeoutS`: the raio-x waits 20s (a list is waiting); a landing the hero asked for can wait longer (~1 in 5 runs takes >20s). */
+export async function instagramProfile(env: Env, handle: string, maxImages = 2, timeoutS = 20): Promise<InstagramProfile | undefined> {
 	if (!env.APIFY_API_TOKEN) return;
 	try {
-		const res = await fetch(`https://api.apify.com/v2/acts/${APIFY_ACTOR}/run-sync-get-dataset-items?timeout=20&maxTotalChargeUsd=0.01`, {
+		const res = await fetch(`https://api.apify.com/v2/acts/${APIFY_ACTOR}/run-sync-get-dataset-items?timeout=${timeoutS}&maxTotalChargeUsd=0.01`, {
 			method: "POST",
 			headers: { authorization: `Bearer ${env.APIFY_API_TOKEN}`, "content-type": "application/json" },
 			body: JSON.stringify({ usernames: [handle] }),
-			signal: AbortSignal.timeout(25_000),
+			signal: AbortSignal.timeout((timeoutS + 5) * 1000),
 		});
 		if (!res.ok) throw new Error(`apify ${res.status}`);
 		await trackCall(env, "apify.instagram"); // run-sync returns only the items, not the run's usageTotalUsd
