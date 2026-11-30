@@ -6,7 +6,7 @@
 import { balance, creditsCommand, isCreditsCommand, isPackage, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
-import { deckMaterial, lastWork, makeCard, makeDeck, makeLanding } from "./make.ts";
+import { deckMaterial, handleIn, lastWork, makeCard, makeDeck, makeLanding } from "./make.ts";
 import { loadNearby, pickedNumber, tapped } from "./pick.ts";
 import { cepIn } from "./places.ts";
 import { isProposalCommand, proposalCommand } from "./proposal.ts";
@@ -53,6 +53,7 @@ Ações:
 - undo_site: quer desfazer a última mudança no site ("desfaz", "volta como tava").
 - make_deck: quer uma APRESENTAÇÃO / slides / slideshow / pitch de um assunto ou de um texto que mandou ("faz uns slides disso", "transforma isso numa apresentação"). query = o título se disse; feedback = o pedido, com as palavras dele.
 - make_landing: quer uma PÁGINA / landing / site simples que NÃO é de um comércio do Google (um evento, um serviço próprio, um projeto, um curso, uma campanha: "faz uma landing pro meu curso de violão"). query = o nome do que vai na página; feedback = a descrição, com as palavras dele (tudo que ele contou: o que é, preço, contato, data).
+  Um Instagram (@perfil ou link instagram.com) com pedido de página/landing/site pra essa pessoa ou negócio também é make_landing ("faz uma landing com o insta dele", "@fulano.personal faz um site pra ele"): query = o nome da pessoa/negócio se disse; feedback = o pedido inteiro, com o @ ou o link.
 - convert: quer o ÚLTIMO trabalho que a gente fez (ver "Último site feito") em OUTRO formato, sem contar assunto novo ("ficou legal mas eu queria um one-pager, não slide", "transforma isso num site", "faz em slides"). format = "landing" (página, one-pager, site) ou "deck" (slides, apresentação). NUNCA use make_landing/make_deck pra isso: a mensagem é um pedido sobre o último trabalho, não o conteúdo da página.
 - Reclamação, elogio ou comentário sobre o que a gente fez ("ficou cortado", "gostei", "tá estranho") NÃO é make_landing nem make_deck: é edit_site se pede mudança, senão chat.
 - make_card: quer um CARTÃO (de Natal, de aniversário, de Dia das Mães, um convite, um cartão-presente de uma loja pros clientes, "cartão holográfico"), pra ele mesmo mandar pra alguém ("faz um cartão de natal pra minha mãe", "cartão de natal pros clientes da padaria"). feedback = o pedido inteiro, com as palavras dele (ocasião, pra quem, de quem, o que escrever, data, valor).
@@ -62,6 +63,9 @@ Ações:
 Áudio chega como "[áudio] transcrição": classifique a transcrição como se ele tivesse digitado.
 Foto chega como "[imagem: o que tem nela] legenda". Com legenda ou mensagem anterior pedindo mudança no site já feito (pôr os preços/itens do cardápio, usar as cores da fachada/logo, consertar o que o print mostra), edit_site, com feedback = só o pedido em poucas palavras (a gente junta a descrição da foto). Foto sem pedido claro: chat (a gente pergunta o que ele quer).
 Na dúvida, chat.`;
+
+/** "com o insta dele", "do instagram": the ask names an Instagram (with or without the handle). */
+const INSTA = /\binsta(gram)?\b/i;
 
 const clip = (s: string, n = 300) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
@@ -183,8 +187,15 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 		}
 		case "make_landing": {
 			// No name: ask instead of turning the hero's sentence into the page title.
-			if (!intent.query?.trim()) return say("Bora! Me conta o nome que vai no topo da página e o que ela precisa ter (o que é, preço, contato, data).");
-			return makeLanding(env, { name: intent.query.trim(), description: intent.feedback?.trim() || text }, send, who);
+			// An Instagram in the ask (or in the hero's last few messages) is the page's source: read it first.
+			const recent = history.slice(-5).filter((m) => m.direction === "in").map((m) => m.text).reverse();
+			const instagram = [text, intent.feedback ?? "", ...recent].map(handleIn).find(Boolean);
+			if (!instagram && INSTA.test(text)) return say("Bora! Me manda o @ ou o link do Instagram dele que eu leio o perfil e monto a página com o que tem lá.");
+			if (!intent.query?.trim()) {
+				if (instagram) return makeLanding(env, { name: instagram, description: intent.feedback?.trim() || text, instagram }, send, who);
+				return say("Bora! Me conta o nome que vai no topo da página e o que ela precisa ter (o que é, preço, contato, data).");
+			}
+			return makeLanding(env, { name: intent.query.trim(), description: intent.feedback?.trim() || text, instagram }, send, who);
 		}
 		case "convert": {
 			if (!deal) return say("Ainda não fiz nada pra você converter. Me manda o PDF ou me conta o que vai na página.");

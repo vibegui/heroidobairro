@@ -5,7 +5,10 @@ import type { Env, Message } from "./db.ts";
 import type { Send, Who } from "./reply.ts";
 import { afterSite, KIT_TIP, PUBLISH_PRICE } from "./sales.ts";
 import { type DeckSource, publishDeck } from "./site/deck.ts";
-import { generateAndPublish, siteBase } from "./site/generate.ts";
+import { brandInput, currentContent, saveBrand } from "./brand.ts";
+import { instagramHandle, instagramProfile } from "./raiox.ts";
+import { fetchScrape, type SiteContent, siteContent } from "./sitecheck.ts";
+import { generateAndPublish, type SiteInput, siteBase } from "./site/generate.ts";
 import { publishCard } from "./site/holo.ts";
 import { publishOg } from "./site/og.ts";
 import { downloadMedia } from "./tyxter.ts";
@@ -65,20 +68,76 @@ export async function makeDeckFromDocument(env: Env, media: any, caption: string
 	return makeDeck(env, { pdf: { data: base64(file.bytes), filename: media?.filename }, ask: caption }, send, who);
 }
 
-/** A landing page from a description: the site generator with the hero's text as the only facts. */
-export async function makeLanding(env: Env, req: { name: string; description: string }, send: Send, who: Who): Promise<true> {
+/**
+ * A landing page from a description: the site generator with the hero's text as the only facts. With an
+ * `instagram` handle the profile is read first (Apify, ONE run: bio, name, captions, profile picture + 8 posts;
+ * the link in bio scraped too) and becomes the page's facts and photos. A profile we can't read (no token,
+ * Apify down, not found, private, empty) stops here and says so: never a generic page passed off as his.
+ */
+export async function makeLanding(env: Env, req: { name: string; description: string; instagram?: string }, send: Send, who: Who): Promise<true> {
 	if (!(await hasCredit(env, who, "a página", send))) return true;
-	await send({ text: `Bora! Tô montando a página de *${req.name}* 🛠️ Leva uns 20 segundos.` });
+	const ig = req.instagram?.replace(/^@/, "");
+	await send({ text: ig ? `Bora! Tô lendo o Instagram @${ig} pra montar a página de *${req.name}* 🛠️ Leva uns 40 segundos.` : `Bora! Tô montando a página de *${req.name}* 🛠️ Leva uns 20 segundos.` });
+	let input: SiteInput = { name: req.name, category: "Landing page", info: req.description, whatsapp: phoneIn(req.description) };
+	if (ig) {
+		const fromIg = await instagramInput(env, ig, input);
+		if (typeof fromIg === "string") return send({ text: fromIg }).then(() => true as const);
+		input = fromIg;
+	}
 	try {
-		const r = await generateAndPublish(env, { name: req.name, category: "Landing page", info: req.description, whatsapp: phoneIn(req.description) }, { contact: who.charge ? who.contact : undefined, origin: who.origin });
-		await afterSite(env, who.contact, { name: req.name, category: "Landing page" }, r);
+		const r = await generateAndPublish(env, input, { contact: who.charge ? who.contact : undefined, origin: who.origin });
+		await afterSite(env, who.contact, { name: input.name, category: "Landing page" }, r);
 		await send({
-			text: `Pronto! 🦸 A página de *${req.name}* tá no ar:\n${siteBase(r.slug, who.origin)}\n\nÉ uma prévia, com a faixa "não oficial". Quer mudar algo? É só me pedir. Pra publicar (1 ano no ar, sem a faixa e no Google), manda *publicar* (${PUBLISH_PRICE.site} créditos).${await creditsLine(env, who)}${KIT_TIP}`,
+			text: `Pronto! 🦸 A página de *${input.name}* tá no ar:\n${siteBase(r.slug, who.origin)}\n\n${ig ? `Fiz com o que tá no Instagram @${ig}${input.currentSite ? " e no link da bio" : ""}: as fotos e os serviços são dele. ` : ""}É uma prévia, com a faixa "não oficial". Quer mudar algo? É só me pedir. Pra publicar (1 ano no ar, sem a faixa e no Google), manda *publicar* (${PUBLISH_PRICE.site} créditos).${await creditsLine(env, who)}${KIT_TIP}`,
 		});
 	} catch (err) {
 		await failed(send, err, "a página");
 	}
 	return true;
+}
+
+const LANDING_PHOTOS = 8;
+
+/** The profile as the landing's facts and photos, or what to tell the hero when it can't be read. */
+export async function instagramInput(env: Env, handle: string, base: SiteInput): Promise<SiteInput | string> {
+	const ask = "Me conta em poucas palavras o que ele faz (serviços, onde atende, preço, contato) que eu monto a página com isso. (Nenhum crédito foi gasto.)";
+	const p = await instagramProfile(env, handle, LANDING_PHOTOS);
+	if (!p) return `Não consegui ler o Instagram @${handle} agora 😕 (não achei o perfil ou o Instagram não respondeu). ${ask}`;
+	if (p.private) return `O Instagram @${handle} é fechado (privado), então não consigo ver o que tem lá 🔒 ${ask}`;
+	if (!p.bio && !p.captions?.length && !p.postImages?.length) return `O Instagram @${handle} tá vazio pra mim (sem bio nem posts) 😕 ${ask}`;
+	const linkInBio = p.externalUrl && !/instagram\.com|wa\.me|whatsapp\.com/i.test(p.externalUrl) ? p.externalUrl : undefined;
+	const shop = { name: base.name, mapsUrl: `https://instagram.com/${handle}` }; // brand key: one per handle
+	const [brand, content] = await Promise.all([saveBrand(env, shop, { handle, via: "site", ...p }), linkInBio ? linkInBioContent(env, linkInBio) : undefined]);
+	const name = p.fullName && (base.name === handle || norm(p.fullName).includes(norm(base.name))) ? p.fullName : base.name; // "Vivaldo" → "Vivaldo Lucas"
+	const info = [
+		base.info,
+		`Instagram @${handle}${p.fullName ? ` (${p.fullName})` : ""}${p.category ? `, categoria: ${p.category}` : ""}${p.followers ? `, ${p.followers} seguidores` : ""}.`,
+		p.bio && `Bio: ${p.bio}`,
+		p.captions?.length && `Legendas dos posts recentes (dele, as mais novas primeiro):\n${p.captions.map((c) => `- ${c}`).join("\n")}`,
+	].filter(Boolean).join("\n\n");
+	return {
+		...base,
+		...(brand ? brandInput({ ...brand, content }) : { instagram: handle, instagramBio: p.bio, instagramFollowers: p.followers, ...(content && { currentSite: content }) }),
+		name,
+		category: p.category ?? base.category,
+		info,
+		instagram: handle,
+		whatsapp: base.whatsapp ?? content?.whatsapp,
+	};
+}
+
+/** The link in bio's text and WhatsApp: a plain fetch first (link-in-bio pages render on the server), else Firecrawl. */
+async function linkInBioContent(env: Env, url: string): Promise<SiteContent | undefined> {
+	const plain = await fetchScrape(url);
+	const c = (plain && siteContent(plain)) ?? (await currentContent(env, url));
+	return c && { ...c, photos: undefined }; // its images are link thumbnails (e-book covers, banners), not his photos
+}
+
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** An Instagram handle in what the hero wrote: an instagram.com link or an "@perfil" (not an e-mail). */
+export function handleIn(text: string): string | undefined {
+	return instagramHandle(text) ?? /(?:^|[^\w@.])@([A-Za-z0-9_](?:[A-Za-z0-9_.]{0,28}[A-Za-z0-9_])?)/.exec(text)?.[1];
 }
 
 // ---- holographic card (site/holo.ts). A photo sent on WhatsApp waits in R2 inbox/<contact>/photo for the
