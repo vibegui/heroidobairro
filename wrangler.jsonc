@@ -42,6 +42,8 @@
 	"r2_buckets": [{ "binding": "SITES", "bucket_name": "heroidobairro-sites" }],
 	// Cloudflare Browser Rendering: the proposal PDF (src/proposal.ts). The page works without it.
 	"browser": { "binding": "BROWSER" },
+	// /h/* (the hero's page, src/hero.ts): per-IP limit. namespace_id is any account-unique integer.
+	"ratelimits": [{ "name": "HERO_RATE_LIMIT", "namespace_id": "4201", "simple": { "limit": 30, "period": 60 } }],
 	// Inbound WhatsApp messages: the webhook acks and enqueues, the consumer replies (15 min wall,
 	// not waitUntil's ~30s). One message per batch so contacts run in parallel; no retries (a retry
 	// would send the replies again). Create once: bunx wrangler queues create heroidobairro-replies

@@ -6,6 +6,7 @@ import { dev } from "./dev.ts";
 import { sendFollowups } from "./followup.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { makeDeckFromDocument } from "./make.ts";
+import { hero } from "./hero.ts";
 import { handleMcp } from "./mcp.ts";
 import { proposalCommand, proposalKey } from "./proposal.ts";
 import { salesCommand } from "./sales.ts";
@@ -184,6 +185,9 @@ app.get("/health", (c) =>
 		mcpAuth: !!c.env.MCP_AUTH_TOKEN,
 	}),
 );
+
+// The hero's page: /h/<one-time token> → session cookie → /h (src/hero.ts).
+app.route("/h", hero);
 
 // Agent playground for local dev (404 unless DEV_CHAT=1 on localhost).
 app.route("/dev", dev);

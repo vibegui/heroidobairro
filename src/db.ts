@@ -30,6 +30,8 @@ export interface Env {
 	REPLIES?: Queue<import("./index.ts").Job>;
 	/** public/ (the landing), for `/` once the Worker runs first there. */
 	ASSETS?: Fetcher;
+	/** Per-IP limit on /h/* (src/hero.ts). Unbound (tests) = no limit. */
+	HERO_RATE_LIMIT?: RateLimit;
 }
 
 export interface Message {
@@ -81,6 +83,11 @@ export function ensureSchema(db: D1Database) {
 				// The contact's newest search (src/reply.ts): an older one still running stops sending.
 				`CREATE TABLE IF NOT EXISTS searches (contact TEXT PRIMARY KEY, gen TEXT NOT NULL, at INTEGER NOT NULL)`,
 				`CREATE TABLE IF NOT EXISTS wa_ids (contact TEXT PRIMARY KEY, wa_id TEXT NOT NULL)`,
+				// The hero's page (src/hero.ts): one-time links and sessions, SHA-256 of the token only.
+				`CREATE TABLE IF NOT EXISTS hero_links (hash TEXT PRIMARY KEY, contact TEXT NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER)`,
+				`CREATE INDEX IF NOT EXISTS hero_links_expires ON hero_links (expires_at)`,
+				`CREATE TABLE IF NOT EXISTS hero_sessions (hash TEXT PRIMARY KEY, contact TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
+				`CREATE INDEX IF NOT EXISTS hero_sessions_expires ON hero_sessions (expires_at)`,
 			].map((sql) => db.prepare(sql)),
 		)
 		.catch((err) => {
