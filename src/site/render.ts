@@ -13,7 +13,7 @@ import * as Reviews from "./sections/Reviews.tsx";
 import * as Services from "./sections/Services.tsx";
 import { shiftL } from "./color.ts";
 import { OPEN_SCRIPT } from "./hours.ts";
-import { FONT_SPECS, fallbackFor, PERSONALITIES, type PersonalityName, SINGLE_WEIGHT } from "./personality.ts";
+import { FONT_SPECS, fallbackFor, PERSONALITIES, type PersonalityName, POSTER_K, SINGLE_WEIGHT } from "./personality.ts";
 import { mapsSearch, PhoneIcon, PinIcon, STICKER_CSS, telLink, WhatsIcon, waLink } from "./ui.tsx";
 
 type Section = { default: (props: any) => unknown; css: string };
@@ -245,7 +245,7 @@ ${seo.image ? `<meta property="og:image" content="${esc(seo.image)}">\n${seo.ima
 <link rel="stylesheet" href="${esc(fonts)}">
 <script type="application/ld+json">${jsonLd(page, f)}</script>
 <style>
-:root{--primary:${t.primary};--primary-contrast:${t.primaryContrast};--accent:${t.accent};--accent-contrast:${d.accentContrast};--accent-ink:${d.accentInk};--primary-ink:${d.primaryInk};--accent-on-text:${d.accentOnText};--wash:${d.wash};--bg:${t.background};--surface:${t.surface};--text:${t.text};--muted:${t.muted};--radius:${t.radius}px;--space:${SPACING[t.spacing]}px;--font-heading:"${t.fontHeading}",${fallbackFor(t.fontHeading)};--font-body:"${t.fontBody}",system-ui,-apple-system,sans-serif;--h-w:${weight};color-scheme:${dark ? "dark" : "light"}}
+:root{--primary:${t.primary};--primary-contrast:${t.primaryContrast};--accent:${t.accent};--accent-contrast:${d.accentContrast};--accent-ink:${d.accentInk};--primary-ink:${d.primaryInk};--accent-on-text:${d.accentOnText};--wash:${d.wash};--bg:${t.background};--surface:${t.surface};--text:${t.text};--muted:${t.muted};--radius:${t.radius}px;--space:${SPACING[t.spacing]}px;--font-heading:"${t.fontHeading}",${fallbackFor(t.fontHeading)};--font-body:"${t.fontBody}",system-ui,-apple-system,sans-serif;--h-w:${weight};--poster-k:${POSTER_K[t.fontHeading] ?? 0.86};color-scheme:${dark ? "dark" : "light"}}
 ${BASE}${STICKER_CSS}${persona ? `:root{${persona.vars}}${persona.css}` : ""}
 ${[...used].map((k) => SECTIONS[k].css).join("")}
 </style>

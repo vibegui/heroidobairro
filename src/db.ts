@@ -88,6 +88,11 @@ export function ensureSchema(db: D1Database) {
 				`CREATE INDEX IF NOT EXISTS hero_links_expires ON hero_links (expires_at)`,
 				`CREATE TABLE IF NOT EXISTS hero_sessions (hash TEXT PRIMARY KEY, contact TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
 				`CREATE INDEX IF NOT EXISTS hero_sessions_expires ON hero_sessions (expires_at)`,
+				// Two versions per site (src/choice.ts): which one the hero liked. chosen NULL = still choosing; the
+				// directions + category are what we learn from (which art direction wins, per kind of business);
+				// auto = nobody chose in ~20h and A was taken (not a preference); nudged_at = the one "1 ou 2?" reminder.
+				`CREATE TABLE IF NOT EXISTS site_choices (id INTEGER PRIMARY KEY AUTOINCREMENT, contact TEXT NOT NULL, slug TEXT NOT NULL, slug_b TEXT NOT NULL, dir_a TEXT, dir_b TEXT, category TEXT, business TEXT NOT NULL, chosen INTEGER CHECK (chosen IN (1,2)), auto INTEGER NOT NULL DEFAULT 0, nudged_at INTEGER, at INTEGER NOT NULL, decided_at INTEGER)`,
+				`CREATE INDEX IF NOT EXISTS site_choices_contact ON site_choices (contact, at)`,
 			].map((sql) => db.prepare(sql)),
 		)
 		.catch((err) => {

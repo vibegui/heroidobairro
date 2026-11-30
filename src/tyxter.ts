@@ -250,6 +250,8 @@ export async function sendTo(env: { DB?: D1Database }, contact: string): Promise
  */
 export function replyText(r?: { id?: string; title?: string }): string | undefined {
 	if (!r) return;
+	const v = /^versao:([12])$/.exec(r.id ?? "")?.[1];
+	if (v) return `[escolheu a versão ${v}]`;
 	const n = /^negocio:(\d+)$/.exec(r.id ?? "")?.[1];
 	return n ? `[escolheu o negócio ${n}: ${r.title ?? ""}]` : `[${r.title ?? r.id ?? "interactive"}]`;
 }

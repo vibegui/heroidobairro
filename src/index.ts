@@ -3,6 +3,7 @@ import { mcpAuthorized } from "./auth.ts";
 import { creditsCommand, grantPromo, notify, onPaymentPaid, reconcilePending } from "./credits.ts";
 import { type Env, ensureSchema, firstDelivery, getConversation, rememberWaId, saveMessage, setName } from "./db.ts";
 import { dev } from "./dev.ts";
+import { sweepChoices } from "./choice.ts";
 import { sendFollowups } from "./followup.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { makeDeckFromDocument } from "./make.ts";
@@ -379,14 +380,15 @@ app.all("/mcp", async (c) => {
 
 export default {
 	fetch: app.fetch,
-	/** Every minute: credit Pix payments whose payment.paid never arrived, the ~20h nudge. */
+	/** Every minute: credit Pix payments whose payment.paid never arrived, the "1 ou 2?" nudge / auto-choice, the ~20h nudge. */
 	async scheduled(_e: ScheduledController, env: Env, ctx: ExecutionContext) {
 		const run = (name: string, job: () => Promise<unknown>) => job().catch((err) => console.error("cron job failed", { name, err: String(err) }));
 		ctx.waitUntil(
 			ensureSchema(env.DB).then(() =>
 				Promise.all([
 					run("payments", async () => Promise.all((await reconcilePending(env)).map((d) => notify(env, d.contact, d.text)))),
-					run("followups", () => sendFollowups(env)),
+					// The versions sweep first: an auto-chosen site opens its deal, then the followup sees it.
+					run("followups", async () => (await sweepChoices(env).catch((err) => console.error("choices sweep failed", { err: String(err) })), sendFollowups(env))),
 				]),
 			),
 		);
