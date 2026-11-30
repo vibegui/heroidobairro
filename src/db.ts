@@ -11,6 +11,10 @@ export interface Env {
 	/** The intent router's model (src/router.ts), fast and cheap. */
 	OPENROUTER_ROUTER_MODEL?: string;
 	OPENROUTER_CHAT_MODEL?: string; // the conversation (default: the router model, Haiku)
+	/** Transcribes inbound voice notes (src/media.ts); default AUDIO_MODEL. */
+	OPENROUTER_AUDIO_MODEL?: string;
+	/** Describes inbound photos (src/media.ts); default the router model. */
+	OPENROUTER_VISION_MODEL?: string;
 	DEV_CHAT?: string;
 	GOOGLE_PLACES_API_KEY?: string;
 	ADMIN_EMAILS?: string;

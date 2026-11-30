@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { balance, grant } from "../src/credits.ts";
 import { ensureSchema, type Message } from "../src/db.ts";
 import type { Outbound } from "../src/reply.ts";
-import { ROUTER_MODEL, routed } from "../src/router.ts";
+import { ROUTER_MODEL, routed, withPhoto } from "../src/router.ts";
 import { afterSite } from "../src/sales.ts";
 import { editsLeft } from "../src/site/edit.ts";
 import { generateAndPublish } from "../src/site/generate.ts";
@@ -153,4 +153,33 @@ test("edit_site: the model changed nothing (missing data) → asks for it, no 'a
 	expect(r.texts[1]).toContain("qual é o preço do pão?");
 	expect(store.get(`sites/${slug}/index.html`)).toBe(before);
 	expect(await editsLeft(env.DB, slug)).toBe(5);
+});
+
+test("edit_site from a menu photo: the photo goes with the ask, its prices stay (and stay for the next edit)", async () => {
+	const { env, store, slug } = await setup();
+	const photo = "[imagem: Cardápio em lousa: Pão francês R$ 0,90; Sonho de creme R$ 7,50.] coloca esses preços no site";
+	const edited = {
+		theme: { personality: "moderno", primary: "#1d3a8a", accent: "#f7c518" },
+		sections: [
+			{ __resolveType: "site/sections/Hero.tsx", variant: "minimal", title: "Padaria Estrela" },
+			{ __resolveType: "site/sections/Services.tsx", variant: "menu", title: "Cardápio", items: [{ title: "Pão francês", price: "R$ 0,90" }, { title: "Sonho de creme", price: "R$ 7,50" }, { title: "Bolo", price: "R$ 99,00" }] },
+		],
+		changes: "Coloquei o cardápio com os preços.",
+		mudou: true,
+	};
+	const calls = mockLLM({ action: "edit_site", feedback: "coloca esses preços no site" }, edited);
+	const out: Outbound[] = [];
+	const history: Message[] = [{ id: 1, contact: C, direction: "in", text: photo, at: 1 }];
+	expect(await routed(env, photo, history, async (m) => void out.push(m), { contact: C, charge: true })).toBe(true);
+	expect(calls[0].messages[1].content).toContain(`Foto que ele mandou: ${photo}`);
+	const items = JSON.parse(store.get(`sites/${slug}/pages-home.json`)!).sections.find((s: any) => s.__resolveType.includes("Services")).items;
+	expect(items.map((i: any) => i.price)).toEqual(["R$ 0,90", "R$ 7,50", undefined]); // R$ 99 is in no data: dropped
+	expect(JSON.parse(store.get(`sites/${slug}/input.json`)!).info).toContain("R$ 0,90");
+});
+
+test("withPhoto: only a photo from the last few messages joins the ask", () => {
+	const m = (direction: "in" | "out", text: string, id: number): Message => ({ id, contact: C, direction, text, at: id });
+	const photo = "[imagem: cardápio, Pão R$ 1,00]";
+	expect(withPhoto("sim", [m("in", photo, 1), m("out", "Quer que eu coloque no site?", 2), m("in", "sim", 3)])).toBe(`sim\nFoto que ele mandou: ${photo}`);
+	expect(withPhoto("muda a cor", [m("in", photo, 1), m("out", "a", 2), m("in", "b", 3), m("out", "c", 4), m("in", "muda a cor", 5)])).toBe("muda a cor");
 });

@@ -53,6 +53,8 @@ Devolva o site INTEIRO atualizado, no mesmo formato acima ({"theme","seo","secti
 - Fatos (telefone, endereço, horário, fotos, nota, depoimentos, preços) vêm só dos dados. Se pedirem um fato que não está nos dados, não invente.
 - Se você NÃO mudou nada (falta informação, o pedido não dá), devolva "mudou": false e em "changes" a pergunta pedindo exatamente o que falta (ex.: "Qual é o preço do pão francês?"). Se mudou, "mudou": true.`;
 
+const PRICE = /R\$\s?\d|\d+,\d{2}\b/;
+
 /** "Ainda não mudei nada porque faltam informações": the model's no-op, even when it forgets "mudou": false. */
 const NO_CHANGE = /\b(nao|não) (mudei|alterei|consegui|fiz|troquei)\b|\bainda n[aã]o\b|\bfalta(m)? (a |o |as |os )?(informa|dado)|\bpreciso (que|de|da|do)\b/i;
 
@@ -100,7 +102,11 @@ export async function editSite(env: Env, slug: string, feedback: string): Promis
 	if (!env.SITES) throw new Error("R2 binding SITES missing");
 	const page = await readJson<Page>(env, siteKey(slug, "pages-home.json"));
 	if (!page) throw new Error(`site ${slug} not found`);
-	const input = (await readJson<SiteInput>(env, siteKey(slug, "input.json"))) ?? inputFromPage(page);
+	const saved = (await readJson<SiteInput>(env, siteKey(slug, "input.json"))) ?? inputFromPage(page);
+	// Prices the hero gave (typed, or read off a menu photo) become facts, kept for the next edits: assemble drops
+	// any price that is not in `info` (generate.ts priceInData).
+	const priced = PRICE.test(feedback);
+	const input = priced ? { ...saved, info: [saved.info, `Do herói: ${feedback}`].filter(Boolean).join("\n") } : saved;
 	const started = Date.now();
 	let next: Page;
 	let changes: string;
@@ -130,6 +136,7 @@ export async function editSite(env: Env, slug: string, feedback: string): Promis
 	console.log("site edit", { slug, ms: Date.now() - started });
 	await env.SITES.put(`${versionPrefix(slug)}${Date.now()}.json`, JSON.stringify(page), { httpMetadata: { contentType: "application/json" } });
 	await publish(env, slug, next, "edit");
+	if (priced) await env.SITES.put(siteKey(slug, "input.json"), JSON.stringify(input), { httpMetadata: { contentType: "application/json" } });
 	return { changed: true, changes };
 }
 
