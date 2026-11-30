@@ -5,7 +5,7 @@ import { grant, spend } from "../credits.ts";
 import type { Env } from "../db.ts";
 import type { Business } from "../places.ts";
 import { type ChatMessage, complete } from "../llm.ts";
-import { grammarFor, layoutOf, PERSONALITIES, PERSONALITY_NAMES, type PersonalityName } from "./personality.ts";
+import { grammarFor, layoutOf, PERSONALITIES, PERSONALITY_NAMES, type PersonalityName, QUIET } from "./personality.ts";
 import { hexToOklch } from "./color.ts";
 import { formatAddress, groupHours, prettyTime } from "./hours.ts";
 import { normalizeTheme, type Page, renderPage } from "./render.ts";
@@ -818,6 +818,18 @@ export function suggestDirections(input: SiteInput, shift = 0): PersonalityName[
 	return [...all.slice(start), ...all.slice(0, start)].slice(0, 3);
 }
 
+/**
+ * The second version's suggestions: same kind, but the other register first (QUIET vs expressive) from
+ * the first version's likely direction, so A and B are two different energies, not neighbours.
+ */
+export function secondDirections(input: SiteInput): PersonalityName[] {
+	const first = suggestDirections(input)[0]!;
+	const k = kindOf(input);
+	const all = [...new Set([...suggestDirections(input, 1), ...k.looks.map((l) => l.personality)])].filter((n) => n !== first);
+	const other = all.filter((n) => QUIET.has(n) !== QUIET.has(first));
+	return [...other, ...all.filter((n) => !other.includes(n))].slice(0, 3);
+}
+
 export const SYSTEM = `Você monta o site de um pequeno negócio de bairro no Brasil a partir de uma biblioteca de seções prontas.
 Seu trabalho: escolher a personalidade visual e as cores, as seções e variantes, e escrever o texto. Devolva SÓ um objeto JSON, sem markdown:
 {"theme":{"personality":"<${PERSONALITY_NAMES.join("|")}>","primary":"#rrggbb","accent":"#rrggbb","fontHeading":"(uma da lista da personalidade)","fontBody":"(uma da lista da personalidade)"},
@@ -918,9 +930,9 @@ async function draftWithModel(env: Env, input: SiteInput, second = false): Promi
 	const old = currentSite
 		? `\n\nSite antigo do negócio (${currentSite.url}), o texto da página:\n${[currentSite.title, currentSite.description].filter(Boolean).join("\n")}\n${currentSite.text}`
 		: "";
-	// The second version starts from the next suggestion, so the two come out different (assemble guarantees it).
-	const suggested = suggestDirections(input, second ? 1 : 0).map((n) => `- ${n}: ${grammarText(grammarFor(n, input.name))}`).join("\n");
-	const facts = `Dados do negócio:\n${JSON.stringify(data, null, 1)}${old}\n\nDireções sugeridas pra este negócio, nesta ordem, cada uma com a gramática DESTE negócio (use essa, não a base):\n${suggested}${second ? "\n\nEsta é a SEGUNDA versão do site: o herói vai escolher entre duas. Use a primeira direção sugerida e um Hero diferente do óbvio." : ""}`;
+	// The second version starts from the other register (secondDirections), so the two come out different.
+	const suggested = (second ? secondDirections(input) : suggestDirections(input)).map((n) => `- ${n}: ${grammarText(grammarFor(n, input.name))}`).join("\n");
+	const facts = `Dados do negócio:\n${JSON.stringify(data, null, 1)}${old}\n\nDireções sugeridas pra este negócio, nesta ordem, cada uma com a gramática DESTE negócio (use essa, não a base):\n${suggested}${second ? "\n\nEsta é a SEGUNDA versão do site: o herói vai escolher entre duas. Use a primeira direção sugerida (ela tem outra energia que a primeira versão) e um Hero diferente do óbvio." : ""}`;
 	const user = images.length
 		? [
 				{ type: "text", text: `${facts}\n\nImagens da marca, nesta ordem: ${input.logoUrl ? "foto de perfil do Instagram, " : ""}fachada ou foto do Google${input.instagramPosts?.length ? ", posts recentes" : ""}.` },
@@ -954,7 +966,8 @@ export async function generatePage(env: Env, input: SiteInput, opts: { second?: 
  */
 export function restyle(input: SiteInput, g: Generated, avoid: PersonalityName): Page {
 	if (!g.draft) return template(input, { avoid });
-	const to = [...suggestDirections(input), ...PERSONALITY_NAMES].find((n) => n !== avoid)!;
+	const pool = [...suggestDirections(input), ...secondDirections(input), ...PERSONALITY_NAMES].filter((n) => n !== avoid);
+	const to = pool.find((n) => QUIET.has(n) !== QUIET.has(avoid)) ?? pool[0]!; // the other register first
 	const theme = g.draft.theme && typeof g.draft.theme === "object" ? (g.draft.theme as Record<string, unknown>) : {};
 	const sections = Array.isArray(g.draft.sections) ? g.draft.sections.map((x: any) => (x && typeof x === "object" && x.__resolveType !== type("Custom") ? { ...x, variant: undefined } : x)) : [];
 	return assemble(input, { ...g.draft, theme: { ...theme, personality: to, fontHeading: undefined, fontBody: undefined }, sections });
