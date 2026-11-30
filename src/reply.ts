@@ -328,7 +328,6 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 		// Only one came out: it's the site, straight to the deal and the proposal (as before).
 		const og = publishOg(env, r.a.slug);
 		await siteChosen(env, b, r.a, send, who, used);
-import { record } from "./funnel.ts";
 		await og;
 	} else if (r.err instanceof NoCredits) {
 		await send({ text: r.err.message }); // spent in between (another pick at the same time)
@@ -346,6 +345,7 @@ const within = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<u
 async function siteChosen(env: Env, b: Business, site: { slug: string; url: string; preview_url: string }, send: Send, who: Who, extra = "") {
 	const prep = proposalPrep(env, b); // rivals + copy for the proposal
 	const deal = await afterSite(env, who.contact, b, site);
+	await record(env.DB, "site_generated", { contact: who.contact, slug: site.slug });
 	await send({ text: siteReady(b.name, who.origin ? site.preview_url : site.url) + extra + (deal ? PROPOSAL_NEXT : "") });
 	if (deal)
 		await sendProposal(env, deal, send, { origin: who.origin, prep, tip: KIT_TIP }).catch(async (err) => {
