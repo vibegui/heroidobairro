@@ -83,7 +83,7 @@ test("templateCard: offline preset + 'pra minha mãe' → Para Mãe", () => {
 	expect(templateCard("parabéns pro Zé").preset).toBe("aniversario");
 });
 
-test("renderCard: escaped, cover + iOS permission on tap, share on WhatsApp, noindex + selo only in preview, snow only on Natal", () => {
+test("renderCard: escaped, cover + iOS permission on tap, no share button, noindex + selo only in preview, snow only on Natal", () => {
 	const c = cleanCard(CARD, "natal")!;
 	const html = renderCard({ ...c, preview: true, url: "https://x.heroidobairro.com.br", image: "https://x.heroidobairro.com.br/og.jpg" });
 	expect(html).toContain("&lt;b&gt;obrigado&lt;/b&gt;");
@@ -91,7 +91,7 @@ test("renderCard: escaped, cover + iOS permission on tap, share on WhatsApp, noi
 	expect(html).toContain('class="cover"');
 	expect(html).toContain("requestPermission");
 	expect(html).toContain("deviceorientation");
-	expect(html).toContain("https://wa.me/?text=");
+	expect(html).not.toContain("wa.me"); // the page is the link people already got on WhatsApp
 	expect(html).toContain('content="noindex,nofollow"');
 	expect(html).toContain('class="hint"');
 	expect(html).toContain('class="snow"');
