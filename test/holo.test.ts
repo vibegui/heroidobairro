@@ -176,3 +176,49 @@ test("photoMime + inboundImage", () => {
 	expect(inboundImage({ type: "media", media: { kind: "image", asset_id: "a" } })).toMatchObject({ asset_id: "a" });
 	expect(inboundImage({ type: "media", media: { kind: "document" } })).toBeUndefined();
 });
+
+test("Gui's invite: the event link is read, then 'sim, e aqui está o esquilo' redoes the card on the same link with the photo", async () => {
+	const { env, store } = await setup();
+	await grant(env.DB, C, 3, "promo_builders_day", C);
+	const page = `<html><head><title>RSVP to bbq on us | Partiful</title><meta name="description" content="Before 2026 wraps up, we're bringing MAYA founders together."></head><body><h1>bbq on us</h1><p>Friday, Dec 4 12:30pm BRT. Hosted by Monica. 12:30pm: Precision Leadership Masterclass. 2pm: BBQ and time with fellow founders.</p></body></html>`;
+	let intent: unknown = { action: "make_card", feedback: "convite pra esse evento com o endereço Rua Inglaterra, 426" };
+	const cardCalls = mock({});
+	const base = globalThis.fetch;
+	globalThis.fetch = (async (url: string, init?: RequestInit) => {
+		if (String(url).startsWith("https://partiful.com/")) return new Response(page, { headers: { "content-type": "text/html; charset=utf-8" } });
+		// the router call gets the current intent; the card prompt and Tyxter go to mock()
+		if (String(url).includes("tyxter") || String(init?.body).includes("Você escreve o texto de um cartão")) return base(url, init);
+		return Response.json({ choices: [{ message: { content: JSON.stringify(intent) } }] });
+	}) as any;
+
+	const ask = "https://partiful.com/e/UK6K01foYdEv1xjrICKP faz um cartao de convite pra esse evento e bota o endereco Rua Inglaterra, 426";
+	const history = [{ id: 1, contact: C, direction: "in" as "in" | "out", text: ask, at: 1 }];
+	const o = collect();
+	expect(await routed(env, ask, history, o.send, { contact: C, charge: true })).toBe(true);
+	expect(cardCalls[0].messages[1].content).toContain("Friday, Dec 4");
+	const key = [...store.keys()].find((k) => k.endsWith("/holo.json"))!;
+	const slug = key.split("/")[1];
+	expect(JSON.parse(store.get(key).body).photo).toBeUndefined();
+
+	// he sends the squirrel and says yes to our question: the same card, redone with the photo
+	expect(await savePhoto(env, C, { kind: "image", asset_id: "mda_3" })).toBe(true);
+	intent = { action: "edit_site", feedback: "sim, e aqui está o esquilo" };
+	const said = "Me manda o que falta pra eu refazer o cartão: título, data, hora e local, e a foto do esquilo churrasqueiro.";
+	const photoMsg = "[imagem: um esquilo de chapéu de cowboy ao lado de uma churrasqueira] sim, e aqui esta o esquilo";
+	history.push({ id: 2, contact: C, direction: "out", text: o.texts().at(-1)!, at: 2 }, { id: 3, contact: C, direction: "out", text: said, at: 3 }, { id: 4, contact: C, direction: "in", text: photoMsg, at: 4 });
+	const p = collect();
+	expect(await routed(env, photoMsg, history, p.send, { contact: C, charge: true })).toBe(true);
+	expect(p.texts().join("\n")).not.toContain("Não consegui");
+	expect(p.texts().at(-1)).toContain(`Pronto, atualizei o cartão com a sua foto: https://${slug}.heroidobairro.com.br`);
+	const edit = cardCalls.at(-1).messages[1].content;
+	expect(edit).toContain("Cartão atual");
+	expect(edit).toContain("esquilo churrasqueiro");
+	const card = JSON.parse(store.get(key).body);
+	expect(card.photo).toStartWith(`https://${slug}.heroidobairro.com.br/photo.jpg?v=`);
+	expect(card.url).toBe(`https://${slug}.heroidobairro.com.br`);
+	expect(store.get(`sites/${slug}/photo.jpg`).httpMetadata.contentType).toBe("image/jpeg");
+	expect([...store.keys()].filter((k) => k.endsWith("/holo.json"))).toHaveLength(1); // no new card, no new charge
+	expect(await balance(env.DB, C)).toBe(2);
+	// an invite full of info ("livre") still shows the photo he sent
+	expect(renderCard({ ...card, layout: "livre", blocks: [{ type: "highlight", text: "Sexta, 4/12" }] })).toContain('<div class="photo">');
+});

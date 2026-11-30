@@ -226,13 +226,22 @@ export async function pendingPhoto(env: Env, contact: string): Promise<{ bytes: 
 	return { bytes: new Uint8Array(await obj.arrayBuffer()), mime: obj.httpMetadata?.contentType ?? "image/jpeg" };
 }
 
+/** A link in the request (an event page, a menu): its text goes with the ask, so the card has the date and place. */
+export async function withLink(ask: string): Promise<string> {
+	const link = /https?:\/\/[^\s<>"]+/.exec(ask)?.[0];
+	if (!link || handleIn(link)) return ask;
+	const page = await fetchScrape(link).then((s) => s && siteContent(s)).catch(() => undefined);
+	if (!page) return ask;
+	return `${ask}\n\nO que tem no link (${page.url}):\n${[page.title, page.description, page.text].filter(Boolean).join("\n").slice(0, 2500)}`;
+}
+
 /** A holographic card from the hero's request (+ the pending photo) → the link, a deal "Cartão" and the tip. */
 export async function makeCard(env: Env, ask: string, send: Send, who: Who): Promise<true> {
 	if (!(await hasCredit(env, who, "o cartão", send))) return true;
 	const photo = await pendingPhoto(env, who.contact).catch(() => undefined);
 	await send({ text: `Bora! Tô fazendo o cartão holográfico${photo ? " com a sua foto" : ""} ✨ Leva uns 15 segundos.` });
 	try {
-		const r = await publishCard(env, { ask, photo }, { contact: who.charge ? who.contact : undefined, origin: who.origin });
+		const r = await publishCard(env, { ask: await withLink(ask), photo }, { contact: who.charge ? who.contact : undefined, origin: who.origin });
 		const og = publishOg(env, r.slug); // the card tilted as the link preview (never rejects)
 		await afterSite(env, who.contact, { name: r.card.title, category: "Cartão" }, r);
 		await send({

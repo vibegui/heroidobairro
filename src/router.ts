@@ -6,7 +6,9 @@
 import { balance, creditsCommand, isCreditsCommand, isPackage, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
-import { deckMaterial, DID_YOU_MEAN, didYouMean, findExisting, handleIn, lastWork, makeCard, makeDeck, makeLanding } from "./make.ts";
+import { deckMaterial, DID_YOU_MEAN, didYouMean, findExisting, handleIn, lastWork, makeCard, makeDeck, makeLanding, pendingPhoto, withLink } from "./make.ts";
+import { editCard } from "./site/holo.ts";
+import { publishOg } from "./site/og.ts";
 import { loadNearby, pickedNumber, tapped } from "./pick.ts";
 import { cepIn } from "./places.ts";
 import { isProposalCommand, proposalCommand } from "./proposal.ts";
@@ -183,7 +185,7 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 			const site = named ?? deal;
 			if (!site) return say("Ainda não fiz nenhum site pra você. Me manda sua localização que eu te mostro uns negócios aqui perto.");
 			if (intent.action === "unlock_edits") return unlock(env, site, history, send, who);
-			return siteEdit(env, site, intent.action === "undo_site" ? null : withPhoto(intent.feedback?.trim() || text, history), send, who);
+			return siteEdit(env, site, intent.action === "undo_site" ? null : withPhoto(intent.feedback?.trim() || text, history), send, who, lastOut?.text);
 		}
 		case "make_deck": {
 			// Slides need material: what was pasted, else the last thing we made; never a deck about the request itself.
@@ -243,8 +245,8 @@ export function withPhoto(feedback: string, history: Message[]): string {
 	return photo && !feedback.includes(photo) ? `${feedback}\nFoto que ele mandou: ${photo}` : feedback;
 }
 
-/** feedback null = undo. `who.charge` false (playground): no quota. */
-async function siteEdit(env: Env, site: Deal, feedback: string | null, send: Send, who: Who): Promise<boolean> {
+/** feedback null = undo. `who.charge` false (playground): no quota. `before`: our last message (cards use it). */
+async function siteEdit(env: Env, site: Deal, feedback: string | null, send: Send, who: Who, before?: string): Promise<boolean> {
 	const say = (text: string) => send({ text });
 	const link = siteBase(site.slug, who.origin);
 	try {
@@ -257,6 +259,9 @@ async function siteEdit(env: Env, site: Deal, feedback: string | null, send: Sen
 			await say(`${EDITS_OFFER} (*${site.business}*) acabaram. Quer usar 1 crédito pra liberar mais 5?`);
 			return true;
 		}
+		// A card: redone on its link. "sim, e aqui a foto" only makes sense with what we asked right before.
+		if (await env.SITES?.head(`sites/${site.slug}/holo.json`))
+			return await cardEdit(env, site, before ? `${feedback}\nO que a gente tinha falado antes: ${before.slice(0, 1500)}` : feedback, say, who);
 		await say(`Ajustando o site da *${site.business}*…`);
 		const r = await editSite(env, site.slug, feedback);
 		if (!r.changed) {
@@ -271,6 +276,21 @@ async function siteEdit(env: Env, site: Deal, feedback: string | null, send: Sen
 		console.error("site edit failed", { slug: site.slug, err: String(err) });
 		await say(FAILED);
 	}
+	return true;
+}
+
+/** A card (holo.ts) has no page to edit: the card is redone on the same link, with the photo he just sent. */
+async function cardEdit(env: Env, site: Deal, feedback: string, say: (t: string) => Promise<unknown>, who: Who): Promise<boolean> {
+	await say(`Ajustando o cartão *${site.business}*…`);
+	const photo = feedback.includes("[imagem:") ? await pendingPhoto(env, who.contact).catch(() => undefined) : undefined;
+	const card = await editCard(env, site.slug, await withLink(feedback), photo).catch((err) => console.error("card edit failed", { slug: site.slug, err: String(err) }));
+	if (!card) {
+		await say("Não consegui mudar o cartão dessa vez, ele continua como tava. Me fala de outro jeito?");
+		return true;
+	}
+	if (who.charge) await useEdit(env.DB, site.slug);
+	await publishOg(env, site.slug); // the link preview shows the new card
+	await say(`Pronto, atualizei o cartão${photo ? " com a sua foto" : ""}: ${siteBase(site.slug, who.origin)}\n\nAbre de novo que já tá diferente.`);
 	return true;
 }
 
