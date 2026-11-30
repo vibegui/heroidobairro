@@ -115,7 +115,7 @@ test("searchNearby: a closed one is left out, a doubtful one goes after the live
 				places: [
 					{ displayName: { text: "Salão Fechado" }, location: { latitude: -22.9501, longitude: -43.18 }, reviews: at("fechou definitivamente", 60), userRatingCount: 9, nationalPhoneNumber: "1" },
 					{ displayName: { text: "Faz Tempo" }, location: { latitude: -22.9502, longitude: -43.18 }, reviews: at("ótimo", 1000), userRatingCount: 40, nationalPhoneNumber: "2" },
-					{ displayName: { text: "Padaria Viva" }, location: { latitude: -22.952, longitude: -43.18 }, reviews: at("ótimo", 30), userRatingCount: 12, nationalPhoneNumber: "3" },
+					{ displayName: { text: "Padaria Viva" }, location: { latitude: -22.952, longitude: -43.18 }, reviews: at("ótimo", 30), userRatingCount: 25, nationalPhoneNumber: "3" },
 				],
 			});
 		return Response.json({});
@@ -176,4 +176,23 @@ test("searchNearby: one popularity search per group of trades; a place in two gr
 	expect(bodies.length).toBe(3);
 	expect(bodies.every((b) => b.rankPreference === "POPULARITY")).toBe(true);
 	expect(found.map((b) => b.name)).toEqual(["Café da Esquina", expect.stringMatching(/^Salão/)]);
+});
+
+test("searchNearby: chains, associations and churches out; < 20 reviews only as fillers", async () => {
+	const near = (name: string, reviews: number, extra: object = {}) => ({ displayName: { text: name }, location: { latitude: -22.9505, longitude: -43.18 }, userRatingCount: reviews, rating: 4.5, nationalPhoneNumber: "1", websiteUri: "https://x.com.br", reviews: [{ publishTime: new Date().toISOString(), rating: 5, text: { text: "bom" } }], ...extra });
+	globalThis.fetch = mock(async (url: any) => {
+		if (String(url).endsWith("places:searchNearby"))
+			return Response.json({
+				places: [
+					near("Vans Outlet", 900),
+					near("Instituto Chão", 300),
+					near("Paróquia São José", 200, { types: ["church"] }),
+					near("McDonald's", 2000),
+					near("Espaço Festa Feliz", 4, { shortFormattedAddress: "R. B, 2" }),
+					near("Padaria do Zé", 150, { shortFormattedAddress: "R. C, 3" }),
+				],
+			});
+		return Response.json({});
+	}) as any;
+	expect((await searchNearby({ GOOGLE_PLACES_API_KEY: "k" }, -22.95, -43.18)).map((b) => b.name)).toEqual(["Padaria do Zé", "Espaço Festa Feliz"]);
 });

@@ -264,7 +264,7 @@ test("reply: a raio-x that isn't ready by the deadline goes out quick, so the ca
 	await reply(e, "um café?", [msg(1, "in", loc), msg(2, "out", SEARCHING_DONE), msg(3, "in", "um café?")], async (m) => void out.push(m), undefined, 50);
 	expect(out.map((m) => asText(m).split("\n")[0])).toEqual(["Bora! ☕", FOUND_BY_NAME, "*1. Café da Galeria* · 10 m", IS_IT]);
 	const raio = asText(out[2]);
-	expect(raio).toContain("📸 *Instagram*\n- não deu tempo de procurar"); // not "não encontrado": nobody looked
+	expect(raio).not.toContain("📸"); // nobody looked: no Instagram section, not "não encontrado" nor "não deu tempo"
 	expect(raio).toContain("👉 *Oportunidade*\n- *Site*");
 	expect(raio).toContain("4,6 (120 avaliações)");
 });
