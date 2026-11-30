@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { mcpAuthorized } from "./auth.ts";
 import { creditsCommand, grantPromo, notify, onPaymentPaid, reconcilePending } from "./credits.ts";
-import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage, setName } from "./db.ts";
+import { type Env, ensureSchema, firstDelivery, getConversation, rememberWaId, saveMessage, setName } from "./db.ts";
 import { dev } from "./dev.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { makeDeckFromDocument } from "./make.ts";
@@ -13,7 +13,7 @@ import { asText, type Outbound, reply, type Send } from "./reply.ts";
 import { RESERVED, SITE_DOMAIN, siteKey } from "./site/generate.ts";
 import { lab } from "./site/lab.ts";
 import { ogKey, publishOg } from "./site/og.ts";
-import { inboundDocument, inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
+import { contactKey, inboundDocument, inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -217,7 +217,8 @@ app.post("/tyxter/webhook", async (c) => {
 		return c.text("ok");
 	}
 
-	const contact = toE164(data.sender.id);
+	const contact = contactKey(data.sender.id);
+	await rememberWaId(c.env.DB, contact, toE164(data.sender.id));
 	const name = [data.sender.profile_name, data.metadata?.name].find((n) => typeof n === "string" && n.trim()) as string | undefined;
 	if (!name) c.executionCtx.waitUntil(learnName(c.env, contact, data.message_id));
 	if (isLocation(data.content)) {

@@ -15,7 +15,7 @@ import { latestDeal, listDeals, salesKit, suggestedPrice } from "./sales.ts";
 import { generateAndPublish, SITE_DOMAIN, siteKey } from "./site/generate.ts";
 import { publishOg } from "./site/og.ts";
 import { type Page, renderPage } from "./site/render.ts";
-import { senderId, sendText, toE164, tyxter } from "./tyxter.ts";
+import { contactKey, senderId, sendText, tyxter } from "./tyxter.ts";
 
 const UI = "ui://heroidobairro/admin";
 const MCP_APP_MIME = "text/html;profile=mcp-app";
@@ -52,7 +52,7 @@ function server(env: Env, origin: string) {
 			_meta: ui,
 		},
 		async ({ contact }) => {
-			const c = toE164(contact);
+			const c = contactKey(contact);
 			return ok({ contact: c, messages: await getConversation(env.DB, c) });
 		},
 	);
@@ -65,7 +65,7 @@ function server(env: Env, origin: string) {
 			inputSchema: { contact: z.string(), text: z.string().min(1) },
 		},
 		async ({ contact, text }) => {
-			const c = toE164(contact);
+			const c = contactKey(contact);
 			try {
 				const sent = await sendText(env, c, text);
 				await saveMessage(env.DB, c, "out", text);
@@ -180,7 +180,7 @@ function server(env: Env, origin: string) {
 		async ({ business, slug, contact }) => {
 			try {
 				const input = await withBrand(env, business, business);
-				const site = await generateAndPublish(env, input, { slug, origin, contact: contact && toE164(contact) });
+				const site = await generateAndPublish(env, input, { slug, origin, contact: contact && contactKey(contact) });
 				const og = await publishOg(env, site.slug);
 				return ok({ ok: true, ...site, og_image: og ? `${site.url}/og.jpg` : null });
 			} catch (err) {
@@ -251,7 +251,7 @@ function server(env: Env, origin: string) {
 		},
 		async ({ contact, package: p }) => {
 			try {
-				return ok({ ok: true, ...(await buyCredits(env, toE164(contact), p)) });
+				return ok({ ok: true, ...(await buyCredits(env, contactKey(contact), p)) });
 			} catch (err) {
 				return { ...ok({ ok: false, error: String((err as Error).message ?? err) }), isError: true };
 			}
@@ -262,7 +262,7 @@ function server(env: Env, origin: string) {
 		"credits",
 		{ description: "Credit balance of a contact (1 credit = 1 site) and their ledger, newest first.", inputSchema: { contact: z.string() } },
 		async ({ contact }) => {
-			const c = toE164(contact);
+			const c = contactKey(contact);
 			const { results } = await env.DB.prepare(`SELECT delta, reason, ref, at FROM credits WHERE contact = ? ORDER BY id DESC LIMIT 100`).bind(c).all();
 			return ok({ contact: c, balance: await balance(env.DB, c), ledger: results });
 		},
@@ -275,7 +275,7 @@ function server(env: Env, origin: string) {
 			inputSchema: { contact: z.string(), delta: z.number().int().refine((n) => n !== 0), reason: z.enum(["admin", "refund"]).default("admin") },
 		},
 		async ({ contact, delta, reason }) => {
-			const c = toE164(contact);
+			const c = contactKey(contact);
 			await grant(env.DB, c, delta, reason);
 			return ok({ ok: true, contact: c, balance: await balance(env.DB, c) });
 		},
@@ -300,7 +300,7 @@ function server(env: Env, origin: string) {
 	s.registerTool(
 		"deals",
 		{ description: "Sales pipeline: deals (hero contact × business), newest first. Status site_pronto → abordado → objecao → fechado | perdido.", inputSchema: { contact: z.string().optional() } },
-		async ({ contact }) => ok({ deals: (await listDeals(env.DB, contact && toE164(contact))).map(({ data, ...d }) => d) }),
+		async ({ contact }) => ok({ deals: (await listDeals(env.DB, contact && contactKey(contact))).map(({ data, ...d }) => d) }),
 	);
 
 	s.registerTool(
@@ -331,7 +331,7 @@ function server(env: Env, origin: string) {
 			inputSchema: { contact: z.string().min(1).describe("hero's WhatsApp, E.164") },
 		},
 		async ({ contact }) => {
-			const deal = await latestDeal(env.DB, toE164(contact));
+			const deal = await latestDeal(env.DB, contactKey(contact));
 			if (!deal) return { ...ok({ ok: false, error: "no deal for this contact" }), isError: true };
 			const { url, pdfUrl, data } = await buildProposal(env, deal);
 			return ok({ ok: true, url, pdfUrl, price: data.price, rivals: data.rivals, copy: data.copy });

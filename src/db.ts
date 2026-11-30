@@ -75,6 +75,8 @@ export function ensureSchema(db: D1Database) {
 				`CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, service TEXT NOT NULL, op TEXT NOT NULL, units REAL NOT NULL, cost_usd REAL NOT NULL, meta TEXT)`,
 				`CREATE INDEX IF NOT EXISTS usage_service_at ON usage (service, at)`,
 				`CREATE TABLE IF NOT EXISTS brands (key TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)`,
+				// The raw WhatsApp id each contact last wrote from (tyxter.contactKey/sendTo): the key adds the BR 9th digit.
+				`CREATE TABLE IF NOT EXISTS wa_ids (contact TEXT PRIMARY KEY, wa_id TEXT NOT NULL)`,
 			].map((sql) => db.prepare(sql)),
 		)
 		.catch((err) => {
@@ -132,6 +134,11 @@ export async function getConversation(db: D1Database, contact: string, limit = 1
 		.bind(contact, limit)
 		.all<Message>();
 	return results.reverse();
+}
+
+/** The raw id a contact wrote from, so replies go where Tyxter's 24h window is open. */
+export async function rememberWaId(db: D1Database, contact: string, waId: string) {
+	await db.prepare(`INSERT INTO wa_ids (contact, wa_id) VALUES (?, ?) ON CONFLICT(contact) DO UPDATE SET wa_id = excluded.wa_id`).bind(contact, waId).run();
 }
 
 /** Names a contact once we learn it (WhatsApp profile name). */
