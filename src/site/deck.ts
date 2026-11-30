@@ -7,6 +7,7 @@ import { grant, spend } from "../credits.ts";
 import type { Env } from "../db.ts";
 import { type ChatMessage, complete } from "../llm.ts";
 import { SITE_DOMAIN, RESERVED, siteBase, slugify, tidy } from "./generate.ts";
+import { PILL_CSS, pillHtml } from "./pill.ts";
 
 export type Slide =
 	| { template: "title"; eyebrow?: string; heading: string; subheading?: string; meta?: string }
@@ -261,9 +262,9 @@ ${deck.image ? `<meta property="og:image" content="${esc(deck.image)}">\n<meta n
 <style>:root{--accent:${deck.accent};${PALETTES[deck.theme]};color-scheme:${deck.theme === "claro" ? "light" : "dark"}}
 ${CSS}</style>
 </head>
-<body>
+<body${deck.preview ? ' class="hb-prev"' : ""}>
 ${deck.slides.map((sl, i) => `<section class="slide" id="${i + 1}"><div class="canvas">${slideHtml(sl)}</div></section>`).join("\n")}
-${deck.preview ? `<p class="hint">Prévia · feita no <a href="https://${SITE_DOMAIN}">Herói do Bairro</a></p>` : ""}
+${deck.preview ? `<style>${PILL_CSS}@media (orientation:portrait) and (max-width:820px){.hb-prev .canvas{padding-bottom:calc(16vw + 64px)}}</style>${pillHtml()}` : ""}
 </body>
 </html>`;
 }

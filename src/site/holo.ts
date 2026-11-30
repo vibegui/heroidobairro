@@ -8,6 +8,7 @@ import { grant, spend } from "../credits.ts";
 import type { Env } from "../db.ts";
 import { complete } from "../llm.ts";
 import { RESERVED, SITE_DOMAIN, siteBase, slugify, tidy } from "./generate.ts";
+import { PILL_CSS, pillHtml } from "./pill.ts";
 
 export const PRESETS = ["natal", "aniversario", "festa", "carinho"] as const;
 export type Preset = (typeof PRESETS)[number];
@@ -303,7 +304,7 @@ ${cardMarkup(card)}
 <button class="cover" type="button" aria-label="Abrir o cartão"><strong>Tem um cartão pra você</strong><small>Toque pra abrir ✦</small></button>
 </main>
 <button class="motion" type="button">Ativar movimento</button>
-${card.preview ? `<footer class="actions"><p class="hint"><a href="https://${SITE_DOMAIN}">Prévia · feito no&nbsp;<b>Herói do Bairro</b></a></p></footer>` : ""}
+${card.preview ? `<style>${PILL_CSS}</style>${pillHtml()}` : ""}
 <noscript><style>.cover{display:none}</style></noscript>
 <script>${JS}</script>
 </body>

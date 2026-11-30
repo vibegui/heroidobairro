@@ -50,7 +50,7 @@ test("renderDeck: one section per slide, escaped text, noindex + selo only while
 	expect(html).not.toContain("<script");
 	const official = renderDeck({ ...d, preview: false });
 	expect(official).not.toContain("noindex");
-	expect(official).not.toContain('class="hint"');
+	expect(official).not.toContain('class="hb-pill"');
 });
 
 test("templateDeck: offline deck from paragraphs", () => {
@@ -200,7 +200,7 @@ test("og card for slides: first slide only, full bleed, no selo; og:image meta w
 	const d = cleanDeck(DECK)!;
 	const og = deckOgHtml({ ...d, preview: true });
 	expect(og.match(/<section class="slide"/g)).toHaveLength(1);
-	expect(og).not.toContain('class="hint"');
+	expect(og).not.toContain('class="hb-pill"');
 	expect(renderDeck({ ...d, preview: true, image: "https://x.heroidobairro.com.br/og.jpg" })).toContain('property="og:image" content="https://x.heroidobairro.com.br/og.jpg"');
 });
 

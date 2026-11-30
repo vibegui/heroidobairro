@@ -209,7 +209,7 @@ test("personality: paper/ink/fonts from the personality, brand colors forced rea
 	const dark = normalizeTheme({ personality: "noturno", primary: "#101010" });
 	expect(lum(dark.primary)).toBeGreaterThan(lum("#101010")); // too dark on a dark paper → lighter
 	const html = await renderPage({ ...FIXTURES.zeca.page });
-	expect(html).toContain('class="p-boteco has-mbar"');
+	expect(html).toContain('class="p-boteco has-mbar hb-prev"');
 	expect(html).toContain("family=Alfa+Slab+One&");
 	expect(html).toContain("--h-w:400"); // single-weight font never faux-bold
 	expect(html).toContain(".p-boteco .hd::after");
@@ -260,7 +260,7 @@ test("open now: PT-BR day ranges and times, overnight spans, next opening", () =
 
 test("render: phone bar, JSON-LD and the open-now script only with hours", async () => {
 	const html = await renderPage(FIXTURES.lamego.page);
-	expect(html).toContain('<body class="p-classico has-mbar">');
+	expect(html).toContain('<body class="p-classico has-mbar hb-prev">');
 	expect(html).toContain('class="mbar-main"');
 	expect(html).toContain('"@type":"Bakery"');
 	expect(html).toContain('"aggregateRating":{"@type":"AggregateRating","ratingValue":4.6,"reviewCount":212');
