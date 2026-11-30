@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { assemble, brandTheme, type SiteInput, suggestDirections, template } from "../src/site/generate.ts";
-import { layoutOf, PERSONALITIES, PERSONALITY_NAMES } from "../src/site/personality.ts";
+import { grammarFor, PERSONALITIES, PERSONALITY_NAMES } from "../src/site/personality.ts";
 import { renderPage } from "../src/site/render.ts";
 
 const photos = ["https://x/1.jpg", "https://x/2.jpg", "https://x/3.jpg", "https://x/4.jpg", "https://x/5.jpg", "https://x/6.jpg"];
@@ -8,7 +8,7 @@ const bar: SiteInput = { name: "Telão Bar", category: "Bar", photoUrl: photos[0
 
 test("range: every direction has a voice, a known grammar and renders a whole page", async () => {
 	for (const n of PERSONALITY_NAMES) {
-		const l = layoutOf(n);
+		const l = grammarFor(n, bar.name); // the grammar for THIS business (variants rotated by name)
 		expect(PERSONALITIES[n].voice.length).toBeGreaterThan(20);
 		expect(l.order[0]).toBe("Hero");
 		const page = assemble(bar, { theme: { personality: n }, sections: l.order.map((s) => ({ __resolveType: `site/sections/${s}.tsx`, ...(s === "Marquee" && { items: ["Karaokê", "Jogo no telão"] }) })) });
@@ -63,4 +63,14 @@ test("range: a wall needs 3 quotes, else the spotlight leads with a quote short 
 	const html = await renderPage(page);
 	expect(html).toContain("rv-v-spotlight");
 	expect(html).toMatch(/<figure class="rv-big"><blockquote[^>]*>Chope gelado/);
+});
+
+test("range: one direction, different layouts per business (grammarFor rotates variants and extras, stable per name)", () => {
+	for (const n of PERSONALITY_NAMES) {
+		const names = ["Padaria Estrela", "Tasca do Manuel", "Bar do Zé", "Ateliê Linho", "Quiosque 9", "Casa Rosa", "Pet Fun", "Banca Real"];
+		const layouts = new Set(names.map((x) => JSON.stringify(grammarFor(n, x))));
+		expect(layouts.size).toBeGreaterThan(1);
+		expect(grammarFor(n, "Bar do Zé")).toEqual(grammarFor(n, "Bar do Zé"));
+		for (const x of names) expect(grammarFor(n, x).order[0]).toBe("Hero");
+	}
 });

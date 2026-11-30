@@ -2,7 +2,14 @@
 // properties once, here; sections only ever use var(--…), and only the CSS of the sections used ships.
 import * as About from "./sections/About.tsx";
 import * as Cta from "./sections/Cta.tsx";
+import * as Badges from "./sections/Badges.tsx";
 import * as Custom from "./sections/Custom.tsx";
+import * as Divider from "./sections/Divider.tsx";
+import * as Faq from "./sections/Faq.tsx";
+import * as Schedule from "./sections/Schedule.tsx";
+import * as Stats from "./sections/Stats.tsx";
+import * as Team from "./sections/Team.tsx";
+import * as Timeline from "./sections/Timeline.tsx";
 import * as Footer from "./sections/Footer.tsx";
 import * as Gallery from "./sections/Gallery.tsx";
 import * as Header from "./sections/Header.tsx";
@@ -13,7 +20,7 @@ import * as Reviews from "./sections/Reviews.tsx";
 import * as Services from "./sections/Services.tsx";
 import { shiftL } from "./color.ts";
 import { OPEN_SCRIPT } from "./hours.ts";
-import { FONT_SPECS, fallbackFor, PERSONALITIES, type PersonalityName, POSTER_K, SINGLE_WEIGHT } from "./personality.ts";
+import { FONT_SPECS, fallbackFor, PERSONALITIES, type Personality, type PersonalityName, POSTER_K, SINGLE_WEIGHT } from "./personality.ts";
 import { mapsSearch, PhoneIcon, PinIcon, STICKER_CSS, telLink, WhatsIcon, waLink } from "./ui.tsx";
 
 type Section = { default: (props: any) => unknown; css: string };
@@ -27,6 +34,13 @@ export const SECTIONS: Record<string, Section> = {
 	"site/sections/LocationHours.tsx": LocationHours,
 	"site/sections/Cta.tsx": Cta,
 	"site/sections/Marquee.tsx": Marquee,
+	"site/sections/Stats.tsx": Stats,
+	"site/sections/Faq.tsx": Faq,
+	"site/sections/Timeline.tsx": Timeline,
+	"site/sections/Team.tsx": Team,
+	"site/sections/Schedule.tsx": Schedule,
+	"site/sections/Badges.tsx": Badges,
+	"site/sections/Divider.tsx": Divider,
 	"site/sections/Footer.tsx": Footer,
 	"site/sections/Custom.tsx": Custom,
 };
@@ -226,7 +240,8 @@ export async function renderPage(page: Page): Promise<string> {
 	const dark = luminance(t.background) < 0.3;
 	const persona = t.personality ? PERSONALITIES[t.personality] : undefined;
 	const weight = SINGLE_WEIGHT.has(t.fontHeading) ? 400 : (persona?.weight ?? 700);
-	const bodyClass = [persona ? `p-${t.personality}` : "", bar ? "has-mbar" : ""].filter(Boolean).join(" ");
+	const mbarStyle = (persona as Personality | undefined)?.mbar;
+	const bodyClass = [persona ? `p-${t.personality}` : "", bar ? "has-mbar" : "", bar && mbarStyle && mbarStyle !== "pill" ? `mbar-${mbarStyle}` : ""].filter(Boolean).join(" ");
 
 	return `<!doctype html>
 <html lang="pt-BR">
@@ -310,6 +325,14 @@ p,li,blockquote{text-wrap:pretty}
 .mbar{transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}
 .mbar.is-away{transform:translateY(calc(100% + 24px));opacity:0;pointer-events:none}
 body.has-mbar{padding-bottom:84px}
+.mbar-full .mbar{left:0;right:0;bottom:0;padding:var(--s1) var(--s2) calc(var(--s1) + env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:0 -10px 30px -20px var(--scrim)}
+.mbar-full .mbar a,.mbar-full .mbar a.mbar-main{border-radius:min(var(--radius),12px)}
+body.mbar-full.has-mbar{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+.mbar-fab .mbar{left:auto;padding:0;border:0;background:transparent;box-shadow:none}
+.mbar-fab .mbar a:not(.mbar-main){display:none}
+.mbar-fab .mbar a.mbar-main{flex:none;width:62px;height:62px;padding:0;border-radius:50%;font-size:0;box-shadow:0 14px 30px -10px var(--scrim),0 0 0 3px var(--bg)}
+.mbar-fab .mbar a.mbar-main .ico{width:28px;height:28px}
+body.mbar-fab.has-mbar{padding-bottom:0}
 @media (min-width:760px){:root{--gutter:40px;--sec-y:var(--s9)}.mbar{display:none}body.has-mbar{padding-bottom:0}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.mbar{transition:none}}
 `;

@@ -10,16 +10,16 @@ import { type Page, renderPage } from "./render.ts";
 import { PERSONALITIES, type PersonalityName } from "./personality.ts";
 
 export const VARIANTS: Record<string, string[]> = {
-	Header: ["simple", "centered", "bar"],
-	Hero: ["photo", "split", "card", "centered", "minimal", "poster", "collage"],
-	Services: ["cards", "list", "icons", "menu", "big"],
+	Header: ["simple", "centered", "bar", "masthead"],
+	Hero: ["photo", "split", "card", "centered", "minimal", "poster", "collage", "type", "board", "ticket", "cover", "map", "frame"],
+	Services: ["cards", "list", "icons", "menu", "big", "board", "tags", "columns", "tiles"],
 	About: ["split", "centered", "highlights"],
-	Gallery: ["mosaic", "grid", "strip", "collage"],
-	Reviews: ["cards", "spotlight", "score", "wall"],
-	LocationHours: ["map", "cards", "banner"],
-	Cta: ["band", "card", "split"],
+	Gallery: ["mosaic", "grid", "strip", "collage", "feed", "film"],
+	Reviews: ["cards", "spotlight", "score", "wall", "carousel", "chat"],
+	LocationHours: ["map", "cards", "banner", "poster", "route"],
+	Cta: ["band", "card", "split", "ticket", "chat"],
 	Marquee: ["band", "outline", "tape"],
-	Footer: ["dark", "light", "brand"],
+	Footer: ["dark", "light", "brand", "big"],
 };
 
 export const lab = new Hono<{ Bindings: Env }>();

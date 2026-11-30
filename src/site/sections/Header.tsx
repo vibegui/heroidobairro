@@ -2,7 +2,7 @@ import { PhoneIcon, telLink, WhatsIcon, waLink } from "../ui.tsx";
 
 export interface Props {
 	/** @title Variação */
-	variant?: "simple" | "centered" | "bar";
+	variant?: "simple" | "centered" | "bar" | "masthead";
 	/** @title Nome do negócio */
 	name: string;
 	/** @title WhatsApp (com DDD) */
@@ -21,7 +21,8 @@ export interface Props {
  * Top bar: the name, small and in the text face (the hero already sets it big: the name shows big once), + one small contact button.
  * With a logo, it leads: a square avatar (Instagram's shape) sits in a 40px tile, a wide one is held to the
  * same optical weight; it keeps its own background, transparent ones get a neutral tile.
- * simple (sticky) · centered (name on top) · bar (brand color).
+ * simple (sticky) · centered (name on top) · bar (brand color) · masthead (a newspaper nameplate: the
+ * name in the heading face between two rules, not sticky; the button stays small at the right).
  */
 export default function Header({ variant = "simple", name, whatsapp, phone, ctaLabel, logo, logoHasName }: Props) {
 	const action = whatsapp ? (
@@ -63,4 +64,7 @@ export const css = `
 .hd-centered{position:relative;background:var(--bg)}
 @media (min-width:760px){.hd-centered .hd-in{flex-direction:column;justify-content:center;padding:var(--s4) 0;gap:var(--s3)}}
 @media (min-width:760px){.hd-centered .logo{white-space:normal;text-align:center}.hd-centered .hd-cta span{display:inline}.hd-centered .hd-cta{width:auto;padding:0 var(--s4)}}
+.hd-masthead{position:relative;background:var(--bg);border-bottom:0}
+.hd-masthead .hd-in{border-bottom:3px double var(--text)}
+.hd-masthead .logo{font:var(--h-w) clamp(20px,2.4vw,28px)/1.1 var(--font-heading);letter-spacing:var(--h-tr);text-transform:var(--h-case)}
 `;

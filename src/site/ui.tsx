@@ -10,6 +10,7 @@ const br = (s: string) => {
 export const waLink = (whatsapp: string, name?: string) =>
 	`https://wa.me/${br(whatsapp)}?text=${encodeURIComponent(`Olá${name ? `, ${name}` : ""}! Vi o site e queria saber mais.`)}`;
 export const telLink = (phone: string) => `tel:+${br(phone)}`;
+export const wazeLink = (q: string) => `https://waze.com/ul?q=${encodeURIComponent(q)}&navigate=yes`;
 export const mapsSearch = (q: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
 /**

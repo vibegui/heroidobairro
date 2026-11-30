@@ -2,7 +2,7 @@ import { telLink, waLink } from "../ui.tsx";
 
 export interface Props {
 	/** @title Variação */
-	variant?: "dark" | "light" | "brand";
+	variant?: "dark" | "light" | "brand" | "big";
 	/** @title Nome do negócio */
 	name: string;
 	/** @title Frase curta */
@@ -22,7 +22,8 @@ export interface Props {
 /**
  * A short sign-off, not a second contact page: the name, one way to talk (WhatsApp, or the phone when
  * there is none), Instagram and, while preview, a discreet note. The address already lives in "Onde
- * fica" and the full contact block in the CTA above. dark (inverted) · light (the page itself) · brand.
+ * fica" and the full contact block in the CTA above. dark (inverted) · light (the page itself) · brand ·
+ * big (the name set across the whole width at the bottom, like a sign over the door).
  */
 export default function Footer({ variant = "dark", name, whatsapp, phone, instagram, preview }: Props) {
 	const ig = instagram?.replace(/^@/, "");
@@ -34,7 +35,7 @@ export default function Footer({ variant = "dark", name, whatsapp, phone, instag
 		<a href={telLink(phone)}>{phone}</a>
 	) : null;
 	return (
-		<footer class={`ft ft-${variant}`}>
+		<footer class={`ft ft-${variant}`} style={variant === "big" ? `--fit:${Math.min(16, Math.round((92 / (Math.max(4, ...name.split(/\s+/).map((w) => w.length)) * 0.66)) * 10) / 10)}` : undefined}>
 			<div class="wrap ft-in">
 				<p class="ft-name">{name}</p>
 				{(talk || ig) && (
@@ -71,4 +72,8 @@ export const css = `
 .ft-links a:hover{text-decoration:underline}
 .ft-note{margin-top:var(--s5);padding-top:var(--s3);border-top:1px solid color-mix(in srgb,currentColor 16%,transparent);font-size:13px}
 .ft-note a{color:inherit}
+.ft-big{background:var(--primary);color:var(--primary-contrast);padding-top:var(--s5)}
+.ft-big .ft-in{flex-direction:column-reverse;align-items:stretch}
+.ft-big .ft-name{font-size:min(200px,calc(var(--fit)*1vw));line-height:.86;letter-spacing:max(var(--h-tr),-.03em);text-transform:uppercase;overflow-wrap:anywhere}
+.ft-big .ft-links{padding-bottom:var(--s3);border-bottom:1px solid color-mix(in srgb,currentColor 30%,transparent)}
 `;

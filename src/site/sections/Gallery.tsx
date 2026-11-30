@@ -10,22 +10,52 @@ export interface Photo {
 
 export interface Props {
 	/** @title Variação */
-	variant?: "mosaic" | "grid" | "strip" | "collage";
+	variant?: "mosaic" | "grid" | "strip" | "collage" | "feed" | "film";
 	/** @title Título */
 	title?: string;
 	/** @title Fotos */
 	photos: Photo[];
+	/** @title Instagram (sem @; a variação feed mostra o perfil) */
+	instagram?: string;
 }
 
-/** Photos. mosaic (1 big + 2) · grid (even squares, 3, 6 or 8) · strip (swipeable row) · collage (prints with a white border, tilted and offset, like photos taped to the wall). */
-export default function Gallery({ variant = "mosaic", title = "Fotos", photos }: Props) {
+/**
+ * Photos. mosaic (1 big + 2) · grid (even squares, 3, 6 or 8) · strip (swipeable row) · collage (prints
+ * with a white border, tilted and offset, like photos taped to the wall) · feed (an Instagram profile:
+ * the @handle and a follow button over a tight 3-column square grid; without a handle, just the grid)
+ * · film (a strip of film negative with sprocket holes, swiped sideways).
+ */
+export default function Gallery({ variant = "mosaic", title = "Fotos", photos, instagram }: Props) {
+	const ig = instagram?.replace(/^@/, "");
+	if (variant === "feed") {
+		const shown = photos.slice(0, photos.length >= 9 ? 9 : photos.length >= 6 ? 6 : 3);
+		return (
+			<section id="fotos" class="sec gl gl-feed">
+				<div class="wrap">
+					<div class="gl-feed-head">
+						<h2>{ig ? `@${ig}` : title}</h2>
+						{ig && (
+							<a class="btn btn-sm" href={`https://instagram.com/${ig}`} target="_blank" rel="noopener">
+								Ver no Instagram
+							</a>
+						)}
+					</div>
+					<div class="gl-items">
+						{shown.map((p) => (
+							<img src={p.src} alt={p.alt ?? ""} loading="lazy" />
+						))}
+					</div>
+				</div>
+			</section>
+		);
+	}
 	const shown = variant === "mosaic" ? photos.slice(0, 3) : variant === "collage" ? photos.slice(0, photos.length >= 6 ? 6 : 3) : variant === "grid" ? photos.slice(0, photos.length >= 8 ? 8 : photos.length >= 6 ? 6 : 3) : photos.slice(0, 8);
 	return (
 		<section id="fotos" class={`sec gl gl-${variant}${shown.length === 8 ? " gl-8" : ""}`}>
 			<div class="wrap">
 				<h2>{title}</h2>
 			</div>
-			<div class={variant === "strip" ? "gl-row" : "wrap"}>
+			<div class={variant === "strip" || variant === "film" ? "gl-row" : "wrap"}>
 				<div class="gl-items">
 					{shown.map((p) => (
 						<img src={p.src} alt={p.alt ?? ""} loading="lazy" />
@@ -68,4 +98,11 @@ export const css = `
 .gl-row{padding:0 max(var(--gutter),calc((100vw - var(--maxw))/2));scroll-padding-inline:max(var(--gutter),calc((100vw - var(--maxw))/2))}
 .gl-strip img{scroll-snap-align:start}
 }
+.gl-feed-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s3);margin-bottom:var(--s5)}
+.gl-feed-head h2{margin:0;font-size:clamp(26px,3.4vw,40px);text-transform:none;max-width:none;overflow-wrap:anywhere}
+.gl-feed .gl-items{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.gl-feed img{aspect-ratio:1;border-radius:0}
+.gl-film .gl-items{display:flex;gap:0;width:max-content;padding:24px 0;--holes:repeating-linear-gradient(90deg,transparent 0 10px,var(--bg) 10px 22px,transparent 22px 32px);background:var(--holes) 0 8px/100% 9px no-repeat,var(--holes) 0 calc(100% - 8px)/100% 9px no-repeat,var(--text)}
+.gl-film img{width:min(64vw,300px);aspect-ratio:3/2;border-radius:0;margin:0 6px;scroll-snap-align:center;filter:saturate(1.05) contrast(1.04)}
+@media (min-width:760px){.gl-feed .gl-items{gap:6px}.gl-film img{width:340px;scroll-snap-align:start}}
 `;

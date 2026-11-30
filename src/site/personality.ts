@@ -31,10 +31,23 @@ export interface Personality {
 	 * section. The model may break it; when it leaves a variant out, this one is used (generate.ts).
 	 */
 	layout: { order: string[]; variants: Record<string, string> };
+	/**
+	 * Other variants that keep the direction's character, and extra sections it can take when the data
+	 * allows. grammarFor() rotates them per business, so two sites of one direction don't share a layout.
+	 */
+	alts?: { variants: Record<string, string[]>; extra: string[] };
+	/** Phone contact bar: pill (floating, default) · full (edge to edge, flat) · fab (one round WhatsApp button). */
+	mbar?: "pill" | "full" | "fab";
 }
 
 // Noise for paper texture, as a data URI (tiny, no request).
 const GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.2 0 0 0 0 0.15 0 0 0 0 0.1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`;
+
+// One azulejo tile (44px): a cross of quarter circles and a dot, on a two-tone diamond. Used as a frame and a band.
+// Ink on white like a real azulejo: a central flower (dot + ring), quarter rings at the corners that
+// join into circles across tiles, and the two diagonals.
+const TILE =
+	"radial-gradient(circle,var(--primary) 0 12%,transparent 12.5% 20%,var(--primary) 20.5% 25%,transparent 25.5%),radial-gradient(circle at 0 0,transparent 0 30%,var(--primary) 30.5% 38%,transparent 38.5%),radial-gradient(circle at 100% 0,transparent 0 30%,var(--primary) 30.5% 38%,transparent 38.5%),radial-gradient(circle at 0 100%,transparent 0 30%,var(--primary) 30.5% 38%,transparent 38.5%),radial-gradient(circle at 100% 100%,transparent 0 30%,var(--primary) 30.5% 38%,transparent 38.5%),linear-gradient(45deg,transparent 48.5%,color-mix(in srgb,var(--primary) 55%,var(--surface)) 49% 51%,transparent 51.5%),linear-gradient(-45deg,transparent 48.5%,color-mix(in srgb,var(--primary) 55%,var(--surface)) 49% 51%,transparent 51.5%),var(--surface)";
 
 export const PERSONALITIES = {
 	editorial: {
@@ -71,6 +84,7 @@ export const PERSONALITIES = {
 `,
 		voice: "Seca e precisa, como cardápio de restaurante de chef: substantivos, pouco adjetivo, frases de quatro a oito palavras.",
 		layout: { order: ["Hero", "About", "Services", "Gallery", "Reviews", "Cta", "LocationHours"], variants: { Header: "simple", Hero: "photo", Services: "list", About: "centered", Gallery: "strip", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "light" } },
+		alts: { variants: { Hero: ["type"], Services: ["columns"], About: ["split"], Gallery: ["mosaic", "film"], Reviews: ["carousel"], Cta: ["ticket"], LocationHours: ["poster"], Footer: ["big"], Stats: ["strip"], Faq: ["columns"], Divider: ["ornament"] }, extra: ["Stats", "Faq", "Divider"] },
 	},
 	feira: {
 		label: "Feira",
@@ -100,6 +114,7 @@ export const PERSONALITIES = {
 `,
 		voice: "Grito de feira: curto, no imperativo, com o preço e o produto na frente. Pode ter graça, nunca exclamação.",
 		layout: { order: ["Hero", "Marquee", "Services", "Gallery", "Cta", "Reviews", "LocationHours"], variants: { Header: "bar", Hero: "card", Marquee: "band", Services: "big", Gallery: "grid", Reviews: "wall", Cta: "band", LocationHours: "banner", Footer: "brand" } },
+		alts: { variants: { Hero: ["board", "poster"], Services: ["tags", "board"], Gallery: ["feed"], Reviews: ["chat"], LocationHours: ["route"], Badges: ["tags"], Faq: ["chat"], Divider: ["zigzag"] }, extra: ["Badges", "Faq", "Divider"] },
 	},
 	boteco: {
 		label: "Boteco",
@@ -127,6 +142,7 @@ export const PERSONALITIES = {
 `,
 		voice: "Papo de balcão de boteco carioca: informal, com gíria leve e concreta (chope, porção, saideira), nunca forçada.",
 		layout: { order: ["Hero", "Services", "Marquee", "Gallery", "Reviews", "Cta", "LocationHours"], variants: { Header: "simple", Hero: "photo", Marquee: "tape", Services: "menu", Gallery: "strip", Reviews: "wall", Cta: "band", LocationHours: "map", Footer: "dark" } },
+		alts: { variants: { Hero: ["board", "ticket"], Services: ["board"], Gallery: ["film", "grid"], Reviews: ["chat", "spotlight"], LocationHours: ["route"], Footer: ["big"], Schedule: ["board"], Badges: ["stamps"], Divider: ["zigzag"] }, extra: ["Schedule", "Badges", "Divider"] },
 	},
 	classico: {
 		label: "Clássico de bairro",
@@ -152,6 +168,7 @@ body.p-classico{background-image:${GRAIN}}
 `,
 		voice: "Dono antigo de padaria de bairro: cordial, sem pressa, fala de horário, de fornada e de encomenda.",
 		layout: { order: ["Hero", "Services", "About", "Gallery", "Reviews", "Cta", "LocationHours"], variants: { Header: "centered", Hero: "card", Services: "menu", About: "split", Gallery: "mosaic", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "dark" } },
+		alts: { variants: { Hero: ["frame"], Services: ["list"], About: ["centered"], Gallery: ["collage"], Reviews: ["cards"], Timeline: ["years"], Faq: ["accordion"], Badges: ["stamps"], Divider: ["ornament"] }, extra: ["Timeline", "Faq", "Badges", "Divider"] },
 	},
 	moderno: {
 		label: "Moderno",
@@ -173,6 +190,7 @@ body.p-classico{background-image:${GRAIN}}
 `,
 		voice: "Técnico e direto, como quem dá orçamento: o que faz, em quanto tempo, como pedir.",
 		layout: { order: ["Hero", "Services", "About", "Reviews", "Gallery", "Cta", "LocationHours"], variants: { Header: "bar", Hero: "photo", Services: "list", About: "highlights", Gallery: "grid", Reviews: "score", Cta: "split", LocationHours: "banner", Footer: "light" } },
+		alts: { variants: { Hero: ["type", "ticket"], Services: ["cards", "columns"], Reviews: ["carousel"], Cta: ["card"], LocationHours: ["route"], Stats: ["strip", "big"], Timeline: ["steps"], Faq: ["accordion", "columns"] }, extra: ["Stats", "Timeline", "Faq"] },
 	},
 	noturno: {
 		label: "Noturno",
@@ -195,6 +213,7 @@ body.p-classico{background-image:${GRAIN}}
 `,
 		voice: "Noite, pouca palavra: frases curtas e com ritmo, como letreiro de porta de bar.",
 		layout: { order: ["Hero", "Marquee", "Services", "Gallery", "Reviews", "Cta", "LocationHours"], variants: { Header: "simple", Hero: "photo", Marquee: "outline", Services: "menu", Gallery: "strip", Reviews: "spotlight", Cta: "band", LocationHours: "map", Footer: "dark" } },
+		alts: { variants: { Hero: ["type", "ticket"], Services: ["big", "board"], Gallery: ["film"], Reviews: ["carousel"], LocationHours: ["poster"], Footer: ["big"], Schedule: ["list", "board"], Badges: ["row"] }, extra: ["Schedule", "Badges"] },
 	},
 	delicado: {
 		label: "Delicado",
@@ -218,6 +237,7 @@ body.p-classico{background-image:${GRAIN}}
 `,
 		voice: "Cuidadosa e próxima, como quem atende com hora marcada: fala do cliente, do detalhe e do tempo dele.",
 		layout: { order: ["Hero", "About", "Services", "Gallery", "Reviews", "Cta", "LocationHours"], variants: { Header: "centered", Hero: "collage", Services: "list", About: "centered", Gallery: "collage", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "light" } },
+		alts: { variants: { Hero: ["frame", "card"], Services: ["tiles"], About: ["split"], Gallery: ["mosaic", "feed"], Reviews: ["carousel", "chat"], Team: ["signature", "cards"], Faq: ["accordion"], Divider: ["ornament", "dots"] }, extra: ["Team", "Faq", "Divider"] },
 	},
 	// ---- Directions with their own layout grammar (poster heroes, marquees, collages, review walls).
 	cartaz: {
@@ -231,7 +251,8 @@ body.p-classico{background-image:${GRAIN}}
 		weight: 400,
 		vars: "--h-case:uppercase;--h-lh:.9;--h-tr:-.01em;--h1:clamp(56px,9vw,112px);--h2:clamp(40px,6.4vw,88px);--btn-r:0;--img-r:0;--card-r:0;--shadow:none;--card-bd:3px solid var(--text)",
 		css: `
-.p-cartaz .hd{border-bottom:3px solid var(--text);background:var(--bg)}
+.p-cartaz .hd{border-bottom:3px solid var(--text)}
+.p-cartaz .hd:not(.hd-bar){background:var(--bg)}
 .p-cartaz .btn{border:3px solid currentColor;text-transform:uppercase;letter-spacing:.04em;font-weight:800}
 .p-cartaz .btn-ghost,.p-cartaz .hd-cta{background:transparent;color:inherit}
 .p-cartaz .sec+.sec,.p-cartaz .sec+.ct,.p-cartaz .ct+.sec{border-top:3px solid var(--text)}
@@ -246,6 +267,7 @@ body.p-classico{background-image:${GRAIN}}
 `,
 		voice: "Cartaz de rua: frases curtas, no imperativo, com o produto e o horário na frente. Zero adjetivo vazio, pode ter graça seca.",
 		layout: { order: ["Hero", "Marquee", "Services", "Gallery", "Reviews", "Cta", "LocationHours"], variants: { Header: "simple", Hero: "poster", Marquee: "band", Services: "big", Gallery: "grid", Reviews: "wall", Cta: "band", LocationHours: "banner", Footer: "dark" } },
+		alts: { variants: { Hero: ["type"], Services: ["tags", "board"], Gallery: ["feed"], Reviews: ["carousel"], Cta: ["ticket"], LocationHours: ["poster"], Footer: ["big"], Badges: ["tags", "stamps"], Stats: ["stamps"] }, extra: ["Badges", "Stats"] },
 	},
 	letreiro: {
 		label: "Letreiro pintado",
@@ -277,6 +299,7 @@ body.p-classico{background-image:${GRAIN}}
 `,
 		voice: "Placa de comércio antigo: o nome da coisa e o preço, sem rodeio, com o orgulho de quem pinta a fachada à mão. Pode usar \"desde\" e \"o legítimo\" só quando o fato estiver nos dados.",
 		layout: { order: ["Hero", "Services", "Marquee", "Gallery", "Reviews", "Cta", "LocationHours"], variants: { Header: "bar", Hero: "poster", Marquee: "band", Services: "menu", Gallery: "mosaic", Reviews: "spotlight", Cta: "band", LocationHours: "cards", Footer: "dark" } },
+		alts: { variants: { Hero: ["board", "frame"], Services: ["board", "tags"], Gallery: ["film"], Reviews: ["wall", "chat"], LocationHours: ["poster"], Footer: ["big"], Divider: ["dots", "zigzag"], Schedule: ["board"], Badges: ["stamps"] }, extra: ["Divider", "Schedule", "Badges"] },
 	},
 	neon: {
 		label: "Neon",
@@ -310,6 +333,7 @@ body.p-neon{background-image:radial-gradient(90% 40% at 50% 0,color-mix(in srgb,
 `,
 		voice: "Noite e microfone: frases curtas que chamam a turma, ditas como locutor de karaokê. Nada de \"venha viver\".",
 		layout: { order: ["Hero", "Marquee", "Gallery", "Services", "Reviews", "Cta", "LocationHours"], variants: { Header: "simple", Hero: "poster", Marquee: "outline", Services: "big", Gallery: "strip", Reviews: "wall", Cta: "band", LocationHours: "map", Footer: "dark" } },
+		alts: { variants: { Hero: ["type"], Services: ["board"], Marquee: ["band"], Gallery: ["film", "feed"], Reviews: ["carousel", "chat"], LocationHours: ["poster"], Schedule: ["week", "board"], Badges: ["row"] }, extra: ["Schedule", "Badges"] },
 	},
 	caderno: {
 		label: "Feito à mão",
@@ -339,6 +363,208 @@ body.p-neon{background-image:radial-gradient(90% 40% at 50% 0,color-mix(in srgb,
 `,
 		voice: "Conversa de quem faz tudo em casa: primeira pessoa do plural, calor sem melação, fala da fornada, da encomenda e do prazo.",
 		layout: { order: ["Hero", "Services", "Gallery", "Marquee", "About", "Reviews", "Cta", "LocationHours"], variants: { Header: "centered", Hero: "collage", Marquee: "tape", Services: "list", About: "centered", Gallery: "collage", Reviews: "wall", Cta: "band", LocationHours: "cards", Footer: "light" } },
+		alts: { variants: { Hero: ["type"], Services: ["tags"], Gallery: ["feed"], Reviews: ["chat"], Team: ["signature", "cards"], Faq: ["chat", "accordion"], Divider: ["stitch", "dots"] }, extra: ["Team", "Faq", "Divider"] },
+	},
+	// ---- Brazilian street and print cultures (docs/vocab/README.md): each with its own hero, ornament and phone bar.
+	azulejo: {
+		label: "Azulejo",
+		fits: "restaurante português, padaria portuguesa, bacalhoaria, adega, cantina, casa de pastel de nata, peixaria, mercearia antiga, casa de chá",
+		heading: ["Bodoni Moda", "Rozha One"],
+		body: ["Jost", "Mulish"],
+		palette: { background: "#f7f9fd", surface: "#ffffff", text: "#0c1a3a", muted: "#45506b", primary: "#1f4fb3", accent: "#d9a43a", tint: 0.02 },
+		radius: 2,
+		spacing: "normal",
+		weight: 700,
+		vars: `--h-lh:1;--h-tr:-.01em;--h1:clamp(48px,7.4vw,96px);--h2:clamp(34px,4.8vw,60px);--btn-r:2px;--img-r:2px;--card-r:2px;--shadow:none;--card-bd:2px solid var(--primary);--frame-bg:${TILE};--frame-size:56px 56px`,
+		css: `
+.p-azulejo .hd{border-bottom:3px solid var(--primary)}
+.p-azulejo .sec h2,.p-azulejo .hero:not(.hero-photo) h1{color:var(--primary-ink)}
+.p-azulejo .hero-title,.p-azulejo .ab-statement,.p-azulejo .rv blockquote{font-style:italic}
+.p-azulejo .btn{text-transform:uppercase;letter-spacing:.12em;font-size:14px;font-weight:500}
+.p-azulejo .btn-ghost,.p-azulejo .hd-cta{border-color:var(--primary);color:var(--primary-ink)}
+.p-azulejo .hero-frame .hero-img,.p-azulejo .ab-img,.p-azulejo .ab-banner{outline:2px solid var(--primary);outline-offset:6px}
+.p-azulejo .sec-tint{background:var(--surface)}
+.p-azulejo .ct-band{background:${TILE};background-size:64px 64px}
+.p-azulejo .ct-band .ct-box{padding:var(--s6) var(--s5);background:var(--surface);color:var(--text);border-radius:var(--card-r)}
+.p-azulejo .ct-band .btn-main{background:var(--primary);color:var(--primary-contrast)}
+.p-azulejo .ct-band .btn-ghost{color:var(--primary-ink)}
+.p-azulejo .ft-brand{border-top:6px double var(--primary-contrast)}
+.p-azulejo .fq-cols dt{color:var(--primary-ink);font-style:italic}
+@media (min-width:860px){.p-azulejo .ct-band .ct-box{padding:var(--s7)}}
+`,
+		voice: "Casa portuguesa de bairro: cortês e direta, com o nome do prato e da casa, sem pressa. Pode usar \"da casa\", \"ao balcão\" e \"de segunda a sábado\"; nada de português de Portugal forçado.",
+		layout: {
+			order: ["Hero", "Divider", "Services", "About", "Gallery", "Reviews", "Faq", "Cta", "LocationHours"],
+			variants: { Header: "centered", Hero: "frame", Divider: "tiles", Services: "tiles", About: "centered", Gallery: "mosaic", Reviews: "spotlight", Faq: "columns", Cta: "band", LocationHours: "map", Footer: "brand" },
+		},
+		alts: { variants: { Hero: ["card"], Services: ["menu"], About: ["split"], Gallery: ["grid"], Reviews: ["cards"], Faq: ["accordion"], Cta: ["ticket"], LocationHours: ["poster"], Timeline: ["years"], Schedule: ["list"] }, extra: ["Timeline", "Schedule"] },
+	},
+	cordel: {
+		label: "Cordel",
+		fits: "comida nordestina, casa do norte, tapiocaria, forró, sebo, livraria, artesanato, barbearia de bairro, feira nordestina, bar de música ao vivo",
+		heading: ["Holtwood One SC", "Alfa Slab One"],
+		body: ["Courier Prime", "Old Standard TT"],
+		palette: { background: "#f3efe6", surface: "#fbf8f1", text: "#141210", muted: "#4a4540", primary: "#b3241c", accent: "#141210", tint: 0.09 },
+		radius: 0,
+		spacing: "normal",
+		weight: 400,
+		vars: "--h-case:uppercase;--h-lh:1.04;--h-tr:.01em;--h1:clamp(38px,6.2vw,80px);--h2:clamp(28px,4.2vw,52px);--btn-r:0;--img-r:0;--card-r:0;--shadow:none;--card-bd:2px solid var(--text);--frame-bg:var(--text)",
+		css: `
+body.p-cordel{background-image:${GRAIN}}
+.p-cordel .hero-img,.p-cordel .gl-items img,.p-cordel .ab-img,.p-cordel .ab-banner,.p-cordel .hero-pic,.p-cordel .hero-bg,.p-cordel .hero-pill{filter:grayscale(1) contrast(1.45) brightness(1.06);mix-blend-mode:multiply}
+.p-cordel .hero-frame .hero-panel{background:var(--bg);border:3px solid var(--text);outline:2px solid var(--text);outline-offset:-10px}
+.p-cordel .hero-frame .hero-img{border:3px solid var(--text)}
+.p-cordel .hero:not(.hero-photo) h1,.p-cordel .sec h2{color:var(--text)}
+.p-cordel .hero-title{font-style:italic}
+.p-cordel .btn{border:2px solid var(--text);box-shadow:3px 3px 0 var(--text);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.p-cordel .btn-ghost,.p-cordel .hd-cta{background:var(--bg);color:var(--text)}
+.p-cordel .sec+.sec,.p-cordel .sec+.ct,.p-cordel .ct+.sec{border-top:2px solid var(--text)}
+.p-cordel .sec-tint{background:transparent}
+.p-cordel .ct-band{background:var(--text);color:var(--bg)}
+.p-cordel .ct-band .btn-main{background:var(--primary);color:var(--primary-contrast);border-color:var(--bg);box-shadow:3px 3px 0 var(--bg)}
+.p-cordel .rv blockquote{font-family:var(--font-body);font-weight:700;letter-spacing:0;text-transform:none}
+.p-cordel .tl-line li::before{border-radius:0;rotate:45deg;background:var(--text)}
+.p-cordel .dv-ornament::before,.p-cordel .dv-ornament::after{border-top:3px double var(--text)}
+`,
+		voice: "Cordelista de feira: anuncia a casa como quem vende o folheto, com ritmo de verso e uma rima leve só quando sair natural (o título do Hero pode rimar). Sempre fato concreto, nunca rima forçada nem sotaque de novela.",
+		layout: {
+			order: ["Hero", "Divider", "Services", "Timeline", "Gallery", "Reviews", "Schedule", "Cta", "LocationHours"],
+			variants: { Header: "centered", Hero: "frame", Divider: "ornament", Services: "list", Timeline: "line", Gallery: "grid", Reviews: "spotlight", Schedule: "list", Cta: "band", LocationHours: "poster", Footer: "dark" },
+		},
+		alts: { variants: { Services: ["menu", "columns"], Timeline: ["years"], Gallery: ["film"], Reviews: ["chat"], Cta: ["ticket"], LocationHours: ["route"], Faq: ["chat"], Badges: ["stamps"] }, extra: ["Faq", "Badges"] },
+	},
+	tropicalia: {
+		label: "Tropicália",
+		fits: "açaí, casa de suco, lanchonete de praia, loja de discos, bar de samba, roda de samba, hostel, loja de estampa, brechó colorido, sorveteria, ateliê de arte",
+		heading: ["Bagel Fat One", "Shrikhand"],
+		body: ["Bricolage Grotesque", "Figtree"],
+		palette: { background: "#ffd23f", surface: "#fff4c2", text: "#1d1506", muted: "#4d3d12", primary: "#e2361b", accent: "#0d7a4e", tint: 0.03 },
+		radius: 28,
+		spacing: "normal",
+		weight: 400,
+		vars: "--h-lh:.96;--h-tr:-.01em;--h1:clamp(52px,8.4vw,96px);--btn-r:999px;--img-r:28px;--card-r:28px;--shadow:none;--card-bd:3px solid var(--text);--poster-k:.8",
+		css: `
+.p-tropicalia .hero-type,.p-tropicalia .hero-poster{background:repeating-conic-gradient(from -90deg at 50% 125%,var(--bg) 0 7.5deg,color-mix(in srgb,var(--primary) 14%,var(--bg)) 7.5deg 15deg);color:var(--text)}
+.p-tropicalia .hero:not(.hero-photo) h1{color:var(--primary-ink)}
+.p-tropicalia .hero-pill{outline:4px solid var(--text);outline-offset:-1px}
+.p-tropicalia .hero-row{border-top:3px solid var(--text)}
+.p-tropicalia .btn{border:3px solid var(--text);font-weight:700}
+.p-tropicalia .btn-main{background:var(--accent);color:var(--accent-contrast)}
+.p-tropicalia .btn-ghost,.p-tropicalia .hd-cta{background:var(--surface);color:var(--text)}
+.p-tropicalia .hd{border-bottom:3px solid var(--text)}
+.p-tropicalia .hd:not(.hd-bar){background:var(--bg)}
+.p-tropicalia .sec-tint{background:var(--surface)}
+.p-tropicalia .gl-items img{border:3px solid var(--text)}
+.p-tropicalia .gl-feed .gl-items{gap:var(--s2)}
+.p-tropicalia .gl-feed img{border-radius:var(--img-r)}
+.p-tropicalia .ct-band{background:var(--accent);color:var(--accent-contrast)}
+.p-tropicalia .ct-band .btn-main{background:var(--bg);color:var(--text)}
+.p-tropicalia .dv-wave{background:var(--accent)}
+.p-tropicalia .rv-carousel li{border:3px solid var(--text)}
+.p-tropicalia .ft-big{background:var(--primary)}
+`,
+		voice: "Alegria de rua com sol: frases curtas e coloridas, verbo na frente, um jogo de palavras quando couber, sempre com o produto concreto. Nada de \"good vibes\" nem inglês.",
+		layout: {
+			order: ["Hero", "Marquee", "Services", "Divider", "Gallery", "Badges", "Reviews", "Cta", "LocationHours"],
+			variants: { Header: "simple", Hero: "type", Marquee: "tape", Services: "tags", Divider: "wave", Gallery: "feed", Badges: "stamps", Reviews: "carousel", Cta: "band", LocationHours: "map", Footer: "big" },
+		},
+		alts: { variants: { Hero: ["poster"], Services: ["big"], Gallery: ["collage"], Reviews: ["wall", "chat"], Badges: ["tags"], Divider: ["zigzag"], LocationHours: ["poster"], Footer: ["brand"], Schedule: ["week"] }, extra: ["Schedule"] },
+		mbar: "fab",
+	},
+	jornal: {
+		label: "Jornal de bairro",
+		fits: "banca, papelaria, sebo, livraria, despachante, contabilidade, material de construção, farmácia de bairro, mercadinho, mercado, assistência técnica, escola de idiomas, lavanderia",
+		heading: ["Oswald", "Anton"],
+		body: ["Source Serif 4", "Old Standard TT"],
+		palette: { background: "#f2f1ec", surface: "#fbfaf6", text: "#111111", muted: "#4a4a46", primary: "#d0121b", accent: "#ffd400", tint: 0 },
+		radius: 0,
+		spacing: "compact",
+		weight: 600,
+		vars: "--h-case:uppercase;--h-lh:.95;--h-tr:-.005em;--h1:clamp(48px,8vw,104px);--h2:clamp(32px,4.8vw,60px);--btn-r:0;--img-r:0;--card-r:0;--shadow:none;--card-bd:1.5px solid var(--text)",
+		css: `
+.p-jornal .sec h2{max-width:none;padding-bottom:var(--s2);border-bottom:3px solid var(--text)}
+.p-jornal .sec+.sec,.p-jornal .sec+.ct,.p-jornal .ct+.sec{border-top:1px solid var(--text)}
+.p-jornal .btn{font-family:var(--font-heading);text-transform:uppercase;letter-spacing:.05em;font-weight:500;font-size:17px}
+.p-jornal .btn-ghost,.p-jornal .hd-cta{border-color:var(--text)}
+.p-jornal .hero-cover h1{color:var(--primary-ink)}
+.p-jornal .gl-items img,.p-jornal .hero-fig img{filter:grayscale(.2) contrast(1.05)}
+.p-jornal .ab .prose:first-of-type::first-letter{float:left;margin:.08em .1em 0 0;font:var(--h-w) 4.4em/.78 var(--font-heading);color:var(--primary-ink)}
+.p-jornal .sec-tint{background:var(--surface)}
+.p-jornal .ct-band{background:var(--accent);color:var(--accent-contrast)}
+.p-jornal .ct-band .btn-main{background:var(--text);color:var(--bg)}
+.p-jornal .st-strip .st-items{border-block:3px solid var(--text)}
+.p-jornal .st dd{color:var(--primary-ink)}
+.p-jornal .rv blockquote{font-family:var(--font-body);font-style:italic;font-weight:400}
+.p-jornal .sv-columns h3{font-family:var(--font-heading);font-weight:var(--h-w)}
+`,
+		voice: "Manchete de jornal de bairro: o fato na frente, em terceira pessoa, como notícia boa (\"Pão sai do forno a cada hora na Tijuca\"). Subtítulo é o lide: o quê, onde, como pedir. Zero adjetivo.",
+		layout: {
+			order: ["Hero", "Stats", "Services", "About", "Gallery", "Reviews", "Faq", "Cta", "LocationHours"],
+			variants: { Header: "masthead", Hero: "cover", Stats: "strip", Services: "columns", About: "split", Gallery: "grid", Reviews: "cards", Faq: "columns", Cta: "ticket", LocationHours: "route", Footer: "light" },
+		},
+		alts: { variants: { Hero: ["type"], Services: ["list"], Stats: ["stamps"], Reviews: ["spotlight"], Faq: ["accordion"], Cta: ["band"], LocationHours: ["poster"], Footer: ["big"], Timeline: ["years"] }, extra: ["Timeline"] },
+		mbar: "full",
+	},
+	calcadao: {
+		label: "Calçadão",
+		fits: "quiosque de praia, barraca, bar de praia, escola de surf, aluguel de bike, loja de biquíni, açaí de praia, sorveteria, pousada, hostel, peixaria, restaurante de frutos do mar",
+		heading: ["Lilita One", "Bagel Fat One"],
+		body: ["Mulish", "Nunito"],
+		palette: { background: "#fbfdfd", surface: "#eaf4f6", text: "#08202b", muted: "#3f5761", primary: "#0a7aa1", accent: "#ff7a2f", tint: 0.03 },
+		radius: 18,
+		spacing: "airy",
+		weight: 400,
+		vars: "--h-lh:1;--h-tr:0;--h1:clamp(48px,7.4vw,96px);--btn-r:999px;--img-r:18px;--card-r:18px;--shadow:0 24px 40px -30px var(--scrim);--card-bd:0",
+		css: `
+.p-calcadao .hero:not(.hero-photo) h1,.p-calcadao .sec h2{color:var(--primary-ink)}
+.p-calcadao .btn-main{background:var(--accent);color:var(--accent-contrast)}
+.p-calcadao .hd-cta{border-color:var(--primary)}
+.p-calcadao .sec-tint{background:var(--surface)}
+.p-calcadao .hero-map .hero-copy{border-radius:28px}
+.p-calcadao .sv-cards li{padding:var(--s5);border:0;border-radius:var(--card-r);background:var(--surface)}
+.p-calcadao .sv-cards .sv-items{gap:var(--s3)}
+.p-calcadao .gl-film .gl-items{background-color:var(--primary)}
+.p-calcadao .ct-chat{background:var(--surface)}
+.p-calcadao .ft-brand{background:var(--text);color:var(--bg)}
+`,
+		voice: "Papo de quiosque no fim de tarde: leve, solar, com o nome da praia, do posto e do que sai gelado. Frases curtas, nada de gíria de surfista forçada.",
+		layout: {
+			order: ["Hero", "Divider", "Services", "Gallery", "Badges", "Reviews", "Cta", "LocationHours"],
+			variants: { Header: "simple", Hero: "map", Divider: "calcadao", Services: "cards", Gallery: "film", Badges: "row", Reviews: "chat", Cta: "chat", LocationHours: "route", Footer: "brand" },
+		},
+		alts: { variants: { Hero: ["photo"], Divider: ["wave"], Services: ["tags"], Gallery: ["feed", "strip"], Reviews: ["carousel"], Cta: ["band"], LocationHours: ["map"], Faq: ["chat"], Schedule: ["week"] }, extra: ["Faq", "Schedule"] },
+	},
+	consultorio: {
+		label: "Consultório",
+		fits: "clínica, consultório, dentista, veterinário, pet shop, fisioterapia, psicologia, laboratório, ótica, farmácia de manipulação, escola, curso, autoescola, estúdio de pilates",
+		heading: ["Lexend", "Familjen Grotesk"],
+		body: ["Atkinson Hyperlegible", "Mulish"],
+		palette: { background: "#f3f7f6", surface: "#ffffff", text: "#0f211d", muted: "#475a55", primary: "#0f7a68", accent: "#f0a24b", tint: 0.02 },
+		radius: 16,
+		spacing: "airy",
+		weight: 600,
+		vars: "--h-lh:1.05;--h-tr:-.025em;--h1:clamp(44px,6.4vw,84px);--h2:clamp(30px,4vw,50px);--btn-r:12px;--img-r:16px;--card-r:16px;--shadow:0 20px 40px -32px var(--scrim);--card-bd:1px solid var(--line)",
+		css: `
+.p-consultorio .hd:not(.hd-bar){background:var(--surface)}
+.p-consultorio .hero-ticket{background:var(--surface)}
+.p-consultorio .sec-tint{background:var(--surface)}
+.p-consultorio .sv-list li{padding-inline:var(--s4);border:0;border-radius:var(--card-r);background:var(--surface);margin-bottom:var(--s2)}
+.p-consultorio .sv-list li:last-child{border-bottom:0}
+.p-consultorio .tl-steps li{padding:var(--s5);border:var(--card-bd);border-radius:var(--card-r);background:var(--surface)}
+.p-consultorio .fq-acc{padding:0 var(--s5);border:var(--card-bd);border-radius:var(--card-r);background:var(--surface)}
+.p-consultorio .fq-acc details:last-child{border-bottom:0}
+.p-consultorio .st-big dd{color:var(--primary-ink)}
+.p-consultorio .ct-card .ct-box{background:var(--primary);color:var(--primary-contrast);border:0}
+.p-consultorio .ct-card .btn-main{background:var(--primary-contrast);color:var(--primary)}
+.p-consultorio .ct-card .btn-ghost{color:var(--primary-contrast)}
+`,
+		voice: "Recepção que trata bem: clara e calma, frases completas e curtas. Diz o que faz, como marcar e o que levar. Sem jargão, sem promessa de resultado, sem \"cuidar de você\".",
+		layout: {
+			order: ["Hero", "Badges", "Services", "Timeline", "Stats", "Team", "Reviews", "Faq", "Cta", "LocationHours"],
+			variants: { Header: "simple", Hero: "ticket", Badges: "row", Services: "list", Timeline: "steps", Stats: "big", Team: "cards", Reviews: "carousel", Faq: "accordion", Cta: "card", LocationHours: "map", Footer: "light" },
+		},
+		alts: { variants: { Services: ["cards"], Stats: ["strip"], Team: ["list"], Reviews: ["cards", "chat"], Faq: ["chat"], LocationHours: ["route"] }, extra: [] },
+		mbar: "full",
 	},
 } satisfies Record<string, Personality>;
 
@@ -365,6 +591,19 @@ export const FONT_SPECS: Record<string, string> = {
 	Caprasimo: "Caprasimo",
 	Fredoka: "Fredoka:wght@500;600;700",
 	Nunito: "Nunito:wght@400;500;600;700;800",
+	"Bodoni Moda": "Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,700;1,6..96,500",
+	"Rozha One": "Rozha+One",
+	Jost: "Jost:wght@400;500;600;700",
+	Mulish: "Mulish:wght@400;500;600;700",
+	"Holtwood One SC": "Holtwood+One+SC",
+	"Courier Prime": "Courier+Prime:ital,wght@0,400;0,700;1,400",
+	"Old Standard TT": "Old+Standard+TT:ital,wght@0,400;0,700;1,400",
+	"Bagel Fat One": "Bagel+Fat+One",
+	Oswald: "Oswald:wght@500;600;700",
+	"Source Serif 4": "Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400",
+	"Lilita One": "Lilita+One",
+	Lexend: "Lexend:wght@400;500;600;700",
+	"Atkinson Hyperlegible": "Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400",
 	"Instrument Serif": "Instrument+Serif:ital@0;1",
 	Gloock: "Gloock",
 	"DM Serif Display": "DM+Serif+Display:ital@0;1",
@@ -391,7 +630,7 @@ export const FONT_SPECS: Record<string, string> = {
 };
 
 /** Fonts that only come in one weight: headings must use 400 or the browser fakes bold. */
-export const SINGLE_WEIGHT = new Set(["Instrument Serif", "Gloock", "DM Serif Display", "Young Serif", "Anton", "Alfa Slab One", "Shrikhand", "Archivo Black", "Dela Gothic One", "Ultra", "Rye", "Bungee", "Righteous", "Caprasimo"]);
+export const SINGLE_WEIGHT = new Set(["Instrument Serif", "Gloock", "DM Serif Display", "Young Serif", "Anton", "Alfa Slab One", "Shrikhand", "Archivo Black", "Dela Gothic One", "Ultra", "Rye", "Bungee", "Righteous", "Caprasimo", "Rozha One", "Holtwood One SC", "Bagel Fat One", "Lilita One"]);
 
 /**
  * How wide each heading font sets, relative to an average display face: the poster hero sizes the name
@@ -403,10 +642,37 @@ export const POSTER_K: Record<string, number> = {
 };
 
 /** Fallback stack per heading font, so the page looks right before (or without) the webfont. */
-const SERIF = new Set(["Fraunces", "Playfair Display", "Lora", "Instrument Serif", "Gloock", "DM Serif Display", "Young Serif", "Cormorant Garamond", "Alfa Slab One", "Shrikhand", "Ultra", "Rye", "Caprasimo"]);
-const CONDENSED = new Set(["Anton", "Big Shoulders Display"]);
+const SERIF = new Set(["Fraunces", "Playfair Display", "Lora", "Instrument Serif", "Gloock", "DM Serif Display", "Young Serif", "Cormorant Garamond", "Alfa Slab One", "Shrikhand", "Ultra", "Rye", "Caprasimo", "Bodoni Moda", "Rozha One", "Holtwood One SC"]);
+const CONDENSED = new Set(["Anton", "Big Shoulders Display", "Oswald"]);
 export const fallbackFor = (font: string) =>
 	CONDENSED.has(font) ? '"Arial Narrow",Impact,sans-serif' : SERIF.has(font) ? "Georgia,serif" : "system-ui,-apple-system,sans-serif";
 
 /** A direction's layout grammar, widened (the literal types of PERSONALITIES don't index by string). */
 export const layoutOf = (n: PersonalityName): Personality["layout"] => PERSONALITIES[n].layout;
+
+/**
+ * The direction's grammar for one business: each section's variant rotated among the default and its
+ * alts, and one or two of its extra sections added before the Cta, all keyed by the business name
+ * (stable: the same shop always gets the same layout; two shops of one direction get different ones).
+ */
+export function grammarFor(n: PersonalityName, key: string): Personality["layout"] {
+	const base = layoutOf(n);
+	const alts = (PERSONALITIES[n] as Personality).alts;
+	if (!alts) return base;
+	const hash = (s: string) => {
+		let h = 7;
+		for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+		return h;
+	};
+	const variants: Record<string, string> = {};
+	for (const sec of new Set([...Object.keys(base.variants), ...Object.keys(alts.variants)])) {
+		const pool = [...new Set([base.variants[sec], ...(alts.variants[sec] ?? [])].filter((x): x is string => !!x))];
+		variants[sec] = pool[hash(`${key}·${sec}`) % pool.length]!;
+	}
+	const extra = alts.extra.filter((x) => !base.order.includes(x));
+	const h = hash(key);
+	const picked = extra.length ? [...extra.slice(h % extra.length), ...extra.slice(0, h % extra.length)].slice(0, 1 + (h % 2)) : [];
+	const cta = base.order.indexOf("Cta");
+	const order = cta < 0 ? [...base.order, ...picked] : [...base.order.slice(0, cta), ...picked, ...base.order.slice(cta)];
+	return { order, variants };
+}
