@@ -47,6 +47,19 @@
 	"queues": {
 		"producers": [{ "binding": "REPLIES", "queue": "heroidobairro-replies" }],
 		"consumers": [{ "queue": "heroidobairro-replies", "max_batch_size": 1, "max_retries": 0 }]
+	},
+	// PR Previews (Workers Builds runs `wrangler preview` on every branch): their own D1 and R2, never production's.
+	// No queue (the webhook falls back to waitUntil), no cron, no secrets: a Preview can't send WhatsApp or charge.
+	"previews": {
+		"vars": {
+			"TYXTER_PHONE_NUMBER_ID": "",
+			"TYXTER_API_BASE_URL": "https://api.tyxter.com",
+			"ADMIN_EMAILS": "gui@deco.cx,tavano@deco.cx,valls@deco.cx",
+			"PROMO_CREDITS": "10"
+		},
+		"d1_databases": [{ "binding": "DB", "database_id": "2e48d28a-9873-4fba-b281-6e8d7f84edd0" }],
+		"r2_buckets": [{ "binding": "SITES", "bucket_name": "heroidobairro-sites-preview" }],
+		"browser": { "binding": "BROWSER" }
 	}
 	// <slug>.heroidobairro.com.br: proxied wildcard DNS record + the *.heroidobairro.com.br/* route (PR #2).
 	// Secrets (wrangler secret put): TYXTER_API_KEY, TYXTER_WEBHOOK_SIGNING_SECRET, MCP_AUTH_TOKEN, ABACATEPAY_API_KEY, OPENROUTER_API_KEY, GOOGLE_PLACES_API_KEY
