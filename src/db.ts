@@ -85,6 +85,8 @@ export function ensureSchema(db: D1Database) {
 				`CREATE INDEX IF NOT EXISTS domains_contact ON domains (contact, at)`,
 				// The ~20h "mostrou pro dono?" nudge (src/followup.ts): one per deal, ever.
 				`CREATE TABLE IF NOT EXISTS followups (deal_id INTEGER PRIMARY KEY, at INTEGER NOT NULL)`,
+				// The contact's newest search (src/reply.ts): an older one still running stops sending.
+				`CREATE TABLE IF NOT EXISTS searches (contact TEXT PRIMARY KEY, gen TEXT NOT NULL, at INTEGER NOT NULL)`,
 				`CREATE TABLE IF NOT EXISTS wa_ids (contact TEXT PRIMARY KEY, wa_id TEXT NOT NULL)`,
 			].map((sql) => db.prepare(sql)),
 		)
@@ -143,6 +145,23 @@ export async function getConversation(db: D1Database, contact: string, limit = 1
 		.bind(contact, limit)
 		.all<Message>();
 	return results.reverse();
+}
+
+/**
+ * A new search for this contact (a location, a CEP, a name): returns `live()`, false once a newer one started.
+ * 29/nov: a CEP sent while the first nearby search ran got two lists (6 cards) back to back.
+ */
+export async function claimSearch(db: D1Database, contact: string): Promise<() => Promise<boolean>> {
+	const gen = crypto.randomUUID();
+	try {
+		await db.prepare(`INSERT INTO searches (contact, gen, at) VALUES (?, ?, ?) ON CONFLICT(contact) DO UPDATE SET gen = excluded.gen, at = excluded.at`).bind(contact, gen, Date.now()).run();
+	} catch {
+		return async () => true; // no table (old tests): never superseded
+	}
+	return async () => {
+		const r = await db.prepare(`SELECT gen FROM searches WHERE contact = ?`).bind(contact).first<{ gen: string }>().catch(() => null);
+		return !r || r.gen === gen;
+	};
 }
 
 /** Newest inbound message time (0 = never). */

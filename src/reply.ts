@@ -1,5 +1,5 @@
 import { balance, NoCredits, PACKAGE_LIST } from "./credits.ts";
-import type { Env, Message } from "./db.ts";
+import { claimSearch, type Env, type Message } from "./db.ts";
 import { complete } from "./llm.ts";
 import { ROUTER_MODEL } from "./router.ts";
 import { addNearby, loadNearby, pickedNumber, saveNearby, siteInput, tapped, withSitePhotos } from "./pick.ts";
@@ -185,6 +185,8 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 		return byName(env, ask[2].trim(), ask[1] === "tipo" ? "type" : "name", history, send, deadline, who);
 	}
 
+	// A newer location/search for this contact supersedes this one: it stops sending (live() false).
+	const live = who ? await claimSearch(env.DB, who.contact) : async () => true;
 	// The greeting and the search run together; the list goes right after the greeting.
 	const [greeting, found] = await Promise.all([
 		chat(env, text, history),
@@ -193,6 +195,7 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 			return null;
 		}),
 	]);
+	if (!(await live())) return;
 	if (greeting) await send({ text: greeting });
 	if (!found) return send({ text: "Opa, a busca de negócios falhou agora. Me manda a localização de novo daqui a pouco?" });
 	if (!found.length) return send({ text: "Não achei comércio pertinho daí. Quer mandar outra localização?" });
@@ -205,8 +208,10 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 	await send({ text: SEARCHING_DONE });
 	for (const [i, b] of found.entries()) {
 		const raio = await raios[i]!;
+		if (!(await live())) return;
 		await send(b.photoUrl ? { image: b.photoUrl, caption: card(b, i, raio, CAPTION_MAX) } : { text: card(b, i, raio, Infinity) });
 	}
+	if (!(await live())) return;
 	if (who) await saveNearby(env.DB, who.contact, found).catch((err) => console.error("save nearby failed", { err: String(err) }));
 	await send(pickList(found));
 	await saveBrands(env, found, full);
@@ -227,6 +232,7 @@ async function saveBrands(env: Env, found: Business[], raios: Promise<RaioX>[]) 
  * the nearby flow, then "which one?" (or "is it this one?"). Near the person's last location, if any.
  */
 async function byName(env: Env, name: string, kind: "name" | "type", history: Message[], send: Send, deadline: number, who?: Who): Promise<void> {
+	const live = who ? await claimSearch(env.DB, who.contact) : async () => true;
 	const near = [...history].reverse().find((m) => m.direction === "in" && (coordinates(m.text) || mapsLink(m.text)));
 	const found = await searchByName(env, name, near && (coordinates(near.text) ?? mapsLink(near.text)), kind).catch((err) => {
 		console.error("search by name failed", { err: String(err) });
@@ -249,11 +255,14 @@ async function byName(env: Env, name: string, kind: "name" | "type", history: Me
 	// Late ones go out quick; the brand still waits for the full one (after the list, best effort).
 	const full = found.map((b, i) => raioXWithInstagram(env, b, i));
 	const raios = full.map((r, i) => inTime(r, found[i]!, i, deadline));
+	if (!(await live())) return;
 	await send({ text: FOUND_BY_NAME });
 	for (const [i, b] of found.entries()) {
 		const raio = await raios[i]!;
+		if (!(await live())) return;
 		await send(b.photoUrl ? { image: b.photoUrl, caption: card(b, i, raio, CAPTION_MAX) } : { text: card(b, i, raio, Infinity) });
 	}
+	if (!(await live())) return;
 	// Added in front of the saved list, not over it: the businesses shown before stay pickable.
 	if (who) await addNearby(env.DB, who.contact, found).catch((err) => console.error("save nearby failed", { err: String(err) }));
 	await send(pickList(found, found.length === 1 ? IS_IT : PICK_ONE));
