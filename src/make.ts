@@ -3,7 +3,7 @@
 import { balance, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
 import type { Send, Who } from "./reply.ts";
-import { afterSite, KIT_TIP } from "./sales.ts";
+import { afterSite, KIT_TIP, PUBLISH_PRICE } from "./sales.ts";
 import { type DeckSource, publishDeck } from "./site/deck.ts";
 import { generateAndPublish, siteBase } from "./site/generate.ts";
 import { publishCard } from "./site/holo.ts";
@@ -39,7 +39,7 @@ export async function makeDeck(env: Env, src: DeckSource, send: Send, who: Who):
 		const og = publishOg(env, r.slug); // the first slide as the link preview card (never rejects)
 		await afterSite(env, who.contact, { name: r.deck.title, category: "Apresentação" }, r);
 		await send({
-			text: `Pronto! 🎞️ *${r.deck.title}* virou apresentação (${r.slides} slides):\n${r.url}\n\nPassa com as setas, o espaço ou deslizando. Pra virar PDF é só imprimir. É uma prévia, com o selo do Herói.${await creditsLine(env, who)}${KIT_TIP}`,
+			text: `Pronto! 🎞️ *${r.deck.title}* virou apresentação (${r.slides} slides):\n${r.url}\n\nPassa com as setas, o espaço ou deslizando. Pra virar PDF é só imprimir. É uma prévia, com o selo do Herói. Pra tirar o selo, manda *publicar* (${PUBLISH_PRICE.slides} crédito).${await creditsLine(env, who)}${KIT_TIP}`,
 		});
 		await og;
 	} catch (err) {
@@ -73,7 +73,7 @@ export async function makeLanding(env: Env, req: { name: string; description: st
 		const r = await generateAndPublish(env, { name: req.name, category: "Landing page", info: req.description, whatsapp: phoneIn(req.description) }, { contact: who.charge ? who.contact : undefined, origin: who.origin });
 		await afterSite(env, who.contact, { name: req.name, category: "Landing page" }, r);
 		await send({
-			text: `Pronto! 🦸 A página de *${req.name}* tá no ar:\n${siteBase(r.slug, who.origin)}\n\nÉ uma prévia, com a faixa "não oficial". Quer mudar algo? É só me pedir.${await creditsLine(env, who)}${KIT_TIP}`,
+			text: `Pronto! 🦸 A página de *${req.name}* tá no ar:\n${siteBase(r.slug, who.origin)}\n\nÉ uma prévia, com a faixa "não oficial". Quer mudar algo? É só me pedir. Pra publicar (1 ano no ar, sem a faixa e no Google), manda *publicar* (${PUBLISH_PRICE.site} créditos).${await creditsLine(env, who)}${KIT_TIP}`,
 		});
 	} catch (err) {
 		await failed(send, err, "a página");
@@ -125,7 +125,7 @@ export async function makeCard(env: Env, ask: string, send: Send, who: Who): Pro
 		const og = publishOg(env, r.slug); // the card tilted as the link preview (never rejects)
 		await afterSite(env, who.contact, { name: r.card.title, category: "Cartão" }, r);
 		await send({
-			text: `Pronto! ✨ *${r.card.title}* virou cartão holográfico:\n${r.url}\n\nAbre no celular, toca pra abrir e inclina o telefone: o brilho acompanha. Manda esse link no WhatsApp que ele chega com a capa do cartão.${photo ? "" : " Quer com foto? Me manda a foto e pede de novo."} É uma prévia, com o selo do Herói.${await creditsLine(env, who)}${CARD_TIP}`,
+			text: `Pronto! ✨ *${r.card.title}* virou cartão holográfico:\n${r.url}\n\nAbre no celular, toca pra abrir e inclina o telefone: o brilho acompanha. Manda esse link no WhatsApp que ele chega com a capa do cartão.${photo ? "" : " Quer com foto? Me manda a foto e pede de novo."} É uma prévia, com o selo do Herói. Pra tirar o selo, manda *publicar* (${PUBLISH_PRICE.card} crédito).${await creditsLine(env, who)}${CARD_TIP}`,
 		});
 		await og;
 	} catch (err) {

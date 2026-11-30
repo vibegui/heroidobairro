@@ -433,6 +433,7 @@ export default {
 		ctx.waitUntil(
 			ensureSchema(env.DB).then(() =>
 				Promise.all([
+					run("publications", async () => (await import("./publish.ts")).expirePublications(env)),
 					run("payments", async () => Promise.all((await reconcilePending(env)).map((d) => notify(env, d.contact, d.text)))),
 					// The versions sweep first: an auto-chosen site opens its deal, then the followup sees it.
 					run("followups", async () => (await sweepChoices(env).catch((err) => console.error("choices sweep failed", { err: String(err) })), sendFollowups(env))),
