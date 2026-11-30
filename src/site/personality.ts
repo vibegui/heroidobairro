@@ -647,6 +647,14 @@ const CONDENSED = new Set(["Anton", "Big Shoulders Display", "Oswald"]);
 export const fallbackFor = (font: string) =>
 	CONDENSED.has(font) ? '"Arial Narrow",Impact,sans-serif' : SERIF.has(font) ? "Georgia,serif" : "system-ui,-apple-system,sans-serif";
 
+/**
+ * The quiet directions (type and paper do the work) vs the expressive ones (color fields, poster type,
+ * collage, glow). Reviewing the owner's 10 sites on 30/nov, the quiet one lost 8 times out of 10 when the
+ * two versions shared a register (moderno 0/2, classico 0/2, noturno 0/1): the second version now
+ * comes from the other register, so the hero always compares two different energies.
+ */
+export const QUIET = new Set<PersonalityName>(["editorial", "classico", "moderno", "noturno", "delicado", "jornal", "consultorio"]);
+
 /** A direction's layout grammar, widened (the literal types of PERSONALITIES don't index by string). */
 export const layoutOf = (n: PersonalityName): Personality["layout"] => PERSONALITIES[n].layout;
 

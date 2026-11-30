@@ -74,3 +74,14 @@ test("range: one direction, different layouts per business (grammarFor rotates v
 		for (const x of names) expect(grammarFor(n, x).order[0]).toBe("Hero");
 	}
 });
+
+test("range: the second version comes from the other register (quiet vs expressive) when the kind has one", async () => {
+	const { secondDirections } = await import("../src/site/generate.ts");
+	const { QUIET } = await import("../src/site/personality.ts");
+	for (const [name, category] of [["Pet Fun", "Pet shop"], ["Boteco Belmonte", "Bar"], ["SO_Lo", "Café e brunch"], ["Salão Elza Pontes", "Salão de beleza"], ["Padaria Estrela", "Padaria"]]) {
+		const first = suggestDirections({ name, category })[0]!;
+		const second = secondDirections({ name, category });
+		expect(second).not.toContain(first);
+		expect(QUIET.has(second[0]!)).not.toBe(QUIET.has(first));
+	}
+});
