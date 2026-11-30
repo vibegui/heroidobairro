@@ -142,3 +142,15 @@ test("quota: 5 free edits (undo free), hint at 2 left, offer at 0, 'sim' spends 
 	expect(await balance(env.DB, C)).toBe(0);
 	expect(await editsLeft(env.DB, slug)).toBe(4);
 });
+
+test("edit_site: the model changed nothing (missing data) → asks for it, no 'atualizei', no edit used, site untouched", async () => {
+	const { env, store, slug } = await setup();
+	const before = store.get(`sites/${slug}/index.html`)!;
+	const page = JSON.parse(store.get(`sites/${slug}/pages-home.json`)!);
+	mockLLM({ action: "edit_site", feedback: "põe o preço do pão" }, { ...page, changes: "Ainda não mudei nada porque faltam informações: qual é o preço do pão?" });
+	const r = await run(env, "põe o preço do pão");
+	expect(r.texts[1]).not.toContain("atualizei");
+	expect(r.texts[1]).toContain("qual é o preço do pão?");
+	expect(store.get(`sites/${slug}/index.html`)).toBe(before);
+	expect(await editsLeft(env.DB, slug)).toBe(5);
+});

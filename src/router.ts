@@ -196,7 +196,8 @@ async function siteEdit(env: Env, site: Deal, feedback: string | null, send: Sen
 		await say(`Ajustando o site da *${site.business}*…`);
 		const r = await editSite(env, site.slug, feedback);
 		if (!r.changed) {
-			await say(FAILED);
+			// Nothing changed because something is missing: ask for it (no "atualizei", no edit used).
+			await say(r.ask ? `Ainda não mudei o site da *${site.business}*: ${r.ask}` : FAILED);
 			return true;
 		}
 		if (who.charge) await useEdit(env.DB, site.slug);

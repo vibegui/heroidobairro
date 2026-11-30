@@ -50,7 +50,11 @@ Devolva o site INTEIRO atualizado, no mesmo formato acima ({"theme","seo","secti
 - "Difícil de ler", "cores ruins": fundo claro com texto escuro, primary mais forte; troque a personalidade se precisar.
 - "Mais moderno", "mais chique" etc.: personalidade, fontes, variantes e texto.
 - Tirar uma seção = não devolver ela. Pôr uma seção = devolver ela (o sistema só mostra se houver dados pra ela).
-- Fatos (telefone, endereço, horário, fotos, nota, depoimentos, preços) vêm só dos dados. Se pedirem um fato que não está nos dados, não invente: diga em "changes" que precisa que mandem a informação.`;
+- Fatos (telefone, endereço, horário, fotos, nota, depoimentos, preços) vêm só dos dados. Se pedirem um fato que não está nos dados, não invente.
+- Se você NÃO mudou nada (falta informação, o pedido não dá), devolva "mudou": false e em "changes" a pergunta pedindo exatamente o que falta (ex.: "Qual é o preço do pão francês?"). Se mudou, "mudou": true.`;
+
+/** "Ainda não mudei nada porque faltam informações": the model's no-op, even when it forgets "mudou": false. */
+const NO_CHANGE = /\b(nao|não) (mudei|alterei|consegui|fiz|troquei)\b|\bainda n[aã]o\b|\bfalta(m)? (a |o |as |os )?(informa|dado)|\bpreciso (que|de|da|do)\b/i;
 
 /** Old sites (made before input.json existed): the facts back from the page's own blocks. */
 export function inputFromPage(page: Page): SiteInput {
@@ -88,8 +92,11 @@ async function publish(env: Env, slug: string, page: Page, source: string) {
 	]);
 }
 
-/** Applies the feedback and republishes. `changed: false` (model failed/bad JSON) leaves the site as it was. */
-export async function editSite(env: Env, slug: string, feedback: string): Promise<{ changed: boolean; changes: string }> {
+/**
+ * Applies the feedback and republishes. `changed: false` leaves the site as it was: the model failed/bad JSON
+ * (`ask` empty), or it changed nothing and `ask` says what it needs.
+ */
+export async function editSite(env: Env, slug: string, feedback: string): Promise<{ changed: boolean; changes: string; ask?: string }> {
 	if (!env.SITES) throw new Error("R2 binding SITES missing");
 	const page = await readJson<Page>(env, siteKey(slug, "pages-home.json"));
 	if (!page) throw new Error(`site ${slug} not found`);
@@ -115,6 +122,7 @@ export async function editSite(env: Env, slug: string, feedback: string): Promis
 		next = assemble({ ...input, brandColors: undefined }, { ...draft, logo: !!page.sections[0]?.logo });
 		next.seo = { ...next.seo, image: page.seo.image, noIndexing: page.seo.noIndexing };
 		changes = (typeof draft.changes === "string" && tidy(draft.changes).slice(0, 300)) || "Ajustei o site como você pediu.";
+		if (draft.mudou === false || NO_CHANGE.test(changes)) return { changed: false, changes: "", ask: changes };
 	} catch (err) {
 		console.error("site edit failed, kept as it was", { slug, err: String(err), ms: Date.now() - started });
 		return { changed: false, changes: "" };
