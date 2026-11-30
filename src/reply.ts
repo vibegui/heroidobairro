@@ -10,6 +10,7 @@ import { proposalPrep, sendProposal } from "./proposal.ts";
 import { AFTER_SALE_FAQ, afterSite, KIT_TIP } from "./sales.ts";
 import { applyChoice, asksVersion, pendingChoice, saveChoice, versionMessages, versionPicked } from "./choice.ts";
 import { generateTwoAndPublish, SITE_DOMAIN } from "./site/generate.ts";
+import { record } from "./funnel.ts";
 import { publishOg } from "./site/og.ts";
 import type { ListRow } from "./tyxter.ts";
 
@@ -193,6 +194,7 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 
 	// A newer location/search for this contact supersedes this one: it stops sending (live() false).
 	const live = who ? await claimSearch(env.DB, who.contact) : async () => true;
+	if (who) await record(env.DB, "location_sent", { contact: who.contact });
 	// The greeting and the search run together; the list goes right after the greeting.
 	const [greeting, found] = await Promise.all([
 		chat(env, text, history),
@@ -220,6 +222,7 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 	if (!(await live())) return;
 	if (who) await saveNearby(env.DB, who.contact, found).catch((err) => console.error("save nearby failed", { err: String(err) }));
 	await send(pickList(found));
+	if (who) await record(env.DB, "list_shown", { contact: who.contact, props: { n: found.length } });
 	await saveBrands(env, found, full);
 }
 
@@ -272,6 +275,7 @@ async function byName(env: Env, name: string, kind: "name" | "type", history: Me
 	// Added in front of the saved list, not over it: the businesses shown before stay pickable.
 	if (who) await addNearby(env.DB, who.contact, found).catch((err) => console.error("save nearby failed", { err: String(err) }));
 	await send(pickList(found, found.length === 1 ? IS_IT : PICK_ONE));
+	if (who) await record(env.DB, "list_shown", { contact: who.contact, props: { n: found.length, byName: true } });
 	await saveBrands(env, found, full);
 }
 
@@ -295,6 +299,7 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 		return true;
 	}
 	const b = found[n - 1];
+	await record(env.DB, "business_picked", { contact: who.contact, props: { n } });
 	if (who.charge && (await balance(env.DB, who.contact)) < 1) {
 		await send({ text: `Boa escolha! Pra montar o site de *${b.name}* precisa de 1 crédito, e os seus acabaram.\n\nPacotes (Pix):\n${PACKAGE_LIST}` });
 		return true;
@@ -340,6 +345,7 @@ const within = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<u
 async function siteChosen(env: Env, b: Business, site: { slug: string; url: string; preview_url: string }, send: Send, who: Who, extra = "") {
 	const prep = proposalPrep(env, b); // rivals + copy for the proposal
 	const deal = await afterSite(env, who.contact, b, site);
+	await record(env.DB, "site_generated", { contact: who.contact, slug: site.slug });
 	await send({ text: siteReady(b.name, who.origin ? site.preview_url : site.url) + extra + (deal ? PROPOSAL_NEXT : "") });
 	if (deal)
 		await sendProposal(env, deal, send, { origin: who.origin, prep, tip: KIT_TIP }).catch(async (err) => {

@@ -4,6 +4,7 @@
 // bullets (offline template otherwise). Stored in R2 next to the site, under an unguessable token
 // (it carries the price and the hero's WhatsApp): sites/<slug>/p/<token>.html (+ .pdf with the BROWSER
 // binding, Cloudflare Browser Rendering). Sent on its own right after the site (reply.ts); "proposta" on WhatsApp → the link, then the PDF.
+import { record } from "./funnel.ts";
 import { loadBrand } from "./brand.ts";
 import type { Env } from "./db.ts";
 import { complete } from "./llm.ts";
@@ -465,6 +466,7 @@ export async function sendProposal(env: Env, deal: Deal, send: Send, opts: { ori
 	if (pdfUrl && pdfOnly) await send({ document: pdfUrl, filename, caption: `*Proposta pro dono de ${deal.business}* 📄 (${brl(data.price)}). Encaminha pra ele 👆\n${url}${tip}` });
 	else if (pdfUrl) await send({ document: pdfUrl, filename, caption: `Proposta · ${deal.business}. Encaminha pro dono 👆${tip}` });
 	else if (pdfOnly) await send({ text: linkText(url, data, false) + tip }); // the PDF failed: the page still works
+	await record(env.DB, "proposal_sent", { contact: deal.contact, slug: deal.slug, props: { pdf: !!pdfUrl } });
 }
 
 /** "proposta": the link as soon as the page is stored, then the PDF as a document. False = not this command. */

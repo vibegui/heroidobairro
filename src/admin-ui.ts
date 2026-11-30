@@ -85,6 +85,23 @@ a.item:hover,button.item:hover{background:var(--soft)}
 .chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 .stat{text-align:right;min-width:58px}.stat span{display:block;font-size:11px;color:var(--muted);font-weight:400}
 @media (max-width:640px){a.item,button.item{flex-wrap:wrap}a.item .grow,button.item .grow{flex-basis:100%}.chips{justify-content:flex-start}nav{overflow-x:auto;max-width:100%}nav button{flex:none}}
+/* Funil */
+.drop{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;margin-bottom:14px;font-weight:600;background:color-mix(in srgb,var(--bad) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--bad) 35%,transparent)}
+.drop b{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--bad);color:#fff;font-size:15px}
+.drop.ok{background:color-mix(in srgb,var(--ok) 10%,var(--panel));border-color:color-mix(in srgb,var(--ok) 35%,transparent)}.drop.ok b{background:var(--ok)}
+.fn{padding:10px 14px}
+.fn-charts{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.fn-row{display:grid;grid-template-columns:minmax(140px,1fr) 2.6fr 110px;align-items:center;gap:12px;padding:3px 0;border-radius:10px}
+.fn-row.hot .fn-label{color:var(--bad);font-weight:600}
+.fn-label{font-size:13px;line-height:1.25}
+.fn-track{display:flex;justify-content:center}
+.fn-bar{height:30px;border-radius:8px;transition:width .4s ease}
+.fn-n{text-align:right;font-size:20px;letter-spacing:-.02em}.fn-n span{display:block;white-space:normal;font-size:11px;color:var(--muted);font-weight:400;letter-spacing:0}
+.fn-gap{display:grid;grid-template-columns:minmax(140px,1fr) 2.6fr 110px;gap:12px;font-size:11px;color:var(--muted);line-height:1}
+.fn-gap span{grid-column:2;text-align:center;padding:2px 0}
+.fn-gap.bad span{color:var(--bad);font-weight:700}
+.fn-gap.bad span::before{content:"";display:block;margin:0 auto 2px;width:2px;height:8px;background:var(--bad)}
+@media (max-width:640px){.fn-row,.fn-gap{grid-template-columns:1fr 64px}.fn-label{grid-column:1/-1}.fn-track{grid-column:1}.fn-gap span{grid-column:1}}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
 .dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
 </style></head><body>
@@ -92,6 +109,7 @@ a.item:hover,button.item:hover{background:var(--soft)}
   <h1><i></i>Herói do Bairro</h1>
   <nav role="tablist">
     <button role="tab" data-tab="conversas" aria-selected="true">Conversas</button>
+    <button role="tab" data-tab="funil" aria-selected="false">Funil</button>
     <button role="tab" data-tab="sites" aria-selected="false">Sites</button>
     <button role="tab" data-tab="herois" aria-selected="false">Heróis</button>
     <button role="tab" data-tab="pagamentos" aria-selected="false">Pagamentos</button>
@@ -112,6 +130,7 @@ a.item:hover,button.item:hover{background:var(--soft)}
       </div>
     </div>
   </section>
+  <section id="funil" hidden><div class="empty">Carregando…</div></section>
   <section id="sites" hidden><div class="empty">Carregando…</div></section>
   <section id="herois" hidden><div class="empty">Carregando…</div></section>
   <section id="pagamentos" hidden><div class="empty">Carregando…</div></section>
@@ -145,7 +164,7 @@ const fail = (err) => ($("err").textContent = err.message || String(err));
 const empty = (text) => el("div", "empty", text);
 const RANGES = ["30m", "1h", "1d", "7d", "30d"], COLORS = ["var(--accent)", "var(--warn)", "var(--ok)", "var(--bad)", "#8b5cf6", "#0ea5e9", "var(--muted)"];
 let range = "1d";
-const tick = (t) => { const d = new Date(t); return range === "7d" || range === "30d" ? d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
+const tick = (t, step) => { const d = new Date(t); return (step ? step >= 86400000 : range === "7d" || range === "30d") ? d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
 /** Bar chart over time: one or more {name, series} stacked per bucket, total on top. */
 function chart(label, lines, fmt = String) {
   lines = (Array.isArray(lines) ? lines : [{ series: lines }]).filter((l) => l.series);
@@ -154,12 +173,12 @@ function chart(label, lines, fmt = String) {
   const max = Math.max(...sums) || 1; // costs are fractions of a dollar
   const cols = s0.buckets.map((_, i) => {
     const c = h("div", "", ...lines.map((l, j) => { const b = el("i"); b.style.height = ((l.series.buckets[i] || 0) / max) * 100 + "%"; b.style.background = COLORS[j]; return b; }));
-    c.title = tick(s0.start + i * s0.step) + " · " + lines.map((l) => (l.name ? l.name + " " : "") + fmt(l.series.buckets[i] || 0)).join(" · ");
+    c.title = tick(s0.start + i * s0.step, s0.step) + " · " + lines.map((l) => (l.name ? l.name + " " : "") + fmt(l.series.buckets[i] || 0)).join(" · ");
     return c;
   });
   const legend = lines.length > 1 ? h("div", "legend", ...lines.map((l, j) => { const i = el("i"); i.style.background = COLORS[j]; return h("span", "", i, l.name + " " + fmt(l.series.total)); })) : null;
   return h("div", "chart", h("div", "top", el("span", "", label), el("b", "", fmt(sums.reduce((a, b) => a + b, 0)))), legend, h("div", "cols", ...cols),
-    h("div", "axis", el("span", "", tick(s0.start)), el("span", "", tick(s0.start + (s0.buckets.length / 2) * s0.step)), el("span", "", "agora")));
+    h("div", "axis", el("span", "", tick(s0.start, s0.step)), el("span", "", tick(s0.start + Math.floor(s0.buckets.length / 2) * s0.step, s0.step)), el("span", "", s0.step >= 86400000 ? "hoje" : "agora")));
 }
 function rangeToggle() {
   return h("div", "range", ...RANGES.map((r) => { const b = el("button", "", r); b.setAttribute("aria-pressed", String(r === range)); b.onclick = () => { range = r; loaded.clear(); show(tab, true); }; return b; }));
@@ -201,6 +220,49 @@ const mask = (p) => { const d = String(p || "").replace(/\\D/g, "");
 const kpi = (v, label) => h("div", "kpi", el("b", "", String(v)), el("span", "", label));
 const STATUS = { site_pronto: "site pronto", abordado: "abordado", objecao: "objeção", fechado: "fechado", perdido: "perdido" };
 const PILL = { fechado: "ok", objecao: "warn", perdido: "bad" };
+
+// Funil
+let period = "7d";
+const pct = (x) => { const v = x * 100; return (v === 0 || v >= 10 ? Math.round(v) : v.toFixed(1).replace(".", ",")) + "%"; };
+/** Bars centred and scaled to the top stage (the funnel shape), % of the previous one in the gap, the biggest drop in red. */
+function funnelRows(st, drop) {
+  const top = st[0]?.n || 0, rows = [];
+  st.forEach((s, i) => {
+    if (i > 0) {
+      const prev = st[i - 1].n, bad = drop && drop.to === i;
+      rows.push(h("div", "fn-gap" + (bad ? " bad" : ""), el("span", "", prev ? "↓ " + pct(s.n / prev) + " seguiram" + (bad ? " · perdeu " + (prev - s.n) : "") : "↓ —")));
+    }
+    const bar = el("div", "fn-bar");
+    bar.style.width = (top && s.n ? Math.max((s.n / top) * 100, 3) : 1) + "%";
+    bar.style.background = i === st.length - 1 && st.length > 2 ? "var(--ok)" : "color-mix(in oklch, var(--accent) " + Math.round(100 - (i / Math.max(st.length - 1, 1)) * 75) + "%, var(--yellow))";
+    bar.title = s.label + ": " + s.n;
+    rows.push(h("div", "fn-row" + (drop && drop.to === i ? " hot" : ""), el("div", "fn-label", s.label), h("div", "fn-track", bar), h("div", "fn-n num", String(s.n), el("span", "", (top ? pct(s.n / top) + " do topo" : "") + (s.did > s.n ? " · " + s.did + " no período" : "")))));
+  });
+  return h("div", "card fn", ...rows);
+}
+async function loadFunnel() {
+  const f = await tool("funnel", { period });
+  const st = f.stages, top = st[0].n, closed = st[st.length - 1].n, site = st.find((s) => s.key === "site").n;
+  const toggle = h("div", "range", ...["24h", "7d", "30d", "tudo"].map((p) => { const b = el("button", "", p); b.setAttribute("aria-pressed", String(p === period)); b.onclick = () => { period = p; show("funil", true); }; return b; }));
+  const series = (s) => ({ start: f.chart.start, step: f.chart.step, buckets: s, total: s.reduce((a, b) => a + b, 0) });
+  const L = f.landing, sv = f.side.siteViews, pv = f.side.proposalViews, cb = f.side.creditsBought;
+  $("funil").replaceChildren(...[
+    toggle,
+    h("div", "kpis", kpi(top, "pessoas começaram"), kpi(site, "receberam o site"), kpi(closed, "fecharam"), kpi(top ? pct(closed / top) : "—", "da 1ª mensagem à venda")),
+    f.drop ? h("div", "drop", el("b", "", "!"), el("span", "", f.drop.text)) : top ? h("div", "drop ok", el("b", "", "✓"), el("span", "", "Ninguém ficou pelo caminho nesse período.")) : null,
+    el("h2", "", "Landing (sessões)"),
+    L.views || L.clicks ? funnelRows([{ label: "visitaram a landing", n: L.views }, { label: "clicaram no WhatsApp", n: L.clicks }], null)
+      : h("div", "card", empty("A landing ainda não mediu nada nesse período (o beacon /e entra no próximo deploy).")),
+    el("h2", "", "WhatsApp (pessoas que começaram no período)"),
+    top ? funnelRows(st, f.drop) : h("div", "card", empty("Ninguém começou no período.")),
+    el("h2", "", "Por " + (f.chart.step >= 86400000 ? "dia" : "hora")),
+    h("div", "charts fn-charts", chart("Começaram", series(f.chart.series.started)), chart("Receberam o site", series(f.chart.series.site)), chart("Pediram o kit", series(f.chart.series.kit)), chart("Fecharam", series(f.chart.series.closed))),
+    el("h2", "", "Também no período"),
+    h("div", "kpis", kpi(f.side.lost, "negócios perdidos"), kpi(cb.payments ? brl(cb.cents) : "—", cb.payments + " compra" + (cb.payments === 1 ? "" : "s") + " de créditos"),
+      kpi(sv.views, "visitas aos sites (" + sv.slugs + " sites)"), kpi(pv.views, "aberturas de proposta (" + pv.slugs + ")")),
+    el("p", "muted", "Cada pessoa conta em todas as etapas até a mais longe que chegou. “no período”: quem fez a etapa no período, mesmo tendo começado antes. Etapas do WhatsApp vêm dos eventos e, pro histórico, das mensagens, créditos e negócios. Robôs e tráfego de teste (utm_source=test) ficam de fora."),
+  ].filter(Boolean));
+}
 
 // Sites
 /** Link out: the host's ui/open-link when it offers it (the iframe may not open tabs), else a plain target=_blank. */
@@ -310,7 +372,7 @@ async function loadStatus() {
   );
 }
 
-const loaders = { conversas: loadList, sites: loadSites, herois: loadHeroes, pagamentos: loadPayments, status: loadStatus };
+const loaders = { conversas: loadList, funil: loadFunnel, sites: loadSites, herois: loadHeroes, pagamentos: loadPayments, status: loadStatus };
 const loaded = new Set();
 function show(name, force) {
   tab = name; $("err").textContent = "";

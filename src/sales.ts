@@ -1,6 +1,7 @@
 // Sales coach: after the site, help the hero SELL it to the owner and get paid (Pix to the hero; we never
 // touch the money). One deal per hero+business in D1 (`deals`), moved by WhatsApp commands handled in the
 // webhook before reply(): "kit", "ele disse: …", "fechei 300", "perdi". Facts come from the Business only.
+import { record } from "./funnel.ts";
 import type { Env } from "./db.ts";
 import { complete } from "./llm.ts";
 import { loadNearby } from "./pick.ts";
@@ -177,6 +178,7 @@ async function move(db: D1Database, deal: Deal, to: Status, opts: { price?: numb
 		.prepare(`UPDATE deals SET status = ?, price = ?, notes = ?, updated_at = ? WHERE id = ?`)
 		.bind(status, opts.price ?? deal.price, notes, Date.now(), deal.id)
 		.run();
+	if (status === to && to !== "site_pronto") await record(db, `deal_${to}`, { contact: deal.contact, slug: deal.slug });
 	return status;
 }
 
@@ -237,7 +239,10 @@ export async function salesCommand(env: Env, contact: string, text: string): Pro
 	if (!deal) return NO_DEAL;
 	const b: SalesBusiness = deal.data ? JSON.parse(deal.data) : { name: deal.business };
 
-	if (cmd.kind === "kit") return salesKit(env, b, siteUrl(deal));
+	if (cmd.kind === "kit") {
+		await record(env.DB, "kit_asked", { contact, slug: deal.slug });
+		return salesKit(env, b, siteUrl(deal));
+	}
 
 	if (cmd.kind === "said") {
 		const c = await coach(env, deal, cmd.text);

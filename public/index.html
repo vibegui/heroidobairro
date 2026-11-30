@@ -846,6 +846,16 @@ html:not(.js) .cf-step h3{color:#f3efe2}
 const WA = { phone: "5521923696556", text: "Quero ser herói do meu bairro!" }; // no ZWJ emoji: WhatsApp Desktop renders it as �
 document.querySelectorAll("[data-wa]").forEach(a => a.href = `https://wa.me/${WA.phone}?text=${encodeURIComponent(WA.text)}`);
 
+// Funil (src/funnel.ts): landing_view + whatsapp_click (todo link wa.me, inclusive o do mapa) pro POST /e.
+// Sem cookie; sessão = id aleatório da aba. ?utm_source=test marca tráfego de teste.
+(function(){
+  var s; try { s = sessionStorage.getItem("hdb_s") || Math.random().toString(36).slice(2, 12); sessionStorage.setItem("hdb_s", s); } catch (e) { s = Math.random().toString(36).slice(2, 12); }
+  var u = new URLSearchParams(location.search).get("utm_source") || "";
+  var send = function(n, c){ var b = JSON.stringify({ n: n, s: s, u: u, r: document.referrer, c: c || "" }); try { navigator.sendBeacon ? navigator.sendBeacon("/e", b) : fetch("/e", { method: "POST", body: b, keepalive: true }); } catch (e) {} };
+  send("landing_view");
+  document.addEventListener("click", function(e){ var a = e.target.closest && e.target.closest('a[href*="wa.me/"]'); if (a) { var p = a.closest("[id]"); send("whatsapp_click", p ? p.id : ""); } }, true);
+})();
+
 // Mapa ao vivo: MapLibre + OpenFreeMap (positron), carregado só quando a seção chega perto.
 // Começa em Copacabana (JSON estático, confiável pro pitch); "Usar minha localização" ou um
 // CEP/bairro buscam no Overpass as lojas com nome e sem site num raio de 600 m.

@@ -1,5 +1,6 @@
 // Credits: 1 credit = 1 generated site. Ledger in D1 (`credits`, balance = SUM(delta)),
 // bought as Pix through Tyxter's Payments API (AbacatePay connected there), confirmed by Tyxter's payment.paid webhook.
+import { record } from "./funnel.ts";
 import { trackCall } from "./usage.ts";
 import { abacatepay } from "./abacatepay.ts";
 import { type Env, saveMessage } from "./db.ts";
@@ -160,7 +161,7 @@ export async function checkoutPaid(env: Env, paymentId: string, paidAmount: numb
 	}
 	if (!(await grant(env.DB, pay.contact, pay.credits, "purchase", paymentId))) return null;
 	await env.DB.prepare(`UPDATE payments SET status = 'paid', paid_at = ? WHERE id = ?`).bind(Date.now(), paymentId).run();
-	await Promise.all([trackCall(env, "tyxter.payment_paid"), trackCall(env, "abacatepay.pix")]);
+	await Promise.all([trackCall(env, "tyxter.payment_paid"), trackCall(env, "abacatepay.pix"), record(env.DB, "credits_bought", { contact: pay.contact, props: { credits: pay.credits, cents: pay.amount } })]);
 	return { contact: pay.contact, credits: pay.credits, balance: await balance(env.DB, pay.contact) };
 }
 
