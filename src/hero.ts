@@ -118,6 +118,8 @@ export async function loadPanel(env: Env, contact: string, origin?: string, now 
 
 // ---- the page as a json-render spec
 
+/** What the card's link opens: slides and landing pages are not shop sites. */
+const CTA: Record<string, string> = { "Apresentação": "Abrir apresentação", "Landing page": "Abrir página" };
 const STATUS: Record<string, string> = { site_pronto: "Site pronto", abordado: "Abordado", objecao: "Objeção", fechado: "Fechado", perdido: "Perdido" };
 const REASON: Record<string, string> = { promo_builders_day: "Bônus Builders Day", purchase: "Compra", site_generated: "Site gerado", refund: "Estorno", admin: "Ajuste" };
 const brl = (n: number) => `R$ ${n.toLocaleString("pt-BR")}`;
@@ -166,7 +168,7 @@ export function panelSpec(d: PanelData): Spec {
 			children: d.deals.map((x, i) => {
 				const b = x.data ? (JSON.parse(x.data) as { category?: string }) : {};
 				const base = siteBase(x.slug, d.origin);
-				return add(`site-${i}`, { type: "SiteCard", props: { title: x.business, kind: b.category, date: ddmm(x.updated_at), href: base, image: `${base}/og.jpg`, status: x.status, statusLabel: STATUS[x.status] ?? x.status, price: x.price ? brl(x.price) : "" } });
+				return add(`site-${i}`, { type: "SiteCard", props: { title: x.business, kind: b.category, date: ddmm(x.updated_at), href: base, image: `${base}/og.jpg`, cta: CTA[b.category ?? ""], status: x.status, statusLabel: (b.category === "Apresentação" && x.status === "site_pronto" ? "Pronta" : STATUS[x.status]) ?? x.status, price: x.price ? brl(x.price) : "" } });
 			}),
 		}),
 	);

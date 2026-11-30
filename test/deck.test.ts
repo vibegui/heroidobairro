@@ -189,3 +189,12 @@ test("phones: slides grow with their content (never cut) and KPIs go 2×2", () =
 	expect(html).toContain('class="cols kpis"');
 	expect(html).toMatch(/@media \(orientation:portrait\)[^@]*\.kpis\{display:grid;grid-template-columns:1fr 1fr\}/);
 });
+
+test("og card for slides: first slide only, full bleed, no selo; og:image meta when published", async () => {
+	const { deckOgHtml } = await import("../src/site/deck.ts");
+	const d = cleanDeck(DECK)!;
+	const og = deckOgHtml({ ...d, preview: true });
+	expect(og.match(/<section class="slide"/g)).toHaveLength(1);
+	expect(og).not.toContain('class="hint"');
+	expect(renderDeck({ ...d, preview: true, image: "https://x.heroidobairro.com.br/og.jpg" })).toContain('property="og:image" content="https://x.heroidobairro.com.br/og.jpg"');
+});
