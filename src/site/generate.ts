@@ -919,15 +919,8 @@ async function draftWithModel(env: Env, input: SiteInput, second = false): Promi
 		? `\n\nSite antigo do negócio (${currentSite.url}), o texto da página:\n${[currentSite.title, currentSite.description].filter(Boolean).join("\n")}\n${currentSite.text}`
 		: "";
 	// The second version starts from the next suggestion, so the two come out different (assemble guarantees it).
-	const suggested = suggestDirections(input, second ? 1 : 0).map((n) => `- ${n}: ${grammarText(grammarFor(n, input.name))}`).join("
-");
-	const facts = `Dados do negócio:
-${JSON.stringify(data, null, 1)}${old}
-
-Direções sugeridas pra este negócio, nesta ordem, cada uma com a gramática DESTE negócio (use essa, não a base):
-${suggested}${second ? "
-
-Esta é a SEGUNDA versão do site: o herói vai escolher entre duas. Use a primeira direção sugerida e um Hero diferente do óbvio." : ""}`;
+	const suggested = suggestDirections(input, second ? 1 : 0).map((n) => `- ${n}: ${grammarText(grammarFor(n, input.name))}`).join("\n");
+	const facts = `Dados do negócio:\n${JSON.stringify(data, null, 1)}${old}\n\nDireções sugeridas pra este negócio, nesta ordem, cada uma com a gramática DESTE negócio (use essa, não a base):\n${suggested}${second ? "\n\nEsta é a SEGUNDA versão do site: o herói vai escolher entre duas. Use a primeira direção sugerida e um Hero diferente do óbvio." : ""}`;
 	const user = images.length
 		? [
 				{ type: "text", text: `${facts}\n\nImagens da marca, nesta ordem: ${input.logoUrl ? "foto de perfil do Instagram, " : ""}fachada ou foto do Google${input.instagramPosts?.length ? ", posts recentes" : ""}.` },
