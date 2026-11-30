@@ -94,6 +94,8 @@ ${f.photo ? `<img class="photo" src="${esc(f.photo)}" alt="" onerror="document.b
 }
 
 import { type Deck, deckOgHtml } from "./deck.ts";
+import { type Card, holoOgHtml } from "./holo.ts";
+import { base64 } from "../make.ts";
 
 /** HTML → JPEG with Browser Rendering. Undefined without the BROWSER binding. */
 export async function screenshot(env: Env, html: string): Promise<Uint8Array | undefined> {
@@ -128,6 +130,13 @@ export async function publishOg(env: Env, slug: string): Promise<Uint8Array | un
 			// Slides (deck.ts): the card is the first slide.
 			const deck = await env.SITES?.get(`sites/${slug}/deck.json`);
 			if (deck) html = deckOgHtml((await deck.json()) as Deck);
+			// Holographic cards (holo.ts): the card tilted, its photo inlined (no fetch from the browser).
+			const holo = deck ? null : await env.SITES?.get(`sites/${slug}/holo.json`);
+			if (holo) {
+				const photo = await env.SITES?.get(`sites/${slug}/photo.jpg`);
+				const src = photo ? `data:${photo.httpMetadata?.contentType ?? "image/jpeg"};base64,${base64(new Uint8Array(await photo.arrayBuffer()))}` : undefined;
+				html = holoOgHtml((await holo.json()) as Card, src);
+			}
 		}
 		if (!html) return;
 		const jpg = await screenshot(env, html);

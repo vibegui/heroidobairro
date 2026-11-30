@@ -6,6 +6,7 @@ import type { Send, Who } from "./reply.ts";
 import { afterSite, KIT_TIP } from "./sales.ts";
 import { type DeckSource, publishDeck } from "./site/deck.ts";
 import { generateAndPublish, siteBase } from "./site/generate.ts";
+import { publishCard } from "./site/holo.ts";
 import { publishOg } from "./site/og.ts";
 import { downloadMedia } from "./tyxter.ts";
 
@@ -76,6 +77,60 @@ export async function makeLanding(env: Env, req: { name: string; description: st
 		});
 	} catch (err) {
 		await failed(send, err, "a página");
+	}
+	return true;
+}
+
+// ---- holographic card (site/holo.ts). A photo sent on WhatsApp waits in R2 inbox/<contact>/photo for the
+// next card asked within PHOTO_TTL_MS (photo with the ask as caption, or the photo first and the ask after).
+const MAX_PHOTO_BYTES = 8_000_000;
+export const PHOTO_TTL_MS = 6 * 3600_000;
+const photoKey = (contact: string) => `inbox/${contact.replace(/\D/g, "")}/photo`;
+export const CARD_TIP = `\n\n💡 Dá pra vender cartões assim pros comércios do bairro mandarem pros clientes no Natal. Quer o que falar com o dono? É só me pedir ("como eu vendo?").`;
+export const PHOTO_HINT = `Recebi a foto! 📸 Quer um cartão holográfico com ela? Me diz a ocasião e pra quem, tipo "cartão de Natal pra minha mãe" ou "cartão de Natal pros clientes da padaria".`;
+
+/** jpeg / png / webp by their first bytes; anything else is not a photo we put on a card. */
+export function photoMime(b: Uint8Array): string | undefined {
+	if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+	if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+	if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45) return "image/webp";
+}
+
+/** An inbound WhatsApp image → the contact's pending photo. False when it couldn't be read. */
+export async function savePhoto(env: Env, contact: string, media: any): Promise<boolean> {
+	try {
+		const { bytes } = await downloadMedia(env, media, MAX_PHOTO_BYTES);
+		const mime = photoMime(bytes);
+		if (!mime || !env.SITES) return false;
+		await env.SITES.put(photoKey(contact), bytes, { httpMetadata: { contentType: mime }, customMetadata: { at: String(Date.now()) } });
+		return true;
+	} catch (err) {
+		console.error("photo download failed", { err: String(err) });
+		return false;
+	}
+}
+
+export async function pendingPhoto(env: Env, contact: string): Promise<{ bytes: Uint8Array; mime: string } | undefined> {
+	const obj = await env.SITES?.get(photoKey(contact));
+	if (!obj || Date.now() - Number(obj.customMetadata?.at ?? 0) > PHOTO_TTL_MS) return;
+	return { bytes: new Uint8Array(await obj.arrayBuffer()), mime: obj.httpMetadata?.contentType ?? "image/jpeg" };
+}
+
+/** A holographic card from the hero's request (+ the pending photo) → the link, a deal "Cartão" and the tip. */
+export async function makeCard(env: Env, ask: string, send: Send, who: Who): Promise<true> {
+	if (!(await hasCredit(env, who, "o cartão", send))) return true;
+	const photo = await pendingPhoto(env, who.contact).catch(() => undefined);
+	await send({ text: `Bora! Tô fazendo o cartão holográfico${photo ? " com a sua foto" : ""} ✨ Leva uns 15 segundos.` });
+	try {
+		const r = await publishCard(env, { ask, photo }, { contact: who.charge ? who.contact : undefined, origin: who.origin });
+		const og = publishOg(env, r.slug); // the card tilted as the link preview (never rejects)
+		await afterSite(env, who.contact, { name: r.card.title, category: "Cartão" }, r);
+		await send({
+			text: `Pronto! ✨ *${r.card.title}* virou cartão holográfico:\n${r.url}\n\nAbre no celular, toca pra abrir e inclina o telefone: o brilho acompanha. Manda esse link no WhatsApp que ele chega com a capa do cartão.${photo ? "" : " Quer com foto? Me manda a foto e pede de novo."} É uma prévia, com o selo do Herói.${await creditsLine(env, who)}${CARD_TIP}`,
+		});
+		await og;
+	} catch (err) {
+		await failed(send, err, "o cartão");
 	}
 	return true;
 }

@@ -1,0 +1,178 @@
+import { afterEach, expect, test } from "bun:test";
+import { balance, grant } from "../src/credits.ts";
+import { ensureSchema } from "../src/db.ts";
+import { makeCard, PHOTO_TTL_MS, photoMime, savePhoto } from "../src/make.ts";
+import type { Outbound } from "../src/reply.ts";
+import { routed } from "../src/router.ts";
+import { latestDeal } from "../src/sales.ts";
+import { cleanCard, holoOgHtml, renderCard, templateCard } from "../src/site/holo.ts";
+import { inboundImage } from "../src/tyxter.ts";
+import { fakeD1 } from "./helpers.ts";
+
+const realFetch = globalThis.fetch;
+afterEach(() => {
+	globalThis.fetch = realFetch;
+});
+
+const C = "+5521999990000";
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+const CARD = {
+	preset: "carinho",
+	layout: "foto",
+	occasion: "Feliz Natal",
+	title: "Mãe, <b>obrigado</b> por tudo",
+	message: "Que a sua ceia seja cheia de abraço.",
+	to: "Mãe",
+	from: "Gui",
+	blocks: [{ type: "highlight", text: "R$ 50 de presente" }, { type: "list", items: ["Sábado", "", "19h"] }, { type: "nope", text: "x" }],
+};
+
+/** R2 with bytes + metadata, enough for photos. */
+function r2() {
+	const store = new Map<string, { body: any; httpMetadata?: any; customMetadata?: any }>();
+	const get = async (k: string) => {
+		const o = store.get(k);
+		if (!o) return null;
+		const bytes = typeof o.body === "string" ? new TextEncoder().encode(o.body) : o.body;
+		return { ...o, httpEtag: "e", json: async () => JSON.parse(o.body), text: async () => String(o.body), arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
+	};
+	return { store, get, head: async (k: string) => (store.has(k) ? {} : null), put: async (k: string, body: any, opts: any = {}) => void store.set(k, { body, ...opts }) } as any;
+}
+
+async function setup() {
+	const DB = fakeD1();
+	await ensureSchema(DB);
+	const SITES = r2();
+	return { env: { DB, SITES, OPENROUTER_API_KEY: "k", TYXTER_API_KEY: "t" } as any, store: SITES.store as Map<string, any> };
+}
+
+/** OpenRouter: the router prompt gets `intent`, the card prompt gets CARD. Tyxter media: a signed URL, then `file`. */
+function mock(intent: unknown, file: Uint8Array = JPEG) {
+	const cardCalls: any[] = [];
+	globalThis.fetch = (async (url: string, init?: RequestInit) => {
+		if (String(url).includes("/download-url")) return Response.json({ download_url: "https://api.tyxter.com/v1/media/blobs/tok" });
+		if (String(url).includes("/media/blobs/")) return new Response(file);
+		const body = JSON.parse(String(init!.body));
+		if ((body.messages[0].content as string).includes("Você escreve o texto de um cartão")) {
+			cardCalls.push(body);
+			return Response.json({ choices: [{ message: { content: JSON.stringify(CARD) } }] });
+		}
+		return Response.json({ choices: [{ message: { content: JSON.stringify(intent) } }] });
+	}) as any;
+	return cardCalls;
+}
+
+const collect = () => {
+	const out: Outbound[] = [];
+	return { out, send: async (m: Outbound) => void out.push(m), texts: () => out.map((m) => ("text" in m ? m.text : "")) };
+};
+
+test("cleanCard: Natal in the ask wins the preset, known blocks only, livre needs blocks", () => {
+	const c = cleanCard(CARD, "faz um cartão de natal pra minha mãe")!;
+	expect(c.preset).toBe("natal");
+	expect(c.blocks).toEqual([{ type: "highlight", text: "R$ 50 de presente" }, { type: "list", items: ["Sábado", "19h"] }]);
+	expect(cleanCard(CARD, "aniversário")!.preset).toBe("carinho");
+	expect(cleanCard({ ...CARD, preset: "rosa" })!.preset).toBe("carinho");
+	expect(cleanCard({ ...CARD, layout: "livre", blocks: [] })!.layout).toBe("foto");
+	expect(cleanCard({ title: "" })).toBeNull();
+});
+
+test("templateCard: offline preset + 'pra minha mãe' → Para Mãe", () => {
+	expect(templateCard("cartão de natal pra minha mãe")).toMatchObject({ preset: "natal", to: "Mãe", occasion: "Feliz Natal" });
+	expect(templateCard("convite da festa").preset).toBe("festa");
+	expect(templateCard("parabéns pro Zé").preset).toBe("aniversario");
+});
+
+test("renderCard: escaped, cover + iOS permission on tap, share on WhatsApp, noindex + selo only in preview, snow only on Natal", () => {
+	const c = cleanCard(CARD, "natal")!;
+	const html = renderCard({ ...c, preview: true, url: "https://x.heroidobairro.com.br", image: "https://x.heroidobairro.com.br/og.jpg" });
+	expect(html).toContain("&lt;b&gt;obrigado&lt;/b&gt;");
+	expect(html).not.toContain("<b>obrigado");
+	expect(html).toContain('class="cover"');
+	expect(html).toContain("requestPermission");
+	expect(html).toContain("deviceorientation");
+	expect(html).toContain("https://wa.me/?text=");
+	expect(html).toContain('content="noindex,nofollow"');
+	expect(html).toContain('class="hint"');
+	expect(html).toContain('class="snow"');
+	expect(html).toContain('property="og:image" content="https://x.heroidobairro.com.br/og.jpg"');
+	expect(html).toContain("@media print");
+	expect(html).toContain('content:"\\2726'); // a raw "✦" in String.raw came out as "u2726" under Bun
+	expect(html).toContain('<span class="glyph"'); // no photo: the preset's art
+	const official = renderCard({ ...cleanCard(CARD, "obrigado")!, preview: false, photo: "https://x/photo.jpg" });
+	expect(official).not.toContain("noindex");
+	expect(official).not.toContain('class="hint"');
+	expect(official).not.toContain('class="snow"');
+	expect(official).toContain('<img src="https://x/photo.jpg"');
+});
+
+test("og card: the card tilted with the photo inlined, Para <to> beside it", () => {
+	const og = holoOgHtml(cleanCard(CARD, "natal")!, "data:image/jpeg;base64,AAA");
+	expect(og).toContain("width:1200px;height:630px");
+	expect(og).toContain('src="data:image/jpeg;base64,AAA"');
+	expect(og).toContain("Para Mãe");
+	expect(og).toContain("--rx:6deg");
+});
+
+test("router make_card: card in R2, 1 credit, a 'Cartão' deal, link + tip", async () => {
+	const { env, store } = await setup();
+	await grant(env.DB, C, 2, "promo_builders_day", C);
+	const calls = mock({ action: "make_card", feedback: "cartão de natal pra minha mãe, assinado Gui" });
+	const o = collect();
+	const text = "faz um cartão de natal pra minha mãe";
+	expect(await routed(env, text, [{ id: 1, contact: C, direction: "in", text, at: 1 }], o.send, { contact: C, charge: true })).toBe(true);
+	expect(calls[0].messages[1].content).toContain("assinado Gui");
+	const key = [...store.keys()].find((k) => k.endsWith("/holo.json"))!;
+	expect(key).toMatch(/^sites\/feliz-natal-mae-[0-9a-f]{4}\/holo\.json$/);
+	const card = JSON.parse(store.get(key).body);
+	expect(card).toMatchObject({ preset: "natal", preview: true });
+	expect(card.photo).toBeUndefined();
+	expect(store.get(key.replace("holo.json", "index.html")).customMetadata).toMatchObject({ preview: "1", source: "card" });
+	const slug = key.split("/")[1];
+	expect(o.texts().at(-1)).toContain(`https://${slug}.heroidobairro.com.br`);
+	expect(o.texts().at(-1)).toContain("como eu vendo?");
+	expect(await balance(env.DB, C)).toBe(1);
+	const deal = await latestDeal(env.DB, C);
+	expect(deal?.slug).toBe(slug);
+	expect(JSON.parse(deal!.data!).category).toBe("Cartão");
+});
+
+test("a photo first, the ask after: the photo goes on the card; stale photos and non-images don't", async () => {
+	const { env, store } = await setup();
+	await grant(env.DB, C, 3, "promo_builders_day", C);
+	mock({});
+	expect(await savePhoto(env, C, { kind: "image", asset_id: "mda_1" })).toBe(true);
+	const o = collect();
+	await makeCard(env, "cartão de natal pra minha mãe", o.send, { contact: C, charge: true });
+	expect(o.texts()[0]).toContain("com a sua foto");
+	const photoKey = [...store.keys()].find((k) => k.endsWith("/photo.jpg") && k.startsWith("sites/"))!;
+	expect(store.get(photoKey).httpMetadata.contentType).toBe("image/jpeg");
+	const slug = photoKey.split("/")[1];
+	expect(JSON.parse(store.get(`sites/${slug}/holo.json`).body).photo).toBe(`https://${slug}.heroidobairro.com.br/photo.jpg`);
+
+	// older than the TTL: ignored
+	store.get(`inbox/${C.replace(/\D/g, "")}/photo`).customMetadata.at = String(Date.now() - PHOTO_TTL_MS - 1);
+	const p = collect();
+	await makeCard(env, "cartão de aniversário", p.send, { contact: C, charge: true });
+	expect(p.texts()[0]).not.toContain("com a sua foto");
+
+	mock({}, new TextEncoder().encode("PK\x03\x04"));
+	expect(await savePhoto(env, C, { kind: "image", asset_id: "mda_2" })).toBe(false);
+});
+
+test("no credits: nothing generated", async () => {
+	const { env, store } = await setup();
+	mock({ action: "make_card" });
+	const o = collect();
+	await routed(env, "cartão holográfico pra minha vó", [{ id: 1, contact: C, direction: "in", text: "cartão holográfico pra minha vó", at: 1 }], o.send, { contact: C, charge: true });
+	expect(o.texts()[0]).toContain("os seus acabaram");
+	expect(store.size).toBe(0);
+});
+
+test("photoMime + inboundImage", () => {
+	expect(photoMime(JPEG)).toBe("image/jpeg");
+	expect(photoMime(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBe("image/png");
+	expect(photoMime(new TextEncoder().encode("%PDF"))).toBeUndefined();
+	expect(inboundImage({ type: "media", media: { kind: "image", asset_id: "a" } })).toMatchObject({ asset_id: "a" });
+	expect(inboundImage({ type: "media", media: { kind: "document" } })).toBeUndefined();
+});

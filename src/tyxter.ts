@@ -332,3 +332,8 @@ export async function downloadMedia(
 export function inboundDocument(content: any): any | undefined {
 	return content?.type === "media" && content.media?.kind === "document" ? content.media : undefined;
 }
+
+/** An inbound photo: the webhook's `content.media` when it is an image. */
+export function inboundImage(content: any): any | undefined {
+	return content?.type === "media" && content.media?.kind === "image" ? content.media : undefined;
+}

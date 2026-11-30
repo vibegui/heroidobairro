@@ -6,7 +6,7 @@ import { dev } from "./dev.ts";
 import { sweepChoices } from "./choice.ts";
 import { sendFollowups } from "./followup.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
-import { makeDeckFromDocument } from "./make.ts";
+import { makeDeckFromDocument, PHOTO_HINT, savePhoto } from "./make.ts";
 import { hero } from "./hero.ts";
 import { handleMcp } from "./mcp.ts";
 import { proposalCommand, proposalKey } from "./proposal.ts";
@@ -16,7 +16,7 @@ import { asText, type Outbound, reply, type Send } from "./reply.ts";
 import { RESERVED, SITE_DOMAIN, siteKey } from "./site/generate.ts";
 import { lab } from "./site/lab.ts";
 import { ogKey, publishOg } from "./site/og.ts";
-import { contactKey, inboundDocument, inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
+import { contactKey, inboundDocument, inboundImage, inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -28,12 +28,21 @@ app.use("*", async (c, next) => {
 	if (c.req.path.startsWith("/m/")) return next(); // brand images, on every host
 	if (c.req.path === "/") return serveSite(c.env, slug);
 	if (c.req.path === "/og.jpg") return serveOg(c.env, slug);
+	if (c.req.path === "/photo.jpg") return servePhoto(c.env, slug);
 	const proposal = /^\/p\/([^/]+)$/.exec(c.req.path)?.[1];
 	return proposal ? serveProposal(c.env, slug, proposal) : notFound();
 });
 
 app.get("/s/:slug", (c) => serveSite(c.env, c.req.param("slug")));
 app.get("/s/:slug/og.jpg", (c) => serveOg(c.env, c.req.param("slug")));
+app.get("/s/:slug/photo.jpg", (c) => servePhoto(c.env, c.req.param("slug")));
+
+/** A holographic card's photo (src/site/holo.ts). */
+async function servePhoto(env: Env, slug: string) {
+	const obj = /^[a-z0-9-]{1,60}$/.test(slug) ? await env.SITES?.get(`sites/${slug}/photo.jpg`) : null;
+	if (!obj) return notFound();
+	return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType ?? "image/jpeg", "cache-control": "public, max-age=86400", etag: obj.httpEtag } });
+}
 app.get("/s/:slug/p/:file", (c) => serveProposal(c.env, c.req.param("slug"), c.req.param("file")));
 
 /** The proposal (src/proposal.ts): <slug>/p/<token> (page) or <token>.pdf. Never indexed. */
@@ -238,7 +247,8 @@ app.post("/tyxter/webhook", async (c) => {
 	await grantPromo(c.env, contact); // once per contact (insert-or-ignore)
 
 	const doc = inboundDocument(data.content); // a PDF → slides (src/make.ts)
-	await enqueue(c.env, c.executionCtx, { kind: "text", contact, messageId: data.message_id, text, ...(doc && { doc }) });
+	const image = inboundImage(data.content); // a photo → the next holographic card (src/make.ts)
+	await enqueue(c.env, c.executionCtx, { kind: "text", contact, messageId: data.message_id, text, ...(doc && { doc }), ...(image && { image }) });
 	return c.text("ok");
 });
 
@@ -248,7 +258,7 @@ app.post("/tyxter/webhook", async (c) => {
  * a consumer has 15 min. Without the binding (tests, a queue that failed to take it), waitUntil.
  */
 export type Job =
-	| { kind: "text"; contact: string; messageId: string; text: string; doc?: unknown }
+	| { kind: "text"; contact: string; messageId: string; text: string; doc?: unknown; image?: unknown }
 	| { kind: "location"; contact: string; messageId: string; name?: string; data: unknown };
 
 async function enqueue(env: Env, ctx: { waitUntil(p: Promise<unknown>): void }, job: Job) {
@@ -276,6 +286,14 @@ async function work(env: Env, job: Job) {
 			const caption = (job.doc as { caption?: string }).caption?.trim() || undefined;
 			await makeDeckFromDocument(env, job.doc, caption, outbox(env, contact).send, { contact, charge: true });
 			return await markRead(env, job.messageId).catch(() => {});
+		}
+		if (job.image) {
+			// Kept for the card; with a caption ("cartão de Natal pra minha mãe") the caption goes on as the ask.
+			const saved = await savePhoto(env, contact, job.image);
+			if (!(job.image as { caption?: string }).caption?.trim()) {
+				await notify(env, contact, saved ? PHOTO_HINT : "Não consegui abrir essa foto 😕 Manda de novo?");
+				return await markRead(env, job.messageId).catch(() => {});
+			}
 		}
 		// Natural language first ("compra 10 créditos pra mim", "faz o 2 também"): src/router.ts. False = the keyword flow below.
 		const routedOut = outbox(env, contact);
