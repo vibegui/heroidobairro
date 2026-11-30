@@ -5,7 +5,7 @@ import { track } from "./usage.ts";
 export const DEFAULT_MODEL = "anthropic/claude-opus-5.5";
 const ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 
-/** OpenAI-style content: text, or text + images by URL (vision) + files (a PDF as a data: URL; OpenRouter passes it natively). */
+/** OpenAI-style content: text, or text + images by URL (vision) + files (a PDF as a data: URL; OpenRouter passes it natively) + audio. */
 export type ChatMessage = {
 	role: "system" | "user" | "assistant";
 	content:
@@ -14,6 +14,7 @@ export type ChatMessage = {
 				| { type: "text"; text: string }
 				| { type: "image_url"; image_url: { url: string } }
 				| { type: "file"; file: { filename: string; file_data: string } }
+				| { type: "input_audio"; input_audio: { data: string; format: string } } // base64 audio (src/media.ts)
 		  )[];
 };
 

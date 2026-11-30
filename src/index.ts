@@ -6,7 +6,8 @@ import { dev } from "./dev.ts";
 import { sweepChoices } from "./choice.ts";
 import { sendFollowups } from "./followup.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
-import { makeDeckFromDocument, PHOTO_HINT, savePhoto } from "./make.ts";
+import { makeDeckFromDocument, savePhoto } from "./make.ts";
+import { inboundMedia, mediaText } from "./media.ts";
 import { hero } from "./hero.ts";
 import { beacon, pageView } from "./funnel.ts";
 import { handleMcp } from "./mcp.ts";
@@ -17,7 +18,7 @@ import { asText, type Outbound, reply, type Send } from "./reply.ts";
 import { RESERVED, SITE_DOMAIN, siteKey } from "./site/generate.ts";
 import { lab } from "./site/lab.ts";
 import { ogKey, publishOg } from "./site/og.ts";
-import { contactKey, inboundDocument, inboundImage, inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
+import { contactKey, inboundDocument, inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -255,13 +256,19 @@ app.post("/tyxter/webhook", async (c) => {
 		await enqueue(c.env, c.executionCtx, { kind: "location", contact, messageId: data.message_id, name, data });
 		return c.text("ok");
 	}
+	const media = inboundMedia(data.content);
+	if (media) {
+		// A voice note or photo: downloaded and read by a model in the job, saved there as the text it became.
+		await grantPromo(c.env, contact);
+		await enqueue(c.env, c.executionCtx, { kind: "text", contact, messageId: data.message_id, text: "", media, ...(name && { name }) });
+		return c.text("ok");
+	}
 	const text = inboundText(data.content);
 	await saveMessage(c.env.DB, contact, "in", text, name);
 	await grantPromo(c.env, contact); // once per contact (insert-or-ignore)
 
 	const doc = inboundDocument(data.content); // a PDF → slides (src/make.ts)
-	const image = inboundImage(data.content); // a photo → the next holographic card (src/make.ts)
-	await enqueue(c.env, c.executionCtx, { kind: "text", contact, messageId: data.message_id, text, ...(doc && { doc }), ...(image && { image }) });
+	await enqueue(c.env, c.executionCtx, { kind: "text", contact, messageId: data.message_id, text, ...(doc && { doc }) });
 	return c.text("ok");
 });
 
@@ -271,7 +278,7 @@ app.post("/tyxter/webhook", async (c) => {
  * a consumer has 15 min. Without the binding (tests, a queue that failed to take it), waitUntil.
  */
 export type Job =
-	| { kind: "text"; contact: string; messageId: string; text: string; doc?: unknown; image?: unknown }
+	| { kind: "text"; contact: string; messageId: string; text: string; doc?: unknown; media?: unknown; name?: string }
 	| { kind: "location"; contact: string; messageId: string; name?: string; data: unknown };
 
 async function enqueue(env: Env, ctx: { waitUntil(p: Promise<unknown>): void }, job: Job) {
@@ -294,19 +301,25 @@ async function work(env: Env, job: Job) {
 			await saveMessage(env.DB, job.contact, "in", text, job.name);
 			return await respond(env, job.contact, text, job.messageId);
 		}
-		const { contact, text } = job;
+		const { contact } = job;
+		let { text } = job;
+		if (job.media) {
+			// "[áudio] …" / "[imagem: …] legenda", then the normal flow as if typed (src/media.ts). A photo is also
+			// kept for the next holographic card (src/make.ts): "cartão de Natal pra minha mãe" as caption or after.
+			const photo = (job.media as { kind?: string }).kind === "image" ? savePhoto(env, contact, job.media) : undefined;
+			const m = await mediaText(env, job.media, await getConversation(env.DB, contact, 8));
+			await photo;
+			await saveMessage(env.DB, contact, "in", m.text, job.name);
+			if (m.fail) {
+				await outbox(env, contact).send({ text: m.fail });
+				return await markRead(env, job.messageId).catch(() => {});
+			}
+			text = m.text;
+		}
 		if (job.doc) {
 			const caption = (job.doc as { caption?: string }).caption?.trim() || undefined;
 			await makeDeckFromDocument(env, job.doc, caption, outbox(env, contact).send, { contact, charge: true });
 			return await markRead(env, job.messageId).catch(() => {});
-		}
-		if (job.image) {
-			// Kept for the card; with a caption ("cartão de Natal pra minha mãe") the caption goes on as the ask.
-			const saved = await savePhoto(env, contact, job.image);
-			if (!(job.image as { caption?: string }).caption?.trim()) {
-				await notify(env, contact, saved ? PHOTO_HINT : "Não consegui abrir essa foto 😕 Manda de novo?");
-				return await markRead(env, job.messageId).catch(() => {});
-			}
 		}
 		// Natural language first ("compra 10 créditos pra mim", "faz o 2 também"): src/router.ts. False = the keyword flow below.
 		const routedOut = outbox(env, contact);

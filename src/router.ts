@@ -59,6 +59,8 @@ Ações:
 - publish: pergunta como publicar / colocar no ar / deixar oficial / tirar a faixa "não oficial" / o que fazer depois que o dono aceitou.
 - hero_panel: quer ver o painel/área dele: os sites que já fez, as propostas, as vendas, o histórico ("quais sites eu já fiz?", "cadê minhas propostas", "quanto já vendi").
 - chat: qualquer outra coisa (oi, dúvidas, endereço, bairro, CEP, localização, conversa).
+Áudio chega como "[áudio] transcrição": classifique a transcrição como se ele tivesse digitado.
+Foto chega como "[imagem: o que tem nela] legenda". Com legenda ou mensagem anterior pedindo mudança no site já feito (pôr os preços/itens do cardápio, usar as cores da fachada/logo, consertar o que o print mostra), edit_site, com feedback = só o pedido em poucas palavras (a gente junta a descrição da foto). Foto sem pedido claro: chat (a gente pergunta o que ele quer).
 Na dúvida, chat.`;
 
 const clip = (s: string, n = 300) => (s.length > n ? `${s.slice(0, n)}…` : s);
@@ -82,7 +84,7 @@ export async function route(
 		const started = Date.now();
 		const out = await complete(env, [{ role: "system", content: PROMPT }, { role: "user", content: context }], {
 			model: env.OPENROUTER_ROUTER_MODEL || ROUTER_MODEL,
-			maxTokens: 500,
+			maxTokens: 500, // room for a feedback that copies a menu off a photo (200 got cut: null, keyword flow)
 			timeoutMs: ROUTER_TIMEOUT_MS,
 			json: true,
 		});
@@ -170,7 +172,7 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 			const site = named ?? deal;
 			if (!site) return say("Ainda não fiz nenhum site pra você. Me manda sua localização que eu te mostro uns negócios aqui perto.");
 			if (intent.action === "unlock_edits") return unlock(env, site, history, send, who);
-			return siteEdit(env, site, intent.action === "undo_site" ? null : intent.feedback?.trim() || text, send, who);
+			return siteEdit(env, site, intent.action === "undo_site" ? null : withPhoto(intent.feedback?.trim() || text, history), send, who);
 		}
 		case "make_deck": {
 			// Slides need material: what was pasted, else the last thing we made; never a deck about the request itself.
@@ -205,6 +207,15 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 export const EDITS_OFFER = "As edições inclusas desse site";
 const YES = /^\s*(sim|s|quero|pode|bora|ok|claro|libera|manda)\b/i;
 const FAILED = "Não consegui mudar dessa vez, o site continua como tava. Me fala de outro jeito?";
+
+/**
+ * A photo the hero just sent ("[imagem: cardápio… Pão R$ 1,00…]", src/media.ts) goes with the edit, whether the
+ * ask was its caption or came right after ("coloca esses preços no site", "sim"). Only the last few messages.
+ */
+export function withPhoto(feedback: string, history: Message[]): string {
+	const photo = history.slice(-4).reverse().find((m) => m.direction === "in" && m.text.startsWith("[imagem:"))?.text;
+	return photo && !feedback.includes(photo) ? `${feedback}\nFoto que ele mandou: ${photo}` : feedback;
+}
 
 /** feedback null = undo. `who.charge` false (playground): no quota. */
 async function siteEdit(env: Env, site: Deal, feedback: string | null, send: Send, who: Who): Promise<boolean> {

@@ -87,7 +87,6 @@ const MAX_PHOTO_BYTES = 8_000_000;
 export const PHOTO_TTL_MS = 6 * 3600_000;
 const photoKey = (contact: string) => `inbox/${contact.replace(/\D/g, "")}/photo`;
 export const CARD_TIP = `\n\n💡 Dá pra vender cartões assim pros comércios do bairro mandarem pros clientes no Natal. Quer o que falar com o dono? É só me pedir ("como eu vendo?").`;
-export const PHOTO_HINT = `Recebi a foto! 📸 Quer um cartão holográfico com ela? Me diz a ocasião e pra quem, tipo "cartão de Natal pra minha mãe" ou "cartão de Natal pros clientes da padaria".`;
 
 /** jpeg / png / webp by their first bytes; anything else is not a photo we put on a card. */
 export function photoMime(b: Uint8Array): string | undefined {
