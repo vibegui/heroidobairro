@@ -3,7 +3,7 @@ import { claimSearch, type Env, type Message } from "./db.ts";
 import { complete } from "./llm.ts";
 import { ROUTER_MODEL } from "./router.ts";
 import { addNearby, loadNearby, pickedNumber, saveNearby, siteInput, tapped, withSitePhotos } from "./pick.ts";
-import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, namesMatch, searchByName, searchNearby } from "./places.ts";
+import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, sameName, searchByName, searchNearby } from "./places.ts";
 import { saveBrand, withBrand } from "./brand.ts";
 import { quickRaioX, type RaioX, raioXWithInstagram } from "./raiox.ts";
 import { proposalPrep, sendProposal } from "./proposal.ts";
@@ -239,9 +239,9 @@ async function byName(env: Env, name: string, kind: "name" | "type", history: Me
 		return null;
 	});
 	if (!found) return send({ text: "Opa, a busca falhou agora. Me manda o nome de novo daqui a pouco?" });
-	// "Faz o site do X" and X isn't on the list: one clear match → straight to the site, no "é esse?".
+	// "Faz o site do X" and X isn't on the list: the exact name → straight to the site; anything fuzzier → "é esse?".
 	const asked = name.split(",")[0]!;
-	if (who?.search?.make && kind === "name" && found.length && (found.length === 1 || namesMatch(found[0]!.name, asked))) {
+	if (who?.search?.make && kind === "name" && found.length && sameName(asked, found[0]!.name)) {
 		await addNearby(env.DB, who.contact, [found[0]!]);
 		await pickSite(env, history.at(-1)?.text ?? name, history, send, { ...who, pick: 1, search: undefined });
 		return;

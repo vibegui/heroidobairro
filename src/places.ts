@@ -293,6 +293,16 @@ export function namesMatch(asked: string, found: string): boolean {
 }
 
 /**
+ * The same name, not just a shared word: "mercado imperial" ≠ "Mercado Imperial do Cosme Velho" (29/nov: generated
+ * with no "é esse?"). Same distinctive words both ways; kind words ("mercado", "padaria") don't count.
+ */
+export function sameName(asked: string, found: string): boolean {
+	const want = new Set(nameWords(asked));
+	const have = new Set(nameWords(found));
+	return want.size > 0 && want.size === have.size && [...want].every((w) => have.has(w));
+}
+
+/**
  * Same-category places around a business (the proposal's "quem está perto"), Google's relevance
  * order, the business itself out, no photos. [] without the key, a category or an address.
  */

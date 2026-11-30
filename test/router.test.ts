@@ -3,7 +3,7 @@ import { balance, grant } from "../src/credits.ts";
 import { ensureSchema, type Message } from "../src/db.ts";
 import { loadNearby, saveNearby } from "../src/pick.ts";
 import type { Outbound } from "../src/reply.ts";
-import { PICK_ONE, reply } from "../src/reply.ts";
+import { IS_IT, PICK_ONE, reply } from "../src/reply.ts";
 import { ROUTER_MODEL, routed } from "../src/router.ts";
 import { afterSite } from "../src/sales.ts";
 import { fakeD1 } from "./helpers.ts";
@@ -170,6 +170,16 @@ test("prod: make_site for a business NOT on the list → searched by name near t
 	expect(r.texts.some((t) => t.includes("*Mais1 Café* já tem site no ar"))).toBe(true);
 	expect(store.has("sites/mais1-cafe/index.html")).toBe(true);
 	expect((await loadNearby(env.DB, C)).map((b) => b.name)).toEqual(["Mais1 Café", "Florir"]);
+});
+
+test("prod: make_site with a fuzzy match ('mercado imperial' → 'Mercado Imperial do Cosme Velho') asks 'é esse?' first", async () => {
+	const { env, store } = await setup();
+	await grant(env.DB, C, 3, "promo_builders_day", C);
+	mockAll({ action: "make_site", query: "mercado imperial" }, ["Mercado Imperial do Cosme Velho"]);
+	const r = await run({ ...env, GOOGLE_PLACES_API_KEY: "g" }, "Queria montar algo pro mercado imperial", conv(["in", LOC], ["in", "Queria montar algo pro mercado imperial"]));
+	expect(r.out.some((m) => "list" in m && m.list.body === IS_IT)).toBe(true);
+	expect(r.texts.some((t) => t.includes("já tem site no ar"))).toBe(false);
+	expect(store.has("sites/mercado-imperial-do-cosme-velho/index.html")).toBe(false);
 });
 
 test("honesty: the chat model only hears 'being generated' when a site really is", async () => {

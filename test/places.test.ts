@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { buildingOf, geocodeText, ghostLevel, namesMatch, pickPhoto, searchNearby } from "../src/places.ts";
+import { buildingOf, geocodeText, ghostLevel, namesMatch, pickPhoto, sameName, searchNearby } from "../src/places.ts";
 
 const photo = (name: string, author: string) => ({ name, authorAttributions: [{ displayName: author }] });
 
@@ -195,4 +195,11 @@ test("searchNearby: chains, associations and churches out; < 20 reviews only as 
 		return Response.json({});
 	}) as any;
 	expect((await searchNearby({ GOOGLE_PLACES_API_KEY: "k" }, -22.95, -43.18)).map((b) => b.name)).toEqual(["Padaria do Zé", "Espaço Festa Feliz"]);
+});
+
+test("sameName: exact distinctive words, both ways", () => {
+	expect(sameName("mercado imperial", "Mercado Imperial do Cosme Velho")).toBe(false);
+	expect(sameName("Mais1 Café", "Mais1 Café")).toBe(true);
+	expect(sameName("padaria do zé", "Padaria do Zé")).toBe(true);
+	expect(sameName("padaria", "Padaria Império")).toBe(false);
 });
