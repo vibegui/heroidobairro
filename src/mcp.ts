@@ -9,6 +9,7 @@ import { type Env, ensureSchema, getConversation, listConversations, saveMessage
 import { abacatepay, paymentsOverview } from "./abacatepay.ts";
 import { withBrand } from "./brand.ts";
 import { ADMIN_HTML } from "./admin-ui.ts";
+import { funnel, PERIODS } from "./funnel.ts";
 import { nearbyLeads } from "./leads.ts";
 import { buildProposal } from "./proposal.ts";
 import { latestDeal, listDeals, salesKit, suggestedPrice } from "./sales.ts";
@@ -146,6 +147,17 @@ function server(env: Env, origin: string) {
 		"list_heroes",
 		{ description: "Heroes (contacts who messaged), latest activity first: first seen, last message, credit balance, sites generated, deals per status, R$ closed; plus period KPIs and closed sales over time.", inputSchema: range, _meta: ui },
 		async ({ range }) => ok(await listHeroes(env, range)),
+	);
+
+	s.registerTool(
+		"funnel",
+		{
+			description:
+				"Sales funnel for a period (24h, 7d, 30d, tudo): landing views/WhatsApp clicks (sessions), then the people whose first WhatsApp message is in the period, each counted up to the furthest stage reached (location → list → pick → site → proposal → kit → talked to the owner → closed), with % of previous/top, the biggest drop in plain Portuguese, side counts (lost deals, credits bought, site/proposal views) and a per-day (24h: per-hour) chart. Test traffic excluded.",
+			inputSchema: { period: z.enum(PERIODS).default("7d").describe("24h, 7d, 30d or tudo") },
+			_meta: ui,
+		},
+		async ({ period }) => ok(await funnel(env.DB, period)),
 	);
 
 	const hours = z.union([z.string(), z.object({ days: z.string(), time: z.string() })]);

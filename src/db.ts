@@ -1,3 +1,4 @@
+import { hashContact } from "./funnel.ts";
 export interface Env {
 	DB: D1Database;
 	TYXTER_API_KEY?: string;
@@ -32,6 +33,8 @@ export interface Env {
 	ASSETS?: Fetcher;
 	/** Per-IP limit on /h/* (src/hero.ts). Unbound (tests) = no limit. */
 	HERO_RATE_LIMIT?: RateLimit;
+	/** Workers rate limit (per IP) on POST /e and page-view recording (src/funnel.ts). Without it, no limit. */
+	EVENTS_LIMIT?: RateLimit;
 }
 
 export interface Message {
@@ -76,6 +79,9 @@ export function ensureSchema(db: D1Database) {
 				// Paid API calls (src/usage.ts track): the cost panel in Status.
 				`CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, service TEXT NOT NULL, op TEXT NOT NULL, units REAL NOT NULL, cost_usd REAL NOT NULL, meta TEXT)`,
 				`CREATE INDEX IF NOT EXISTS usage_service_at ON usage (service, at)`,
+				// Funnel events (src/funnel.ts): no raw phones (contact_hash), test=1 excluded. Read by (name, ts).
+				`CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, name TEXT NOT NULL, slug TEXT, contact_hash TEXT, session TEXT, props TEXT, test INTEGER NOT NULL DEFAULT 0)`,
+				`CREATE INDEX IF NOT EXISTS events_name_ts ON events (name, ts)`,
 				`CREATE TABLE IF NOT EXISTS brands (key TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)`,
 				// The raw WhatsApp id each contact last wrote from (tyxter.contactKey/sendTo): the key adds the BR 9th digit.
 				// The ~20h "mostrou pro dono?" nudge (src/followup.ts): one per deal, ever.
@@ -120,7 +126,17 @@ export async function saveMessage(
 	name?: string,
 ) {
 	const at = Date.now();
+	// The funnel's first step: an event before the first inbound message is stored (same transaction, so exactly once).
+	const first =
+		direction === "in"
+			? [
+					db
+						.prepare(`INSERT INTO events (ts, name, contact_hash, test) SELECT ?, 'wa_first_message', ?, ? WHERE NOT EXISTS (SELECT 1 FROM messages WHERE contact = ? AND direction = 'in')`)
+						.bind(at, await hashContact(contact), contact === "dev" ? 1 : 0, contact),
+				]
+			: [];
 	await db.batch([
+		...first,
 		db.prepare(`INSERT INTO messages (contact, direction, text, at) VALUES (?, ?, ?, ?)`).bind(contact, direction, text, at),
 		db
 			.prepare(

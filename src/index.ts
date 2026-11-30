@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { mcpAuthorized } from "./auth.ts";
 import { creditsCommand, grantPromo, notify, onPaymentPaid, reconcilePending } from "./credits.ts";
 import { type Env, ensureSchema, firstDelivery, getConversation, rememberWaId, saveMessage, setName } from "./db.ts";
@@ -8,6 +8,7 @@ import { sendFollowups } from "./followup.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { makeDeckFromDocument, PHOTO_HINT, savePhoto } from "./make.ts";
 import { hero } from "./hero.ts";
+import { beacon, pageView } from "./funnel.ts";
 import { handleMcp } from "./mcp.ts";
 import { proposalCommand, proposalKey } from "./proposal.ts";
 import { salesCommand } from "./sales.ts";
@@ -26,14 +27,14 @@ app.use("*", async (c, next) => {
 	const slug = SITE_HOST.exec(new URL(c.req.url).hostname)?.[1];
 	if (!slug || RESERVED.has(slug)) return next();
 	if (c.req.path.startsWith("/m/")) return next(); // brand images, on every host
-	if (c.req.path === "/") return serveSite(c.env, slug);
+	if (c.req.path === "/") return viewed(c, "site_view", slug, await serveSite(c.env, slug));
 	if (c.req.path === "/og.jpg") return serveOg(c.env, slug);
 	if (c.req.path === "/photo.jpg") return servePhoto(c.env, slug);
 	const proposal = /^\/p\/([^/]+)$/.exec(c.req.path)?.[1];
-	return proposal ? serveProposal(c.env, slug, proposal) : notFound();
+	return proposal ? viewed(c, "proposal_view", slug, await serveProposal(c.env, slug, proposal), { pdf: proposal.endsWith(".pdf") }) : notFound();
 });
 
-app.get("/s/:slug", (c) => serveSite(c.env, c.req.param("slug")));
+app.get("/s/:slug", async (c) => viewed(c, "site_view", c.req.param("slug"), await serveSite(c.env, c.req.param("slug"))));
 app.get("/s/:slug/og.jpg", (c) => serveOg(c.env, c.req.param("slug")));
 app.get("/s/:slug/photo.jpg", (c) => servePhoto(c.env, c.req.param("slug")));
 
@@ -43,7 +44,19 @@ async function servePhoto(env: Env, slug: string) {
 	if (!obj) return notFound();
 	return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType ?? "image/jpeg", "cache-control": "public, max-age=86400", etag: obj.httpEtag } });
 }
-app.get("/s/:slug/p/:file", (c) => serveProposal(c.env, c.req.param("slug"), c.req.param("file")));
+app.get("/s/:slug/p/:file", async (c) => viewed(c, "proposal_view", c.req.param("slug"), await serveProposal(c.env, c.req.param("slug"), c.req.param("file")), { pdf: c.req.param("file").endsWith(".pdf") }));
+
+/** Funnel: a 200 GET of a site or proposal is recorded after the response (bots filtered, see src/funnel.ts). */
+function viewed(c: Context<{ Bindings: Env }>, name: "site_view" | "proposal_view", slug: string, res: Response, props?: Record<string, unknown>) {
+	if (!res.ok || c.req.method !== "GET") return res;
+	try {
+		c.executionCtx.waitUntil(pageView(c.env, c.req.raw, name, slug, props));
+	} catch {} // no execution context (tests): not recorded
+	return res;
+}
+
+// The landing's beacon (public/index.html): landing_view, whatsapp_click.
+app.all("/e", (c) => beacon(c.req.raw, c.env));
 
 /** The proposal (src/proposal.ts): <slug>/p/<token> (page) or <token>.pdf. Never indexed. */
 async function serveProposal(env: Env, slug: string, file: string) {
