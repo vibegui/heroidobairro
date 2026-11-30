@@ -79,7 +79,12 @@ async function setup() {
 	const DB = fakeD1();
 	await ensureSchema(DB);
 	const store = new Map<string, string>();
-	const SITES = { head: async (k: string) => (store.has(k) ? {} : null), put: async (k: string, body: string) => void store.set(k, body) } as any;
+	const SITES = {
+		head: async (k: string) => (store.has(k) ? {} : null),
+		put: async (k: string, body: string) => void store.set(k, body),
+		get: async (k: string) => (store.has(k) ? { json: async () => JSON.parse(store.get(k)!), text: async () => store.get(k)! } : null),
+		delete: async (k: string) => void store.delete(k),
+	} as any;
 	return { env: { DB, SITES, OPENROUTER_API_KEY: "k", TYXTER_API_KEY: "t" } as any, store };
 }
 
@@ -152,7 +157,7 @@ test("not a PDF, or no credits: nothing generated, nothing spent", async () => {
 	const { env: broke } = await setup();
 	mock({ action: "make_deck" });
 	const p = collect();
-	await routed(broke, "faz uns slides disso", [{ id: 1, contact: C, direction: "in", text: "faz uns slides disso", at: 1 }], p.send, { contact: C, charge: true });
+	await routed(broke, "faz uns slides disso", [{ id: 0, contact: C, direction: "in", text: "O plano da padaria pra 2027 é crescer. ".repeat(10), at: 0 }, { id: 1, contact: C, direction: "in", text: "faz uns slides disso", at: 1 }], p.send, { contact: C, charge: true });
 	expect(p.texts()[0]).toContain("os seus acabaram");
 });
 
@@ -197,4 +202,46 @@ test("og card for slides: first slide only, full bleed, no selo; og:image meta w
 	expect(og.match(/<section class="slide"/g)).toHaveLength(1);
 	expect(og).not.toContain('class="hint"');
 	expect(renderDeck({ ...d, preview: true, image: "https://x.heroidobairro.com.br/og.jpg" })).toContain('property="og:image" content="https://x.heroidobairro.com.br/og.jpg"');
+});
+
+test("\"queria um one-pager, não slide\" right after a deck → convert: landing named after the deck, from its slides", async () => {
+	const { env, store } = await setup();
+	await grant(env.DB, C, 3, "promo_builders_day", C);
+	mock({ action: "make_deck" });
+	const o = collect();
+	await routed(env, "faz slides disso", [{ id: 0, contact: C, direction: "in", text: "O plano da padaria pra 2027 é crescer. ".repeat(10), at: 0 }, { id: 1, contact: C, direction: "in", text: "faz slides disso", at: 1 }], o.send, { contact: C, charge: true });
+	expect(store.has("sites/plano-da-padaria/deck.json")).toBe(true);
+	const calls = mock({ action: "convert", format: "landing" });
+	const p = collect();
+	const text = "Ficou legal mas eu queria um one-pager nao um slide";
+	expect(await routed(env, text, [{ id: 2, contact: C, direction: "in", text, at: 2 }], p.send, { contact: C, charge: true })).toBe(true);
+	const input = JSON.parse(store.get("sites/plano-da-padaria-2/input.json") ?? store.get([...store.keys()].find((k) => k.endsWith("/input.json"))!)!);
+	expect(input.name).toBe("Plano da Padaria");
+	expect(input.category).toBe("Landing page");
+	expect(input.info).toContain("Fila na porta");
+	expect([...store.keys()].some((k) => k.startsWith("sites/ficou-legal"))).toBe(false);
+	expect(p.texts()[0]).toContain("*Plano da Padaria*");
+	void calls;
+});
+
+test("make_landing with no name asks for it, makes nothing, spends nothing", async () => {
+	const { env, store } = await setup();
+	await grant(env.DB, C, 1, "promo_builders_day", C);
+	mock({ action: "make_landing", feedback: "uma página" });
+	const o = collect();
+	await routed(env, "faz uma página", [{ id: 1, contact: C, direction: "in", text: "faz uma página", at: 1 }], o.send, { contact: C, charge: true });
+	expect(o.texts()[0]).toContain("Me conta o nome");
+	expect(store.size).toBe(0);
+	expect(await balance(env.DB, C)).toBe(1);
+});
+
+test("\"faz slides\" with nothing to build from asks for the PDF or text, spends nothing", async () => {
+	const { env, store } = await setup();
+	await grant(env.DB, C, 1, "promo_builders_day", C);
+	mock({ action: "make_deck" });
+	const o = collect();
+	await routed(env, "faz uns slides", [{ id: 1, contact: C, direction: "in", text: "faz uns slides", at: 1 }], o.send, { contact: C, charge: true });
+	expect(o.texts()[0]).toContain("Me manda o PDF");
+	expect(store.size).toBe(0);
+	expect(await balance(env.DB, C)).toBe(1);
 });

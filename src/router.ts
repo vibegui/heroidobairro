@@ -6,7 +6,7 @@
 import { balance, creditsCommand, isCreditsCommand, isPackage, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
-import { deckMaterial, makeDeck, makeLanding } from "./make.ts";
+import { deckMaterial, lastWork, makeDeck, makeLanding } from "./make.ts";
 import { loadNearby, pickedNumber, tapped } from "./pick.ts";
 import { cepIn } from "./places.ts";
 import { isProposalCommand, proposalCommand } from "./proposal.ts";
@@ -21,7 +21,7 @@ import { siteBase, slugify } from "./site/generate.ts";
 export const ROUTER_MODEL = "anthropic/claude-haiku-5.5";
 export const ROUTER_TIMEOUT_MS = 4000;
 
-const ACTIONS = ["choose_version", "make_site", "kit", "proposal", "buy", "balance", "search_name", "search_nearby_again", "objection", "closed", "lost", "edit_site", "undo_site", "unlock_edits", "make_deck", "make_landing", "publish", "hero_panel", "chat"] as const;
+const ACTIONS = ["choose_version", "make_site", "kit", "proposal", "buy", "balance", "search_name", "search_nearby_again", "objection", "closed", "lost", "edit_site", "undo_site", "unlock_edits", "make_deck", "make_landing", "convert", "publish", "hero_panel", "chat"] as const;
 export interface Intent {
 	action: (typeof ACTIONS)[number];
 	business_index?: number;
@@ -31,6 +31,7 @@ export interface Intent {
 	price?: number;
 	said?: string;
 	feedback?: string;
+	format?: "landing" | "deck";
 }
 
 const PROMPT = `Você classifica a mensagem de um usuário de WhatsApp do Herói do Bairro (ele escolhe um comércio do bairro, a gente gera o site dele, e ele vende o site pro dono). Responda SÓ um objeto JSON:
@@ -52,6 +53,8 @@ Ações:
 - undo_site: quer desfazer a última mudança no site ("desfaz", "volta como tava").
 - make_deck: quer uma APRESENTAÇÃO / slides / slideshow / pitch de um assunto ou de um texto que mandou ("faz uns slides disso", "transforma isso numa apresentação"). query = o título se disse; feedback = o pedido, com as palavras dele.
 - make_landing: quer uma PÁGINA / landing / site simples que NÃO é de um comércio do Google (um evento, um serviço próprio, um projeto, um curso, uma campanha: "faz uma landing pro meu curso de violão"). query = o nome do que vai na página; feedback = a descrição, com as palavras dele (tudo que ele contou: o que é, preço, contato, data).
+- convert: quer o ÚLTIMO trabalho que a gente fez (ver "Último site feito") em OUTRO formato, sem contar assunto novo ("ficou legal mas eu queria um one-pager, não slide", "transforma isso num site", "faz em slides"). format = "landing" (página, one-pager, site) ou "deck" (slides, apresentação). NUNCA use make_landing/make_deck pra isso: a mensagem é um pedido sobre o último trabalho, não o conteúdo da página.
+- Reclamação, elogio ou comentário sobre o que a gente fez ("ficou cortado", "gostei", "tá estranho") NÃO é make_landing nem make_deck: é edit_site se pede mudança, senão chat.
 - publish: pergunta como publicar / colocar no ar / deixar oficial / tirar a faixa "não oficial" / o que fazer depois que o dono aceitou.
 - hero_panel: quer ver o painel/área dele: os sites que já fez, as propostas, as vendas, o histórico ("quais sites eu já fiz?", "cadê minhas propostas", "quanto já vendi").
 - chat: qualquer outra coisa (oi, dúvidas, endereço, bairro, CEP, localização, conversa).
@@ -63,13 +66,13 @@ const clip = (s: string, n = 300) => (s.length > n ? `${s.slice(0, n)}…` : s);
 export async function route(
 	env: Env,
 	text: string,
-	ctx: { history: Message[]; found: { name: string; category?: string }[]; deal?: { business: string; slug: string; status: string }; credits?: number; choosing?: string },
+	ctx: { history: Message[]; found: { name: string; category?: string }[]; deal?: { business: string; slug: string; status: string; kind?: string }; credits?: number; choosing?: string },
 ): Promise<Intent | null> {
 	if (!env.OPENROUTER_API_KEY) return null;
 	const context = [
 		`Últimas mensagens:\n${ctx.history.map((m) => `${m.direction === "in" ? "usuário" : "nós"}: ${clip(m.text)}`).join("\n") || "(nenhuma)"}`,
 		`Última lista de negócios:\n${ctx.found.map((b, i) => `${i + 1}. ${b.name}${b.category ? ` (${b.category})` : ""}`).join("\n") || "(nenhuma)"}`,
-		`Último site feito: ${ctx.deal ? `${ctx.deal.business} (${ctx.deal.slug}), status ${ctx.deal.status}` : "nenhum"}`,
+		`Último site feito: ${ctx.deal ? `${ctx.deal.business} (${ctx.deal.slug}${ctx.deal.kind ? `, ${ctx.deal.kind}` : ""}), status ${ctx.deal.status}` : "nenhum"}`,
 		`Créditos: ${ctx.credits ?? "?"}`,
 		`Escolha pendente: ${ctx.choosing ? `sim, entre duas versões do site de ${ctx.choosing}` : "não"}`,
 		`Mensagem nova: ${text}`,
@@ -78,7 +81,7 @@ export async function route(
 		const started = Date.now();
 		const out = await complete(env, [{ role: "system", content: PROMPT }, { role: "user", content: context }], {
 			model: env.OPENROUTER_ROUTER_MODEL || ROUTER_MODEL,
-			maxTokens: 200,
+			maxTokens: 500,
 			timeoutMs: ROUTER_TIMEOUT_MS,
 			json: true,
 		});
@@ -115,7 +118,8 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 		const offered = (await listDeals(env.DB, who.contact)).find((d) => lastOut.text.includes(`*${d.business}*`)) ?? deal;
 		if (offered) return unlock(env, offered, history, send, who);
 	}
-	const intent = await route(env, text, { history: history.slice(-9, -1), found, deal, credits: who.charge ? await balance(env.DB, who.contact) : undefined, choosing: choosing?.business.name });
+	const kind = deal?.data ? (JSON.parse(deal.data) as { category?: string }).category : undefined;
+	const intent = await route(env, text, { history: history.slice(-9, -1), found, deal: deal && { ...deal, kind }, credits: who.charge ? await balance(env.DB, who.contact) : undefined, choosing: choosing?.business.name });
 	if (!intent) return false;
 	const say = async (t: string | string[] | null) => {
 		for (const m of [t ?? []].flat()) await send({ text: m });
@@ -167,11 +171,25 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 			if (intent.action === "unlock_edits") return unlock(env, site, history, send, who);
 			return siteEdit(env, site, intent.action === "undo_site" ? null : intent.feedback?.trim() || text, send, who);
 		}
-		case "make_deck":
-			return makeDeck(env, { text: deckMaterial(text, history), ask: intent.feedback?.trim() || undefined }, send, who);
+		case "make_deck": {
+			// Slides need material: what was pasted, else the last thing we made; never a deck about the request itself.
+			let material = deckMaterial(text, history);
+			if (material.length < 200 && deal) material = (await lastWork(env, deal.slug)) ?? material;
+			if (material.length < 200) return say("Bora! Me manda o PDF ou cola aqui o texto que vira apresentação 🎞️");
+			return makeDeck(env, { text: material, ask: intent.feedback?.trim() || text }, send, who);
+		}
 		case "make_landing": {
-			const description = intent.feedback?.trim() || text;
-			return makeLanding(env, { name: intent.query?.trim() || description.split(/[.,\n]/)[0].slice(0, 60), description }, send, who);
+			// No name: ask instead of turning the hero's sentence into the page title.
+			if (!intent.query?.trim()) return say("Bora! Me conta o nome que vai no topo da página e o que ela precisa ter (o que é, preço, contato, data).");
+			return makeLanding(env, { name: intent.query.trim(), description: intent.feedback?.trim() || text }, send, who);
+		}
+		case "convert": {
+			if (!deal) return say("Ainda não fiz nada pra você converter. Me manda o PDF ou me conta o que vai na página.");
+			const material = await lastWork(env, deal.slug);
+			if (!material) return say(`Não consegui abrir o conteúdo de *${deal.business}* pra converter 😕 Me manda o PDF de novo?`);
+			return intent.format === "deck"
+				? makeDeck(env, { text: material, ask: text }, send, who)
+				: makeLanding(env, { name: deal.business, description: material }, send, who);
 		}
 		case "hero_panel":
 			return say(panelText(await panelLink(env, who.contact, who.origin)));
