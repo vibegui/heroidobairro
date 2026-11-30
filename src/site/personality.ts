@@ -229,7 +229,7 @@ body.p-classico{background-image:${GRAIN}}
 		radius: 0,
 		spacing: "normal",
 		weight: 400,
-		vars: "--h-case:uppercase;--h-lh:.9;--h-tr:-.01em;--poster-k:.86;--h1:clamp(56px,9vw,112px);--h2:clamp(40px,6.4vw,88px);--btn-r:0;--img-r:0;--card-r:0;--shadow:none;--card-bd:3px solid var(--text)",
+		vars: "--h-case:uppercase;--h-lh:.9;--h-tr:-.01em;--h1:clamp(56px,9vw,112px);--h2:clamp(40px,6.4vw,88px);--btn-r:0;--img-r:0;--card-r:0;--shadow:none;--card-bd:3px solid var(--text)",
 		css: `
 .p-cartaz .hd{border-bottom:3px solid var(--text);background:var(--bg)}
 .p-cartaz .btn{border:3px solid currentColor;text-transform:uppercase;letter-spacing:.04em;font-weight:800}
@@ -256,7 +256,7 @@ body.p-classico{background-image:${GRAIN}}
 		radius: 6,
 		spacing: "normal",
 		weight: 400,
-		vars: "--poster-k:.68;--h-lh:1;--h-tr:.005em;--h1:clamp(48px,8vw,100px);--h2:clamp(34px,5vw,64px);--btn-r:6px;--img-r:6px;--card-r:6px;--shadow:none;--card-bd:2px solid var(--text)",
+		vars: "--h-lh:1;--h-tr:.005em;--h1:clamp(48px,8vw,100px);--h2:clamp(34px,5vw,64px);--btn-r:6px;--img-r:6px;--card-r:6px;--shadow:none;--card-bd:2px solid var(--text)",
 		css: `
 .p-letreiro .hd{border-bottom:0}
 .p-letreiro .hd::after{content:"";position:absolute;left:0;right:0;top:100%;height:12px;background:radial-gradient(circle at 12px 0,var(--primary) 11px,transparent 12px) 0 0/24px 12px repeat-x}
@@ -287,7 +287,7 @@ body.p-classico{background-image:${GRAIN}}
 		radius: 14,
 		spacing: "normal",
 		weight: 400,
-		vars: "--poster-k:.8;--h-case:uppercase;--h-lh:1.02;--h-tr:0;--h1:clamp(44px,7.6vw,96px);--btn-r:999px;--img-r:14px;--card-r:14px;--shadow:none;--card-bd:1px solid var(--line)",
+		vars: "--h-case:uppercase;--h-lh:1.02;--h-tr:0;--h1:clamp(44px,7.6vw,96px);--btn-r:999px;--img-r:14px;--card-r:14px;--shadow:none;--card-bd:1px solid var(--line)",
 		css: `
 body.p-neon{background-image:radial-gradient(90% 40% at 50% 0,color-mix(in srgb,var(--primary) 10%,transparent),transparent 70%)}
 .p-neon h1,.p-neon .sec h2{text-shadow:0 0 .04em var(--text),0 0 .3em var(--primary),0 0 .8em color-mix(in srgb,var(--primary) 55%,transparent)}
@@ -392,6 +392,15 @@ export const FONT_SPECS: Record<string, string> = {
 
 /** Fonts that only come in one weight: headings must use 400 or the browser fakes bold. */
 export const SINGLE_WEIGHT = new Set(["Instrument Serif", "Gloock", "DM Serif Display", "Young Serif", "Anton", "Alfa Slab One", "Shrikhand", "Archivo Black", "Dela Gothic One", "Ultra", "Rye", "Bungee", "Righteous", "Caprasimo"]);
+
+/**
+ * How wide each heading font sets, relative to an average display face: the poster hero sizes the name
+ * so its longest word fits the line (Hero.tsx --fit × --poster-k). Wide slabs < 1, condensed > 1.
+ */
+export const POSTER_K: Record<string, number> = {
+	Ultra: 0.66, Rye: 0.72, "Alfa Slab One": 0.7, "Dela Gothic One": 0.72, Shrikhand: 0.78, Bungee: 0.76, Unbounded: 0.76, "Archivo Black": 0.82, Syne: 0.8, Caprasimo: 0.84,
+	Righteous: 0.92, "Young Serif": 0.88, Gloock: 0.92, Fredoka: 0.95, Anton: 1.3, "Big Shoulders Display": 1.35, "Instrument Serif": 1.2, "Cormorant Garamond": 1.2,
+};
 
 /** Fallback stack per heading font, so the page looks right before (or without) the webfont. */
 const SERIF = new Set(["Fraunces", "Playfair Display", "Lora", "Instrument Serif", "Gloock", "DM Serif Display", "Young Serif", "Cormorant Garamond", "Alfa Slab One", "Shrikhand", "Ultra", "Rye", "Caprasimo"]);

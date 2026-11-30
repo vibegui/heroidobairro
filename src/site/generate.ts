@@ -539,9 +539,10 @@ const pick = <T,>(xs: T[], key: string): T => {
 	return xs[h % xs.length]!;
 };
 
-export function template(input: SiteInput): Page {
+export function template(input: SiteInput, opts: { avoid?: PersonalityName } = {}): Page {
 	const k = kindOf(input);
-	const look = pick(k.looks, input.name);
+	const looks = k.looks.filter((l) => l.personality !== opts.avoid);
+	const look = pick(looks.length ? looks : [...SHOP.looks.filter((l) => l.personality !== opts.avoid)], input.name);
 	const v = pick(k.v, `${input.name}·v`);
 	const where = input.neighborhood ? ` em ${input.neighborhood}` : "";
 	const f = facts(input);
@@ -604,12 +605,12 @@ const PERSONAS = PERSONALITY_NAMES.map((n) => {
  * Three directions that fit this business, rotated by its name: what the prompt offers first, so two
  * padarias don't both get the model's favorite. Same kinds (and order) as the offline template.
  */
-export function suggestDirections(input: SiteInput): PersonalityName[] {
+export function suggestDirections(input: SiteInput, shift = 0): PersonalityName[] {
 	const k = kindOf(input);
 	const all = [...new Set(k.looks.map((l) => l.personality))];
 	let h = 7;
 	for (const ch of input.name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-	const start = h % all.length;
+	const start = (h + shift) % all.length;
 	return [...all.slice(start), ...all.slice(0, start)].slice(0, 3);
 }
 
@@ -697,13 +698,14 @@ async function brandImages(env: Env, input: SiteInput): Promise<string[]> {
 	return out.filter((u): u is string => !!u);
 }
 
-async function draftWithModel(env: Env, input: SiteInput): Promise<Draft> {
+async function draftWithModel(env: Env, input: SiteInput, second = false): Promise<Draft> {
 	const images = input.logoUrl || input.instagramPosts?.length ? await brandImages(env, input).catch(() => []) : [];
 	const { currentSite, ...data } = input;
 	const old = currentSite
 		? `\n\nSite antigo do negócio (${currentSite.url}), o texto da página:\n${[currentSite.title, currentSite.description].filter(Boolean).join("\n")}\n${currentSite.text}`
 		: "";
-	const facts = `Dados do negócio:\n${JSON.stringify(data, null, 1)}${old}\n\nDireções sugeridas pra este negócio, nesta ordem: ${suggestDirections(input).join(", ")}.`;
+	// The second version starts from the next suggestion, so the two come out different (assemble guarantees it).
+	const facts = `Dados do negócio:\n${JSON.stringify(data, null, 1)}${old}\n\nDireções sugeridas pra este negócio, nesta ordem: ${suggestDirections(input, second ? 1 : 0).join(", ")}.${second ? " Esta é a SEGUNDA versão do site: o herói vai escolher entre duas. Use a primeira direção sugerida e um Hero diferente do óbvio." : ""}`;
 	const user = images.length
 		? [
 				{ type: "text", text: `${facts}\n\nImagens da marca, nesta ordem: ${input.logoUrl ? "foto de perfil do Instagram, " : ""}fachada ou foto do Google${input.instagramPosts?.length ? ", posts recentes" : ""}.` },
@@ -716,15 +718,31 @@ async function draftWithModel(env: Env, input: SiteInput): Promise<Draft> {
 	return JSON.parse(json);
 }
 
-/** ONE model call (40s cap); without a key, or if it fails, the offline template. */
-export async function generatePage(env: Env, input: SiteInput): Promise<{ page: Page; source: "ai" | "template" }> {
+type Generated = { page: Page; source: "ai" | "template"; draft?: Draft };
+
+/** ONE model call (40s cap); without a key, or if it fails, the offline template. `second`: the B version. */
+export async function generatePage(env: Env, input: SiteInput, opts: { second?: boolean } = {}): Promise<Generated> {
 	if (!env.OPENROUTER_API_KEY) return { page: template(input), source: "template" };
 	try {
-		return { page: assemble(input, await draftWithModel(env, input)), source: "ai" };
+		const draft = await draftWithModel(env, input, opts.second);
+		return { page: assemble(input, draft), source: "ai", draft };
 	} catch (err) {
 		console.error("site generation fell back to template", { name: input.name, err: String(err) });
 		return { page: template(input), source: "template" };
 	}
+}
+
+/**
+ * The same page in another direction than `avoid` (no model call): the draft's copy re-laid with the
+ * next suggested direction's grammar (its variants dropped, its fonts reset); a template page → the
+ * template with another look.
+ */
+export function restyle(input: SiteInput, g: Generated, avoid: PersonalityName): Page {
+	if (!g.draft) return template(input, { avoid });
+	const to = [...suggestDirections(input), ...PERSONALITY_NAMES].find((n) => n !== avoid)!;
+	const theme = g.draft.theme && typeof g.draft.theme === "object" ? (g.draft.theme as Record<string, unknown>) : {};
+	const sections = Array.isArray(g.draft.sections) ? g.draft.sections.map((x: any) => (x && typeof x === "object" && x.__resolveType !== type("Custom") ? { ...x, variant: undefined } : x)) : [];
+	return assemble(input, { ...g.draft, theme: { ...theme, personality: to, fontHeading: undefined, fontBody: undefined }, sections });
 }
 
 // ---- storage + publish
@@ -748,41 +766,82 @@ export const siteKey = (slug: string, file: "pages-home.json" | "index.html" | "
 export const siteBase = (slug: string, origin?: string) =>
 	origin && !new URL(origin).hostname.endsWith(SITE_DOMAIN) ? `${origin}/s/${slug}` : `https://${slug}.${SITE_DOMAIN}`;
 
+/** `base`, or base + a short random suffix when it's reserved or taken (a site or its -v2 already lives there). */
+async function freeSlug(env: Env, base: string): Promise<string> {
+	const taken = async (x: string) => RESERVED.has(x) || !!(await env.SITES!.head(siteKey(x, "index.html")));
+	return (await taken(base)) || (await taken(versionSlug(base))) ? `${base}-${crypto.randomUUID().slice(0, 4)}` : base;
+}
+
+/** Where version 2 of `<slug>` lives while the hero chooses. ≤ 51 chars (slugify caps at 48). */
+export const versionSlug = (slug: string) => `${slug}-v2`;
+
+export type Published = { slug: string; url: string; preview_url: string; source: "ai" | "template"; sections: string[]; personality?: PersonalityName };
+
+/** Page → R2 (pages-home.json, index.html, input.json), its og:image pointing at our own card. */
+export async function storeSite(env: Env, slug: string, page: Page, input: SiteInput, source: string, origin?: string): Promise<Published> {
+	// The link preview is our own card (og.ts), not the Places photo: that URL expires.
+	page.seo.image = `${siteBase(slug, origin)}/og.jpg`;
+	const meta = { customMetadata: { preview: page.seo.noIndexing ? "1" : "0", source } };
+	await Promise.all([
+		env.SITES!.put(siteKey(slug, "pages-home.json"), JSON.stringify(page, null, 2), { httpMetadata: { contentType: "application/json" }, ...meta }),
+		env.SITES!.put(siteKey(slug, "index.html"), await renderPage(page), { httpMetadata: { contentType: "text/html; charset=utf-8" }, ...meta }),
+		// The facts the page was built from: edit.ts re-assembles from them, so an edit can't invent a phone or a review.
+		env.SITES!.put(siteKey(slug, "input.json"), JSON.stringify(input), { httpMetadata: { contentType: "application/json" } }),
+	]);
+	return {
+		slug,
+		url: `https://${slug}.${SITE_DOMAIN}`,
+		preview_url: `${origin ?? `https://${SITE_DOMAIN}`}/s/${slug}`,
+		source: source === "ai" ? "ai" : "template",
+		sections: page.sections.map((x) => x.__resolveType.replace(/^site\/sections\/|\.tsx$/g, "")),
+		personality: page.theme?.personality,
+	};
+}
+
 /**
  * Generate, render and store a preview site. Pass `slug` to overwrite an existing one;
  * otherwise a new slug (suffixed when taken). `origin` builds the /s/<slug> preview link.
  */
-export async function generateAndPublish(env: Env, input: SiteInput, opts: { slug?: string; origin?: string; contact?: string } = {}) {
+export async function generateAndPublish(env: Env, input: SiteInput, opts: { slug?: string; origin?: string; contact?: string } = {}): Promise<Published> {
 	if (!env.SITES) throw new Error("R2 binding SITES missing");
-	let slug = opts.slug ? slugify(opts.slug) : slugify(input.name);
-	if (!opts.slug && (RESERVED.has(slug) || (await env.SITES.head(siteKey(slug, "index.html"))))) {
-		slug = `${slug}-${crypto.randomUUID().slice(0, 4)}`;
-	}
+	const slug = opts.slug ? slugify(opts.slug) : await freeSlug(env, slugify(input.name));
 	// With a contact: 1 credit per generation (throws NoCredits at 0), given back if publishing fails.
 	if (opts.contact) await spend(env.DB, opts.contact, slug);
-	let page: Page;
-	let source: "ai" | "template";
 	try {
-		({ page, source } = await generatePage(env, input));
-		// The link preview is our own card (og.ts), not the Places photo: that URL expires.
-		page.seo.image = `${siteBase(slug, opts.origin)}/og.jpg`;
+		const { page, source } = await generatePage(env, input);
 		if (opts.slug) await env.SITES.delete(`sites/${slug}/og.jpg`); // overwritten: the old card is stale
-		const meta = { customMetadata: { preview: page.seo.noIndexing ? "1" : "0", source } };
-		await Promise.all([
-			env.SITES.put(siteKey(slug, "pages-home.json"), JSON.stringify(page, null, 2), { httpMetadata: { contentType: "application/json" }, ...meta }),
-			env.SITES.put(siteKey(slug, "index.html"), await renderPage(page), { httpMetadata: { contentType: "text/html; charset=utf-8" }, ...meta }),
-			// The facts the page was built from: edit.ts re-assembles from them, so an edit can't invent a phone or a review.
-			env.SITES.put(siteKey(slug, "input.json"), JSON.stringify(input), { httpMetadata: { contentType: "application/json" } }),
-		]);
+		return await storeSite(env, slug, page, input, source, opts.origin);
 	} catch (err) {
 		if (opts.contact) await grant(env.DB, opts.contact, 1, "refund", slug);
 		throw err;
 	}
-	return {
-		slug,
-		url: `https://${slug}.${SITE_DOMAIN}`,
-		preview_url: `${opts.origin ?? `https://${SITE_DOMAIN}`}/s/${slug}`,
-		source,
-		sections: page.sections.map((s) => s.__resolveType.replace(/^site\/sections\/|\.tsx$/g, "")),
-	};
+}
+
+/**
+ * Two versions of the site in two different art directions, 1 credit total: A at `<slug>`, B at
+ * `<slug>-v2`, generated in parallel (two model calls; B starts from the next suggested direction,
+ * and if the model still lands on A's, B is re-laid in another one without a new call). If one of
+ * them fails, the other goes alone as A (b undefined); both failing refunds and throws.
+ */
+export async function generateTwoAndPublish(env: Env, input: SiteInput, opts: { origin?: string; contact?: string } = {}): Promise<{ a: Published; b?: Published }> {
+	if (!env.SITES) throw new Error("R2 binding SITES missing");
+	const slug = await freeSlug(env, slugify(input.name));
+	if (opts.contact) await spend(env.DB, opts.contact, slug);
+	try {
+		const [ga, gb] = await Promise.allSettled([generatePage(env, input), generatePage(env, input, { second: true })]);
+		const one = ga.status === "fulfilled" ? ga.value : gb.status === "fulfilled" ? gb.value : undefined;
+		if (!one) throw (ga as PromiseRejectedResult).reason;
+		const a = await storeSite(env, slug, one.page, input, one.source, opts.origin);
+		if (ga.status !== "fulfilled" || gb.status !== "fulfilled") return { a };
+		const pa = ga.value.page.theme?.personality;
+		const pageB = pa && gb.value.page.theme?.personality === pa ? restyle(input, gb.value, pa) : gb.value.page;
+		const b = await storeSite(env, versionSlug(slug), pageB, input, gb.value.source, opts.origin).catch((err) => {
+			console.error("version 2 failed to publish, A goes alone", { slug, err: String(err) });
+			return undefined;
+		});
+		return { a, b };
+	} catch (err) {
+		if (opts.contact) await grant(env.DB, opts.contact, 1, "refund", slug);
+		throw err;
+	}
 }

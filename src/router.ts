@@ -10,7 +10,8 @@ import { deckMaterial, makeDeck, makeLanding } from "./make.ts";
 import { loadNearby, pickedNumber, tapped } from "./pick.ts";
 import { cepIn } from "./places.ts";
 import { isProposalCommand, proposalCommand } from "./proposal.ts";
-import { coordinates, IS_IT, PICK_ONE, reply, type Send, type Who } from "./reply.ts";
+import { asksVersion, CHOOSE_FIRST, pendingChoice, versionPicked } from "./choice.ts";
+import { chooseVersion, coordinates, IS_IT, PICK_ONE, reply, type Send, type Who } from "./reply.ts";
 import { AFTER_SALE_FAQ, type Deal, latestDeal, listDeals, parseCommand, salesCommand } from "./sales.ts";
 import { isPanelCommand, panelLink, panelText } from "./hero.ts";
 import { editSite, editsLeft, unlockEdits, undoSite, useEdit } from "./site/edit.ts";
@@ -20,7 +21,7 @@ import { siteBase, slugify } from "./site/generate.ts";
 export const ROUTER_MODEL = "anthropic/claude-haiku-5.5";
 export const ROUTER_TIMEOUT_MS = 4000;
 
-const ACTIONS = ["make_site", "kit", "proposal", "buy", "balance", "search_name", "search_nearby_again", "objection", "closed", "lost", "edit_site", "undo_site", "unlock_edits", "make_deck", "make_landing", "publish", "hero_panel", "chat"] as const;
+const ACTIONS = ["choose_version", "make_site", "kit", "proposal", "buy", "balance", "search_name", "search_nearby_again", "objection", "closed", "lost", "edit_site", "undo_site", "unlock_edits", "make_deck", "make_landing", "publish", "hero_panel", "chat"] as const;
 export interface Intent {
 	action: (typeof ACTIONS)[number];
 	business_index?: number;
@@ -35,6 +36,7 @@ export interface Intent {
 const PROMPT = `Você classifica a mensagem de um usuário de WhatsApp do Herói do Bairro (ele escolhe um comércio do bairro, a gente gera o site dele, e ele vende o site pro dono). Responda SÓ um objeto JSON:
 {"action": "...", "business_index"?: n, "query"?: "...", "type"?: true, "package"?: "5"|"10"|"50"|"100", "price"?: n, "said"?: "...", "feedback"?: "..."}
 Ações:
+- choose_version: SÓ quando "Escolha pendente" diz sim: ele está dizendo qual das duas versões do site gostou mais ("gostei mais da segunda", "a 1 ficou melhor", "fico com a primeira", "a de cor escura"). business_index = 1 ou 2. Se não der pra saber qual, chat.
 - make_site: quer que a gente FAÇA o site de um negócio ("faz o 2", "faz o mais1 café tb", "quero a padaria", "pode fazer esse"). Se ele está na ÚLTIMA LISTA: business_index = número dele na lista. Se não está: sem business_index, query = o nome (+ bairro/cidade se disse).
 - search_name: quer só procurar/ver um negócio pelo nome (query = nome + bairro/cidade se disse), ou um tipo de negócio ("padarias no Leblon": query = "padaria, Leblon", type = true).
 - search_nearby_again: quer buscar de novo / outros negócios perto da localização que já mandou.
@@ -61,7 +63,7 @@ const clip = (s: string, n = 300) => (s.length > n ? `${s.slice(0, n)}…` : s);
 export async function route(
 	env: Env,
 	text: string,
-	ctx: { history: Message[]; found: { name: string; category?: string }[]; deal?: { business: string; slug: string; status: string }; credits?: number },
+	ctx: { history: Message[]; found: { name: string; category?: string }[]; deal?: { business: string; slug: string; status: string }; credits?: number; choosing?: string },
 ): Promise<Intent | null> {
 	if (!env.OPENROUTER_API_KEY) return null;
 	const context = [
@@ -69,6 +71,7 @@ export async function route(
 		`Última lista de negócios:\n${ctx.found.map((b, i) => `${i + 1}. ${b.name}${b.category ? ` (${b.category})` : ""}`).join("\n") || "(nenhuma)"}`,
 		`Último site feito: ${ctx.deal ? `${ctx.deal.business} (${ctx.deal.slug}), status ${ctx.deal.status}` : "nenhum"}`,
 		`Créditos: ${ctx.credits ?? "?"}`,
+		`Escolha pendente: ${ctx.choosing ? `sim, entre duas versões do site de ${ctx.choosing}` : "não"}`,
 		`Mensagem nova: ${text}`,
 	].join("\n\n");
 	try {
@@ -84,6 +87,7 @@ export async function route(
 		if (!ACTIONS.includes(j.action)) return null;
 		if (j.action === "make_site" && !ctx.found[Number(j.business_index) - 1] && !j.query?.trim()) return null; // not on the list and no name
 		if (j.action === "search_name" && !j.query?.trim()) return null;
+		if (j.action === "choose_version" && (!ctx.choosing || ![1, 2].includes(Number(j.business_index)))) return null;
 		return j;
 	} catch (err) {
 		console.error("router failed, keyword flow", { err: String(err) });
@@ -100,6 +104,8 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 	const lastOut = [...history].reverse().find((m) => m.direction === "out");
 	const asked = !!lastOut && (lastOut.text.startsWith(PICK_ONE) || lastOut.text.startsWith(IS_IT));
 	// Shortcuts, unambiguous and free: the old flow handles them.
+	const choosing = await pendingChoice(env.DB, who.contact);
+	if (choosing && versionPicked(text, asksVersion(lastOut?.text))) return false; // "2", a tap: reply() → chooseVersion
 	if (tapped(text) || isCreditsCommand(text) || parseCommand(text) || isProposalCommand(text) || cepIn(text) || coordinates(text) || pickedNumber(text, found, asked)) return false;
 
 	if (isPanelCommand(text)) return send({ text: panelText(await panelLink(env, who.contact, who.origin)) }).then(() => true);
@@ -109,13 +115,15 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 		const offered = (await listDeals(env.DB, who.contact)).find((d) => lastOut.text.includes(`*${d.business}*`)) ?? deal;
 		if (offered) return unlock(env, offered, history, send, who);
 	}
-	const intent = await route(env, text, { history: history.slice(-9, -1), found, deal, credits: who.charge ? await balance(env.DB, who.contact) : undefined });
+	const intent = await route(env, text, { history: history.slice(-9, -1), found, deal, credits: who.charge ? await balance(env.DB, who.contact) : undefined, choosing: choosing?.business.name });
 	if (!intent) return false;
 	const say = async (t: string | string[] | null) => {
 		for (const m of [t ?? []].flat()) await send({ text: m });
 		return true;
 	};
 	switch (intent.action) {
+		case "choose_version":
+			return chooseVersion(env, text, history, send, { ...who, version: Number(intent.business_index) as 1 | 2 });
 		case "make_site":
 			// On the list: the pick. Not on it: search the name near the last location, one clear match → the site.
 			if (found[Number(intent.business_index) - 1]) await reply(env, text, history, send, { ...who, pick: Number(intent.business_index) });
@@ -151,6 +159,7 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 		case "edit_site":
 		case "undo_site":
 		case "unlock_edits": {
+			if (choosing) return say(CHOOSE_FIRST); // two versions still open: the edit goes on the chosen one
 			const want = intent.query?.trim() && slugify(intent.query);
 			const named = want ? (await listDeals(env.DB, who.contact)).find((d) => want.includes(slugify(d.business)) || slugify(d.business).includes(want)) : undefined;
 			const site = named ?? deal;

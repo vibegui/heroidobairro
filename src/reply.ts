@@ -8,7 +8,8 @@ import { saveBrand, withBrand } from "./brand.ts";
 import { quickRaioX, type RaioX, raioXWithInstagram } from "./raiox.ts";
 import { proposalPrep, sendProposal } from "./proposal.ts";
 import { AFTER_SALE_FAQ, afterSite, KIT_TIP } from "./sales.ts";
-import { generateAndPublish } from "./site/generate.ts";
+import { applyChoice, asksVersion, pendingChoice, saveChoice, versionMessages, versionPicked } from "./choice.ts";
+import { generateTwoAndPublish, SITE_DOMAIN } from "./site/generate.ts";
 import { publishOg } from "./site/og.ts";
 import type { ListRow } from "./tyxter.ts";
 
@@ -38,6 +39,7 @@ Primeiro passo: antes de falar de qualquer negócio, peça a localização da pe
 - Na localização digitada, a saudação diz o lugar achado, com rua e número se houver, bairro e cidade (sem UF nem CEP), ex.: "Achei a Rua das Flores, 10, em Padre Miguel, Rio de Janeiro! 🎉 Vou procurar alguns negócios aí por perto 🔎". Num CEP: "Achei o CEP 18111-160, na Vila Vasques, em Votorantim! …". E termina com "Se não for aí, me manda o CEP." Endereço sem cidade pode ter caído na cidade errada. Responda só com uma ou duas frases: celebre onde a pessoa está, pelo nome do bairro, e diga que vai procurar alguns negócios ali perto. Ex.: "Que legal, você está na Tijuca! 🎉 Vou procurar alguns negócios aí por perto 🔎". Sem pergunta e sem listar nada: o sistema manda a lista logo em seguida. Nunca repita as coordenadas. Se vier "[localização enviada, mas não deu pra ler as coordenadas]", peça o bairro e a cidade por texto.
 - Os negócios aparecem no histórico como mensagens suas: primeiro "Achei uns negócios aqui perto…", depois uma mensagem por negócio (até 3), com foto, o título ("*1. Nome* · 180 m") e o raio-x dele (🎨 identidade visual, 🌐 site, 📸 Instagram, ⭐ avaliações, 👉 oportunidade). Depois vem "Qual desses você quer ajudar?".
 - A escolha chega como "[escolheu o negócio 3: 3. KiSucos]" (toque na lista do WhatsApp), ou digitada pelo número ou nome. Quando a mensagem dela vier com "[sistema: o site de … está sendo gerado agora]", confirme o negócio e a oportunidade do raio-x dele em uma ou duas frases, e diga que a prévia do site chega aqui em instantes. Não mande link nem diga que o site está pronto: o sistema manda o link logo depois. Se ela escrever antes do raio-x chegar, diga que você está estudando esses negócios e já volta.
+- O site sai em DUAS versões (duas direções de arte): chegam no histórico como "Fiz duas versões do site de …", os dois links ("Versão 1 · …", "Versão 2 · …") e "Qual das duas você gostou mais?". Enquanto a pessoa não escolher, ajude-a a comparar e peça pra responder 1 ou 2 (ou tocar na lista); não fale de proposta nem de editar antes. Quando ela escolhe, o sistema avisa ("Fechado, a versão N virou o site…") e manda o link e a proposta.
 - O link chega no histórico como mensagem sua ("Pronto! 🦸 … já tem site no ar: …"). Daí em diante, ajude a pessoa a levar a prévia pro dono (o que falar, como mostrar). Ajustes no site dá pra fazer por aqui, é só a pessoa pedir ("muda a cor pra azul", "tira as avaliações", "desfaz"): NUNCA diga que não dá pra editar o site ou que isso vem em breve. Pra montar o site de outro negócio da lista, é só a pessoa pedir ("faz o da padaria também") ou tocar nele na lista.
 - Nunca invente oportunidades, nem nomes, notas ou dados de negócios que não estejam no histórico.
 - MUITO IMPORTANTE: quem faz as coisas (site, proposta, kit, Pix, busca) é o sistema, e ele mesmo avisa quando faz. Sem o marcador "[sistema: … sendo gerado agora]" na mensagem, NUNCA diga "já estou montando", "tô gerando", "vou mandar", "fechado, vamos com…": nada está sendo feito e seria mentira. Se a pessoa pediu o site de um negócio que você está vendo aqui, use o marcador de busca "[buscar negócio: …]" (abaixo) pra achar o negócio; se não sabe qual é, pergunte o nome.
@@ -141,6 +143,8 @@ export interface Who {
 	/** The intent router (router.ts) already knows: make the site of list item `pick`, or search this name/type. */
 	pick?: number;
 	search?: { query: string; kind: "name" | "type"; make?: boolean }; // make: the hero asked for the site, not to look
+	/** The router read the choice between the two versions ("gostei mais da segunda"). */
+	version?: 1 | 2;
 }
 
 /**
@@ -151,6 +155,7 @@ export interface Who {
  */
 export async function reply(env: Env, text: string, history: Message[], send: Send, who?: Who, budgetMs = RAIOX_BUDGET_MS): Promise<void> {
 	const deadline = Date.now() + budgetMs;
+	if (who && (await chooseVersion(env, text, history, send, who))) return;
 	if (who && (await pickSite(env, text, history, send, who))) return;
 	if (who?.search) {
 		await send({ text: `Deixa comigo! Vou procurar *${who.search.query}* 🔎` });
@@ -293,11 +298,10 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 		await send({ text: `Boa escolha! Pra montar o site de *${b.name}* precisa de 1 crédito, e os seus acabaram.\n\nPacotes (Pix):\n${PACKAGE_LIST}` });
 		return true;
 	}
-	const site = generateAndPublish(env, await withBrand(env, b, siteInput(await withSitePhotos(env, b))), { contact: who.charge ? who.contact : undefined, origin: who.origin }).then(
+	const site = generateTwoAndPublish(env, await withBrand(env, b, siteInput(await withSitePhotos(env, b))), { contact: who.charge ? who.contact : undefined, origin: who.origin }).then(
 		(r) => ({ ok: true as const, ...r }),
 		(err) => ({ ok: false as const, err }),
 	);
-	const prep = proposalPrep(env, b); // rivals + copy for the proposal, while the site is made
 	// The only place the agent may say it's building: the marker says the site really is being made (see SYSTEM).
 	const building = `[sistema: o site de ${b.name} está sendo gerado agora]`;
 	const last = history.at(-1);
@@ -305,16 +309,19 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 	if (confirm) await send({ text: confirm });
 	const r = await site;
 	if (r.ok) {
-		const og = publishOg(env, r.slug); // the link preview card, while the photo URL is fresh (never rejects)
 		const left = who.charge ? await balance(env.DB, who.contact).catch(() => null) : null;
-		const deal = await afterSite(env, who.contact, b, r);
-		await send({ text: siteReady(b.name, who.origin ? r.preview_url : r.url) + (left === null ? "" : `\n\nUsou 1 crédito (saldo: ${left}).`) + (deal ? PROPOSAL_NEXT : "") });
-		// Then the proposal on its own (the PDF, or its link), so the hero has something to show the owner.
-		if (deal)
-			await sendProposal(env, deal, send, { origin: who.origin, prep, tip: KIT_TIP }).catch(async (err) => {
-				console.error("proposal after site failed", { slug: r.slug, err: String(err) });
-				await send({ text: "Não deu pra montar a proposta agora 😕 Me pede a proposta de novo daqui a pouco que eu tento." });
-			});
+		const used = left === null ? "" : `\n\nUsou 1 crédito pelas duas (saldo: ${left}).`;
+		if (r.b) {
+			// The cards are the og images: rendered before they go out (each capped, never rejects).
+			await Promise.all([r.a, r.b].map((p) => within(publishOg(env, p.slug), OG_WAIT_MS)));
+			await saveChoice(env.DB, who.contact, b, r.a, r.b);
+			const msgs = versionMessages(b.name, r.a, r.b, who.origin);
+			for (const [i, m] of msgs.entries()) await send(i === 0 && "text" in m ? { text: m.text + used } : m);
+			return true;
+		}
+		// Only one came out: it's the site, straight to the deal and the proposal (as before).
+		const og = publishOg(env, r.a.slug);
+		await siteChosen(env, b, r.a, send, who, used);
 		await og;
 	} else if (r.err instanceof NoCredits) {
 		await send({ text: r.err.message }); // spent in between (another pick at the same time)
@@ -322,6 +329,38 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 		console.error("site generation failed", { name: b.name, err: String(r.err) });
 		await send({ text: "Deu ruim pra montar o site agora 😕 Me pede de novo daqui a pouco? (Nenhum crédito foi gasto.)" });
 	}
+	return true;
+}
+
+const OG_WAIT_MS = 15_000;
+const within = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<undefined>((r) => setTimeout(r, ms))]);
+
+/** The site is decided: open the deal, the link, then the proposal on its own (+ the kit tip). */
+async function siteChosen(env: Env, b: Business, site: { slug: string; url: string; preview_url: string }, send: Send, who: Who, extra = "") {
+	const prep = proposalPrep(env, b); // rivals + copy for the proposal
+	const deal = await afterSite(env, who.contact, b, site);
+	await send({ text: siteReady(b.name, who.origin ? site.preview_url : site.url) + extra + (deal ? PROPOSAL_NEXT : "") });
+	if (deal)
+		await sendProposal(env, deal, send, { origin: who.origin, prep, tip: KIT_TIP }).catch(async (err) => {
+			console.error("proposal after site failed", { slug: site.slug, err: String(err) });
+			await send({ text: "Não deu pra montar a proposta agora 😕 Me pede a proposta de novo daqui a pouco que eu tento." });
+		});
+}
+
+/**
+ * "1"/"2", "a segunda", a tap on the versions list (or the router's choose_version, `who.version`): the
+ * chosen one becomes the site (choice.ts), then the deal and the proposal. True when it handled the message.
+ */
+export async function chooseVersion(env: Env, text: string, history: Message[], send: Send, who: Who): Promise<boolean> {
+	const lastOut = [...history].reverse().find((m) => m.direction === "out");
+	const n = who.version ?? versionPicked(text, asksVersion(lastOut?.text));
+	if (!n) return false;
+	const c = await pendingChoice(env.DB, who.contact);
+	if (!c) return false;
+	const slug = await applyChoice(env, c, n);
+	const url = `https://${slug}.${SITE_DOMAIN}`;
+	await send({ text: `Fechado, a *versão ${n}* virou o site de *${c.business.name}* ✅` });
+	await siteChosen(env, c.business, { slug, url, preview_url: `${who.origin ?? `https://${SITE_DOMAIN}`}/s/${slug}` }, send, who);
 	return true;
 }
 

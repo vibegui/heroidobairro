@@ -4,7 +4,8 @@ import { ensureSchema, type Message } from "../src/db.ts";
 import { loadNearby, pickedNumber, saveNearby, siteInput } from "../src/pick.ts";
 import type { Business } from "../src/places.ts";
 import { asText, IS_IT, type Outbound, PICK_ONE, PROPOSAL_NEXT, reply, siteReady, type Who } from "../src/reply.ts";
-import { KIT_TIP } from "../src/sales.ts";
+import { CHOOSE, versionPicked } from "../src/choice.ts";
+import { KIT_TIP, listDeals } from "../src/sales.ts";
 import { fakeD1 } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
@@ -61,6 +62,8 @@ async function setup() {
 	const SITES = {
 		head: async (k: string) => (store.has(k) ? {} : null),
 		put: async (k: string, body: string) => void store.set(k, body),
+		get: async (k: string) => (store.has(k) ? { text: async () => store.get(k)!, json: async () => JSON.parse(store.get(k)!), arrayBuffer: async () => new TextEncoder().encode(store.get(k)!).buffer } : null),
+		delete: async (k: string | string[]) => void [k].flat().forEach((x) => store.delete(x)),
 	} as any;
 	return { env: { DB, SITES, TYXTER_PHONE_NUMBER_ID: "cm_phone" }, store };
 }
@@ -76,22 +79,54 @@ const run = async (env: any, text: string, h: Message[], w?: Who) => {
 	return out;
 };
 
-test("pick → confirm, generate the site (1 credit), send the link", async () => {
+const S = "https://cantinho-da-angelica.heroidobairro.com.br";
+const V2 = "https://cantinho-da-angelica-v2.heroidobairro.com.br";
+
+test("pick → confirm, TWO versions in two directions (1 credit), their cards, then 1 ou 2?", async () => {
 	const { env, store } = await setup();
 	await saveNearby(env.DB, C, found);
 	expect((await loadNearby(env.DB, C)).map((b) => b.name)).toEqual(found.map((b) => b.name));
 	await grant(env.DB, C, 3, "promo_builders_day", C);
 
 	const out = await run(env, "2", history("2"), who);
-	expect(out).toEqual([
-		{ text: "Recebi: 2" }, // the agent's confirmation (echo offline)
-		{ text: `${siteReady("Cantinho da Angélica", "https://cantinho-da-angelica.heroidobairro.com.br")}\n\nUsou 1 crédito (saldo: 2).${PROPOSAL_NEXT}` },
-		{ text: expect.stringMatching(/^\*Proposta pronta!\* 📄\nhttps:\/\/cantinho-da-angelica\.heroidobairro\.com\.br\/p\/[a-f0-9]{12}\n/) }, // on its own, no PDF without BROWSER
-	]);
-	expect((out[2] as { text: string }).text).toEndWith(KIT_TIP);
-	expect(store.has("sites/cantinho-da-angelica/index.html")).toBe(true);
-	expect([...store.keys()].some((k) => /^sites\/cantinho-da-angelica\/p\/[a-f0-9]{12}\.html$/.test(k))).toBe(true);
+	expect(out).toHaveLength(5);
+	const listText = asText(out[4]!); // before the matchers below (bun's toMatchObject writes the matchers into the object)
+	expect(out[0]).toEqual({ text: "Recebi: 2" }); // the agent's confirmation (echo offline)
+	expect(out[1]).toEqual({ text: expect.stringMatching(/^Fiz \*duas versões\* do site de \*Cantinho da Angélica\*.*Usou 1 crédito pelas duas \(saldo: 2\)\.$/s) });
+	expect(out[2]).toEqual({ image: `${S}/og.jpg`, caption: expect.stringMatching(new RegExp(`^\\*Versão 1\\* · .+\\n${S}$`)) });
+	expect(out[3]).toEqual({ image: `${V2}/og.jpg`, caption: expect.stringMatching(new RegExp(`^\\*Versão 2\\* · .+\\n${V2}$`)) });
+	expect(out[4]).toMatchObject({ list: { body: expect.stringContaining(CHOOSE), rows: [{ id: "versao:1" }, { id: "versao:2" }] } });
+	const dir = (slug: string) => JSON.parse(store.get(`sites/${slug}/pages-home.json`)!).theme.personality;
+	expect(dir("cantinho-da-angelica")).not.toBe(dir("cantinho-da-angelica-v2")); // two different art directions
 	expect(await balance(env.DB, C)).toBe(2);
+	expect(await listDeals(env.DB, C)).toEqual([]); // no deal (no proposal) until they choose
+
+	// "gostei mais da 2" right after the list: B becomes the site, B's keys are gone, then the deal + proposal.
+	const b = store.get("sites/cantinho-da-angelica-v2/index.html")!;
+	const h: Message[] = [...history("2"), { id: 3, contact: C, direction: "out", text: listText, at: 3 }, { id: 4, contact: C, direction: "in", text: "gostei mais da 2", at: 4 }];
+	const chose = await run(env, "gostei mais da 2", h, who);
+	expect(chose[0]).toEqual({ text: "Fechado, a *versão 2* virou o site de *Cantinho da Angélica* ✅" });
+	expect(chose[1]).toEqual({ text: siteReady("Cantinho da Angélica", S) + PROPOSAL_NEXT });
+	expect(chose[2]).toEqual({ text: expect.stringMatching(/^\*Proposta pronta!\* 📄\nhttps:\/\/cantinho-da-angelica\.heroidobairro\.com\.br\/p\/[a-f0-9]{12}\n/) }); // no PDF without BROWSER
+	expect((chose[2] as { text: string }).text).toEndWith(KIT_TIP);
+	expect(store.get("sites/cantinho-da-angelica/index.html")).toBe(b.replaceAll("cantinho-da-angelica-v2.", "cantinho-da-angelica."));
+	expect([...store.keys()].some((k) => k.startsWith("sites/cantinho-da-angelica-v2/"))).toBe(false);
+	expect((await listDeals(env.DB, C)).map((d) => d.slug)).toEqual(["cantinho-da-angelica"]);
+	const row = (env.DB as any).raw.prepare("SELECT chosen, dir_a, dir_b, category FROM site_choices").get();
+	expect(row).toMatchObject({ chosen: 2, category: "Restaurante" });
+	expect(row.dir_a).not.toBe(row.dir_b);
+	// Already chosen: "2" again is not a choice anymore.
+	expect(await run(env, "2", [...h, { id: 5, contact: C, direction: "in", text: "2", at: 5 }], who)).toEqual([{ text: "Recebi: 2" }]);
+});
+
+test("versionPicked: a tap always, typed only right after the list or when it says versão", () => {
+	expect(versionPicked("[escolheu a versão 2]", false)).toBe(2);
+	for (const t of ["1", "a primeira", "gostei da 1", "fico com a um", "Primeira!"]) expect(versionPicked(t, true)).toBe(1);
+	for (const t of ["2", "a segunda", "gostei mais da 2", "segundo"]) expect(versionPicked(t, true)).toBe(2);
+	expect(versionPicked("2", false)).toBeUndefined();
+	expect(versionPicked("a versão 2 tá linda", false)).toBe(2);
+	expect(versionPicked("gostei das duas, a 1 e a 2", true)).toBeUndefined();
+	expect(versionPicked("me explica a diferença", true)).toBeUndefined();
 });
 
 test("pick without credits: packages, no site", async () => {
@@ -116,9 +151,13 @@ test("not a pick: the agent answers; a tap without a stored list asks for the lo
 test("playground: no charge, link to /s/<slug> on the local origin", async () => {
 	const { env } = await setup();
 	await saveNearby(env.DB, "dev", found);
-	const out = await run(env, "1", history("1"), { contact: "dev", charge: false, origin: "http://localhost:8787" });
-	expect(out[1]).toEqual({ text: siteReady("Shell Helix Troca De Óleo", "http://localhost:8787/s/shell-helix-troca-de-oleo") + PROPOSAL_NEXT });
-	expect((out[2] as { text: string }).text).toContain("http://localhost:8787/s/shell-helix-troca-de-oleo/p/");
+	const dev: Who = { contact: "dev", charge: false, origin: "http://localhost:8787" };
+	const out = await run(env, "1", history("1"), dev);
+	expect(out[2]).toMatchObject({ image: "http://localhost:8787/s/shell-helix-troca-de-oleo/og.jpg", caption: expect.stringContaining("http://localhost:8787/s/shell-helix-troca-de-oleo") });
+	expect(out[3]).toMatchObject({ caption: expect.stringContaining("http://localhost:8787/s/shell-helix-troca-de-oleo-v2") });
+	const chose = await run(env, "[escolheu a versão 1]", [], dev);
+	expect(chose[1]).toEqual({ text: siteReady("Shell Helix Troca De Óleo", "http://localhost:8787/s/shell-helix-troca-de-oleo") + PROPOSAL_NEXT });
+	expect((chose[2] as { text: string }).text).toContain("http://localhost:8787/s/shell-helix-troca-de-oleo/p/");
 });
 
 test("pickedNumber: one result (\"É esse?\"): a yes picks it, only right after it", () => {
@@ -150,8 +189,10 @@ test("found by name → \"É esse?\" → \"sim\" makes the site", async () => {
 	globalThis.fetch = realFetch;
 	const h: Message[] = [ask, { id: 2, contact: C, direction: "out", text: asText(list), at: 2 }, { id: 3, contact: C, direction: "in", text: "sim", at: 3 }];
 	const site = await run(env, "sim", h, who);
-	expect(site.at(-2)).toEqual({ text: `${siteReady("Gajos d'Ouro", "https://gajos-d-ouro.heroidobairro.com.br")}\n\nUsou 1 crédito (saldo: 2).${PROPOSAL_NEXT}` });
-	expect(site.at(-1)).toMatchObject({ text: expect.stringContaining("*Proposta pronta!*") });
+	expect(site.at(-1)).toMatchObject({ list: { rows: [{ id: "versao:1" }, { id: "versao:2" }] } });
+	const chose = await run(env, "[escolheu a versão 1]", [], who);
+	expect(chose.at(-2)).toEqual({ text: siteReady("Gajos d'Ouro", "https://gajos-d-ouro.heroidobairro.com.br") + PROPOSAL_NEXT });
+	expect(chose.at(-1)).toMatchObject({ text: expect.stringContaining("*Proposta pronta!*") });
 	expect([...store.keys()].some((k) => k.endsWith("/index.html"))).toBe(true);
 });
 

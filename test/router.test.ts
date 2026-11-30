@@ -59,8 +59,8 @@ test("make_site by name, messages after the list: generates the site (1 credit)"
 	expect(r.handled).toBe(true);
 	expect(calls[0].model).toBe(ROUTER_MODEL);
 	expect(calls[0].messages[1].content).toContain("2. Mais1 Café (Cafeteria)");
-	expect(r.texts.some((t) => t.includes("*Mais1 Café* já tem site no ar"))).toBe(true);
-	expect(store.has("sites/mais1-cafe/index.html")).toBe(true);
+	expect(r.texts.some((t) => t.includes("*duas versões* do site de *Mais1 Café*"))).toBe(true);
+	expect(store.has("sites/mais1-cafe/index.html") && store.has("sites/mais1-cafe-v2/index.html")).toBe(true);
 	expect(await balance(env.DB, C)).toBe(2);
 });
 
@@ -154,8 +154,8 @@ test("prod: a by-name search keeps the old list, so 'Faz o mais1 cafe' later sti
 	const out: Outbound[] = [];
 	await reply(e, "Faz o mais1 cafe", conv(["in", LOC], ["out", "Pronto! 🦸 *Florir* já tem site no ar"], ["in", "Faz o mais1 cafe"]), async (m) => void out.push(m), { contact: C, charge: true });
 	expect(calls).toHaveLength(0);
-	expect(out.some((m) => "text" in m && m.text.includes("*Mais1 Café* já tem site no ar"))).toBe(true);
-	expect(store.has("sites/mais1-cafe/index.html")).toBe(true);
+	expect(out.some((m) => "text" in m && m.text.includes("*duas versões* do site de *Mais1 Café*"))).toBe(true);
+	expect(store.has("sites/mais1-cafe/index.html") && store.has("sites/mais1-cafe-v2/index.html")).toBe(true);
 });
 
 test("prod: make_site for a business NOT on the list → searched by name near the location → the site, no list to tap", async () => {
@@ -165,10 +165,10 @@ test("prod: make_site for a business NOT on the list → searched by name near t
 	const queries = mockAll({ action: "make_site", query: "Mais1 Café" }, ["Mais1 Café"]);
 	const r = await run({ ...env, GOOGLE_PLACES_API_KEY: "g" }, "faz aquele café da esquina, o mais1", conv(["in", LOC], ["in", "faz aquele café da esquina, o mais1"]));
 	expect(r.handled).toBe(true);
-	expect(queries[0]).toBe("Mais1 Café"); // then the proposal's rivals search
-	expect(r.out.some((m) => "list" in m)).toBe(false); // straight to the site
-	expect(r.texts.some((t) => t.includes("*Mais1 Café* já tem site no ar"))).toBe(true);
-	expect(store.has("sites/mais1-cafe/index.html")).toBe(true);
+	expect(queries[0]).toBe("Mais1 Café"); // the proposal's rivals search waits for the choice
+	expect(r.out.some((m) => "list" in m && m.list.rows[0]!.id.startsWith("negocio:"))).toBe(false); // straight to the site (the list is the versions')
+	expect(r.texts.some((t) => t.includes("*duas versões* do site de *Mais1 Café*"))).toBe(true);
+	expect(store.has("sites/mais1-cafe/index.html") && store.has("sites/mais1-cafe-v2/index.html")).toBe(true);
 	expect((await loadNearby(env.DB, C)).map((b) => b.name)).toEqual(["Mais1 Café", "Florir"]);
 });
 
