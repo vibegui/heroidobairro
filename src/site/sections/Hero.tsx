@@ -1,8 +1,8 @@
-import { Actions, mapsSearch } from "../ui.tsx";
+import { Actions, mapsSearch, Sticker } from "../ui.tsx";
 
 export interface Props {
 	/** @title Variação */
-	variant?: "photo" | "split" | "centered" | "minimal" | "card";
+	variant?: "photo" | "split" | "centered" | "minimal" | "card" | "poster" | "collage";
 	/** @title Nome do negócio */
 	name: string;
 	/** @title Tipo e bairro (ex.: Padaria · Tijuca), mostrado embaixo do nome */
@@ -19,6 +19,11 @@ export interface Props {
 	 * @format image-uri
 	 */
 	photo?: string;
+	/**
+	 * @title Segunda foto (colagem)
+	 * @format image-uri
+	 */
+	photo2?: string;
 	/** @title WhatsApp (com DDD) */
 	whatsapp?: string;
 	/** @title Telefone */
@@ -37,13 +42,22 @@ export interface Props {
 	hours?: { days: string; time: string }[];
 }
 
-const NEEDS_PHOTO = ["photo", "split", "card"];
+const NEEDS_PHOTO = ["photo", "split", "card", "collage"];
+
+/** Poster type size: the longest word fills the line (vw), capped. Wide display faces are ~0.7em per letter. */
+const fit = (name: string) => {
+	const longest = Math.max(4, ...name.split(/\s+/).map((w) => w.length));
+	return Math.min(19, Math.round((88 / (longest * 0.68)) * 10) / 10);
+};
 
 /**
  * First screen. The business leads: its NAME is the h1, the title is the line that sells, and what
  * it is, where and whether it's open sit right under the button, so nobody scrolls to find out
  * what the place is. photo (photo with the copy on it) · split (copy | photo) · card (photo with a
- * card) · centered (no photo: color or texture) · minimal (type only). Photo variants fall back to centered.
+ * card) · centered (no photo: color or texture) · minimal (type only) · poster (the name as a giant
+ * poster on a field of the brand color, the photo tilted under it, the rating as a sticker; works
+ * without a photo too) · collage (big name beside two overlapping tilted photos). Photo variants fall
+ * back to centered.
  */
 export default function Hero(p: Props) {
 	const want = p.variant ?? (p.photo ? "photo" : "centered");
@@ -74,6 +88,30 @@ export default function Hero(p: Props) {
 			)}
 		</ul>
 	);
+	if (v === "poster" || v === "collage") {
+		const two = v === "collage" && p.photo2 && p.photo2 !== p.photo;
+		return (
+			<section id="top" class={`hero hero-${v}${two ? " hero-two" : ""}${p.photo ? "" : " hero-nophoto"}`} style={v === "poster" ? `--fit:${fit(p.name)}` : undefined}>
+				<div class="wrap hero-in">
+					<div class="hero-copy">
+						{kind && <p class="hero-kind">{kind}</p>}
+						<h1>{p.name}</h1>
+						{p.title && p.title !== p.name && <p class="hero-title">{p.title}</p>}
+						{p.subtitle && v === "collage" && <p class="lead">{p.subtitle}</p>}
+						<Actions {...p} />
+						{meta}
+					</div>
+					{p.photo && (
+						<div class="hero-pics">
+							<img class="hero-pic" src={p.photo} alt={p.name} fetchpriority="high" />
+							{two && <img class="hero-pic hero-pic2" src={p.photo2} alt="" loading="lazy" />}
+							<Sticker rating={p.rating} reviews={p.reviews} />
+						</div>
+					)}
+				</div>
+			</section>
+		);
+	}
 	const photo = v === "photo" || v === "card";
 	return (
 		<section id="top" class={`hero hero-${v}${long}`}>
@@ -134,5 +172,44 @@ export const css = `
 .hero-split .hero-in{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s8)}
 .hero-split h1{font-size:min(var(--h1),6.4vw)}
 .hero-split .hero-img{aspect-ratio:4/5;max-height:640px}
+}
+/* poster: a field of brand color, the name as the image */
+.hero-poster{background:var(--primary);color:var(--primary-contrast);padding:var(--s7) 0 var(--s8)}
+.hero-poster .hero-copy{max-width:none}
+.hero-poster h1{max-width:none;font-size:min(168px,calc(var(--fit)*var(--poster-k,1)*1vw));line-height:.88;text-transform:uppercase;letter-spacing:max(var(--h-tr),-.02em);overflow-wrap:anywhere}
+.hero-poster .hero-title{font:var(--h-w) clamp(22px,2.6vw,34px)/1.15 var(--font-heading);max-width:22ch;margin-top:var(--s4)}
+.hero-poster .btn-main{background:var(--primary-contrast);color:var(--primary)}
+.hero-poster .btn-ghost{color:var(--primary-contrast)}
+.hero-poster .hero-meta a{color:inherit}
+.hero-pics{position:relative;margin-top:var(--s7)}
+.hero-pic{width:100%;object-fit:cover;border-radius:var(--img-r)}
+.hero-poster .hero-pic{aspect-ratio:4/3;rotate:-2deg;outline:6px solid var(--primary-contrast)}
+.hero-poster .sticker{right:-6px;top:-40px}
+@media (min-width:860px){
+.hero-poster{padding:var(--s8) 0 var(--s9)}
+.hero-poster .hero-in{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:var(--s8);align-items:end}
+.hero-poster h1{grid-column:1/-1}
+.hero-poster .hero-copy{display:contents}
+.hero-poster .hero-kind{grid-column:1/-1}
+.hero-poster .hero-title,.hero-poster .actions,.hero-poster .hero-meta{grid-column:1}
+.hero-poster .hero-pics{grid-column:2;grid-row:3/span 3;margin-top:var(--s6)}
+.hero-poster.hero-nophoto .hero-title{max-width:30ch}
+}
+/* collage: big name on the page, two photos overlapping like prints on a table */
+.hero-collage{padding:var(--s6) 0 var(--s8);background:var(--bg)}
+.hero-collage .hero-in{display:grid;gap:var(--s6)}
+.hero-collage .hero-pics{order:-1;margin:0 0 var(--s4)}
+.hero-collage .hero-pic{aspect-ratio:4/5;max-height:44svh;rotate:2deg;box-shadow:0 30px 60px -30px var(--scrim)}
+.hero-collage.hero-two .hero-pic:first-child{width:78%;margin-left:auto}
+.hero-collage .hero-pic2{position:absolute;left:0;bottom:-24px;width:48%;aspect-ratio:1;rotate:-6deg;outline:8px solid var(--surface)}
+.hero-collage .sticker{left:auto;right:-4px;bottom:-20px}
+.hero-collage.hero-two .sticker{top:-14px;bottom:auto;left:38%}
+.hero-collage h1{font-size:calc(var(--h1)*1.05)}
+@media (min-width:860px){
+.hero-collage{padding:var(--s8) 0 var(--s9)}
+.hero-collage .hero-in{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s8);align-items:center}
+.hero-collage .hero-pics{order:0;margin:0}
+.hero-collage .hero-pic{max-height:720px}
+.hero-collage .hero-pic2{left:-14%;bottom:-48px}
 }
 `;

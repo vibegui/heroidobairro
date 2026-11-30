@@ -8,12 +8,13 @@ import * as Gallery from "./sections/Gallery.tsx";
 import * as Header from "./sections/Header.tsx";
 import * as Hero from "./sections/Hero.tsx";
 import * as LocationHours from "./sections/LocationHours.tsx";
+import * as Marquee from "./sections/Marquee.tsx";
 import * as Reviews from "./sections/Reviews.tsx";
 import * as Services from "./sections/Services.tsx";
 import { shiftL } from "./color.ts";
 import { OPEN_SCRIPT } from "./hours.ts";
 import { FONT_SPECS, fallbackFor, PERSONALITIES, type PersonalityName, SINGLE_WEIGHT } from "./personality.ts";
-import { mapsSearch, PhoneIcon, PinIcon, telLink, WhatsIcon, waLink } from "./ui.tsx";
+import { mapsSearch, PhoneIcon, PinIcon, STICKER_CSS, telLink, WhatsIcon, waLink } from "./ui.tsx";
 
 type Section = { default: (props: any) => unknown; css: string };
 export const SECTIONS: Record<string, Section> = {
@@ -25,6 +26,7 @@ export const SECTIONS: Record<string, Section> = {
 	"site/sections/Reviews.tsx": Reviews,
 	"site/sections/LocationHours.tsx": LocationHours,
 	"site/sections/Cta.tsx": Cta,
+	"site/sections/Marquee.tsx": Marquee,
 	"site/sections/Footer.tsx": Footer,
 	"site/sections/Custom.tsx": Custom,
 };
@@ -244,7 +246,7 @@ ${seo.image ? `<meta property="og:image" content="${esc(seo.image)}">\n${seo.ima
 <script type="application/ld+json">${jsonLd(page, f)}</script>
 <style>
 :root{--primary:${t.primary};--primary-contrast:${t.primaryContrast};--accent:${t.accent};--accent-contrast:${d.accentContrast};--accent-ink:${d.accentInk};--primary-ink:${d.primaryInk};--accent-on-text:${d.accentOnText};--wash:${d.wash};--bg:${t.background};--surface:${t.surface};--text:${t.text};--muted:${t.muted};--radius:${t.radius}px;--space:${SPACING[t.spacing]}px;--font-heading:"${t.fontHeading}",${fallbackFor(t.fontHeading)};--font-body:"${t.fontBody}",system-ui,-apple-system,sans-serif;--h-w:${weight};color-scheme:${dark ? "dark" : "light"}}
-${BASE}${persona ? `:root{${persona.vars}}${persona.css}` : ""}
+${BASE}${STICKER_CSS}${persona ? `:root{${persona.vars}}${persona.css}` : ""}
 ${[...used].map((k) => SECTIONS[k].css).join("")}
 </style>
 </head>

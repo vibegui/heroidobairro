@@ -11,13 +11,14 @@ import { PERSONALITIES, type PersonalityName } from "./personality.ts";
 
 export const VARIANTS: Record<string, string[]> = {
 	Header: ["simple", "centered", "bar"],
-	Hero: ["photo", "split", "card", "centered", "minimal"],
-	Services: ["cards", "list", "icons", "menu"],
+	Hero: ["photo", "split", "card", "centered", "minimal", "poster", "collage"],
+	Services: ["cards", "list", "icons", "menu", "big"],
 	About: ["split", "centered", "highlights"],
-	Gallery: ["mosaic", "grid", "strip"],
-	Reviews: ["cards", "spotlight", "score"],
+	Gallery: ["mosaic", "grid", "strip", "collage"],
+	Reviews: ["cards", "spotlight", "score", "wall"],
 	LocationHours: ["map", "cards", "banner"],
 	Cta: ["band", "card", "split"],
+	Marquee: ["band", "outline", "tape"],
 	Footer: ["dark", "light", "brand"],
 };
 

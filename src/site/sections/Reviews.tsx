@@ -1,4 +1,4 @@
-import { RatingLine, trusted } from "../ui.tsx";
+import { RatingLine, Sticker, trusted } from "../ui.tsx";
 import { isSafeText } from "../safe.ts";
 
 /** @titleBy author */
@@ -25,7 +25,7 @@ export interface Quote {
 
 export interface Props {
 	/** @title Variação */
-	variant?: "cards" | "spotlight" | "score";
+	variant?: "cards" | "spotlight" | "score" | "wall";
 	/** @title Título */
 	title?: string;
 	/** @title Nota no Google */
@@ -73,7 +73,8 @@ const Stars = ({ rating }: { rating: number }) => {
 /**
  * Real quotes lead (generate.ts never invents them). When the rating is good enough to show, it is the
  * anchor of the left column: the number large, five stars, the count as a link. No empty column.
- * cards / score (rating beside a column of quotes) · spotlight (one quote at display size, then the rest).
+ * cards / score (rating beside a column of quotes) · spotlight (one quote at display size, then the rest) ·
+ * wall (the quotes as notes pinned to a wall, different sizes and tilts, the rating as a sticker).
  * A low or thin rating (below 4,0, or under 10 reviews) is left out; with no quotes either, the section doesn't render.
  */
 export default function Reviews({ variant = "cards", title = "Avaliações", rating: raw, reviews, mapsUrl, quotes: all = [] }: Props) {
@@ -148,21 +149,39 @@ export default function Reviews({ variant = "cards", title = "Avaliações", rat
 				</div>
 			</section>
 		);
-	if (variant === "spotlight")
+	if (variant === "wall" && quotes.length >= 3)
+		return (
+			<section id="avaliacoes" class="sec rv rv-v-wall">
+				<div class="wrap">
+					<div class="rv-wall-head">
+						<h2>{title}</h2>
+						<Sticker rating={rating} reviews={reviews} class="rv-sticker" />
+					</div>
+					<ul class="rv-quotes rv-wall">{quotes.slice(0, 6).map(item)}</ul>
+					{!trusted(rating, reviews) && line}
+				</div>
+			</section>
+		);
+	if (variant === "spotlight" || variant === "wall") {
+		// The big one must read at display size: the shortest quote that still says something leads.
+		const lead = [...quotes].sort((a, b) => (a.text.length < 40 ? 1e4 : a.text.length) - (b.text.length < 40 ? 1e4 : b.text.length))[0]!;
+		const rest = quotes.filter((q) => q !== lead);
+		const big = lead.text.length > 260 ? `${lead.text.slice(0, lead.text.lastIndexOf(" ", 240))}…` : lead.text;
 		return (
 			<section id="avaliacoes" class="sec rv rv-v-spotlight">
 				<div class="wrap">
 					<figure class="rv-big">
-						<blockquote>{quotes[0]!.text}</blockquote>
-						{(quotes[0]!.author || quotes[0]!.date) && (
-							<figcaption>{[quotes[0]!.author, quotes[0]!.date].filter(Boolean).join(" · ")}</figcaption>
+						<blockquote class={big.length > 140 ? "rv-big-long" : undefined}>{big}</blockquote>
+						{(lead.author || lead.date) && (
+							<figcaption>{[lead.author, lead.date].filter(Boolean).join(" · ")}</figcaption>
 						)}
 					</figure>
-					{quotes.length > 1 && <ul class="rv-quotes rv-small">{quotes.slice(1, 3).map(item)}</ul>}
+					{rest.length > 0 && <ul class="rv-quotes rv-small">{rest.slice(0, 2).map(item)}</ul>}
 					{line}
 				</div>
 			</section>
 		);
+	}
 	// Without a rating to anchor it, a two-column layout leaves the left half empty: one column instead.
 	if (!rating)
 		return (
@@ -218,8 +237,10 @@ export const css = `
 .rv-two{display:grid;gap:var(--s6)}
 .rv-one{max-width:760px}
 .rv-one h2{margin-bottom:var(--s6)}
-.rv-big{margin:0 0 var(--s7);max-width:30ch}
+.rv-big{margin:0 0 var(--s7)}
+.rv-big blockquote{max-width:24ch}
 .rv-big blockquote{font-size:clamp(28px,4.2vw,52px);line-height:1.15;text-wrap:balance}
+.rv-big blockquote.rv-big-long{max-width:40ch;font-size:clamp(22px,2.8vw,34px);line-height:1.3}
 .rv-small{display:grid;gap:0 var(--s7);margin-bottom:var(--s6)}
 .rv-small li:first-child{border-top:1px solid var(--line);padding-top:var(--s5)}
 .rv-v-spotlight .rv-small blockquote{font-size:clamp(19px,1.8vw,21px)}
@@ -228,4 +249,19 @@ export const css = `
 .rv-head{position:sticky;top:96px}
 .rv-small{grid-template-columns:1fr 1fr}
 }
+.rv-wall-head{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s5);margin-bottom:var(--s6)}
+.rv-wall-head h2{margin:0}
+.rv-wall-head .sticker{position:relative;flex:none;rotate:10deg}
+.rv-wall{columns:1;column-gap:var(--s5)}
+.rv-wall li,.rv-wall li:first-child{break-inside:avoid;margin:0 0 var(--s5);padding:var(--s5);border:var(--card-bd);border-radius:var(--card-r);background:var(--surface);rotate:-.8deg}
+.rv-wall li:nth-child(2n){rotate:.9deg}
+.rv-wall li:nth-child(3n+1){background:var(--primary);color:var(--primary-contrast);border-color:var(--primary)}
+.rv-wall li:nth-child(3n+1) :is(.rv-line,.rv-g,.rv-lm,cite){color:inherit}
+.rv-wall li:nth-child(3n+1) .rv-stars{color:currentColor}
+.rv-wall li:nth-child(3n+1) .rv-av{background:color-mix(in srgb,var(--primary-contrast) 22%,transparent);color:inherit}
+.rv-wall li:nth-child(4n+2) blockquote{font-size:clamp(24px,2.8vw,34px)}
+.rv-wall blockquote{font-size:clamp(19px,1.9vw,22px)}
+.rv-v-wall .rating-line{margin-top:var(--s4)}
+@media (min-width:700px){.rv-wall{columns:2}}
+@media (min-width:1100px){.rv-wall{columns:3}}
 `;
