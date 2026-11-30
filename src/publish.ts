@@ -98,6 +98,6 @@ export function publishedText(r: Published, url: string): string {
 	if (!r.ok && r.reason === "already")
 		return r.until ? `${what} já está publicado até *${dateBR(r.until)}*: ${url}\nA renovação abre 30 dias antes de vencer.` : `${what} já está publicado, sem o selo: ${url}`;
 	if (!r.ok) return `Publicar ${r.kind === "site" ? "o site (1 ano no ar, sem a faixa e aparecendo no Google)" : r.kind === "slides" ? "a apresentação (sem o selo do Herói)" : "o cartão (sem o selo do Herói)"} custa *${r.price} crédito${r.price > 1 ? "s" : ""}*, e o seu saldo não dá.\n\nCompra um pacote (é só pedir, ex.: *comprar 50*) e me manda *publicar* de novo.`;
-	if (r.kind === "site") return `🚀 Publicado! ${url}\n\nSem a faixa "não oficial" e liberado pro Google até *${dateBR(r.until!)}*. Usou ${r.price} créditos. Pra renovar, manda *publicar* nos 30 dias antes de vencer; se não renovar, a faixa volta.`;
+	if (r.kind === "site") return `🚀 Publicado! ${url}\n\nSem a faixa "não oficial" e liberado pro Google até *${dateBR(r.until!)}*. Usou ${r.price} créditos. Pra renovar, manda *publicar* nos 30 dias antes de vencer; se não renovar, a faixa volta.\n\nO dono tem domínio próprio? Me manda *meu domínio é padariadojoao.com.br* (já está incluso).`;
 	return `🚀 Publicado! ${url}\n\n${what} agora está sem o selo do Herói. Usou ${r.price} crédito.`;
 }

@@ -27,6 +27,10 @@ export interface Env {
 	FIRECRAWL_API_KEY?: string;
 	/** Cloudflare GraphQL Analytics (Account Analytics read + Zone Analytics read): the Cloudflare cost in Status. */
 	CF_ANALYTICS_TOKEN?: string;
+	/** Cloudflare for SaaS custom hostnames (src/domains.ts): API token with SSL and Certificates: Edit (+ DNS: Edit for scripts/saas-setup.ts) on the zone. */
+	CF_SAAS_TOKEN?: string;
+	/** The heroidobairro.com.br zone id (wrangler.jsonc var), for the custom hostnames API. */
+	CF_ZONE_ID?: string;
 	/** Generated sites (src/site): sites/<slug>/pages-home.json + index.html. */
 	SITES?: R2Bucket;
 	/** Cloudflare Browser Rendering: the proposal PDF (src/proposal.ts). Without it, just the page. */
@@ -92,6 +96,10 @@ export function ensureSchema(db: D1Database) {
 				// A published site (20 credits) stays official until `until`; then the cron puts the ribbon back.
 				`CREATE TABLE IF NOT EXISTS publications (slug TEXT PRIMARY KEY, contact TEXT NOT NULL, until INTEGER NOT NULL, expired_at INTEGER)`,
 				`CREATE INDEX IF NOT EXISTS publications_until ON publications (expired_at, until)`,
+				// The owner's own domain on a published site (src/domains.ts): Cloudflare custom hostname → slug. One per site.
+				`CREATE TABLE IF NOT EXISTS domains (host TEXT PRIMARY KEY, slug TEXT NOT NULL UNIQUE, contact TEXT NOT NULL, cf_id TEXT NOT NULL, status TEXT NOT NULL, at INTEGER NOT NULL, checked_at INTEGER NOT NULL)`,
+				`CREATE INDEX IF NOT EXISTS domains_contact ON domains (contact, at)`,
+				`CREATE INDEX IF NOT EXISTS domains_pending ON domains (status, checked_at)`,
 				`CREATE TABLE IF NOT EXISTS followups (deal_id INTEGER PRIMARY KEY, at INTEGER NOT NULL)`,
 				// The contact's newest search (src/reply.ts): an older one still running stops sending.
 				`CREATE TABLE IF NOT EXISTS searches (contact TEXT PRIMARY KEY, gen TEXT NOT NULL, at INTEGER NOT NULL)`,
