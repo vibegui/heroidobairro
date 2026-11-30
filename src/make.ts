@@ -102,3 +102,18 @@ export function base64(bytes: Uint8Array): string {
 	for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
 	return btoa(s);
 }
+
+/** The text of what we last made under `slug`, to remake it in another format: the slides' words, or the page's facts. */
+export async function lastWork(env: Env, slug: string): Promise<string | undefined> {
+	const deck = await env.SITES?.get(`sites/${slug}/deck.json`);
+	if (deck) {
+		const d = (await deck.json()) as { title: string; slides: Record<string, unknown>[] };
+		const words = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(words) : v && typeof v === "object" ? Object.entries(v).filter(([k]) => k !== "template").flatMap(([, x]) => words(x)) : []);
+		return [d.title, ...d.slides.map((s) => words(s).join(" · "))].join("\n");
+	}
+	const input = await env.SITES?.get(`sites/${slug}/input.json`);
+	if (input) {
+		const i = (await input.json()) as { name: string; category?: string; info?: string; address?: string; phone?: string; whatsapp?: string };
+		return [i.name, i.category, i.info, i.address, i.whatsapp ?? i.phone].filter(Boolean).join("\n");
+	}
+}
