@@ -6,7 +6,7 @@
 import { balance, creditsCommand, isCreditsCommand, isPackage, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
-import { deckMaterial, lastWork, makeDeck, makeLanding } from "./make.ts";
+import { deckMaterial, lastWork, makeCard, makeDeck, makeLanding } from "./make.ts";
 import { loadNearby, pickedNumber, tapped } from "./pick.ts";
 import { cepIn } from "./places.ts";
 import { isProposalCommand, proposalCommand } from "./proposal.ts";
@@ -21,7 +21,7 @@ import { siteBase, slugify } from "./site/generate.ts";
 export const ROUTER_MODEL = "anthropic/claude-haiku-5.5";
 export const ROUTER_TIMEOUT_MS = 4000;
 
-const ACTIONS = ["choose_version", "make_site", "kit", "proposal", "buy", "balance", "search_name", "search_nearby_again", "objection", "closed", "lost", "edit_site", "undo_site", "unlock_edits", "make_deck", "make_landing", "convert", "publish", "hero_panel", "chat"] as const;
+const ACTIONS = ["choose_version", "make_site", "kit", "proposal", "buy", "balance", "search_name", "search_nearby_again", "objection", "closed", "lost", "edit_site", "undo_site", "unlock_edits", "make_deck", "make_landing", "convert", "publish", "hero_panel", "make_card", "chat"] as const;
 export interface Intent {
 	action: (typeof ACTIONS)[number];
 	business_index?: number;
@@ -55,6 +55,7 @@ Ações:
 - make_landing: quer uma PÁGINA / landing / site simples que NÃO é de um comércio do Google (um evento, um serviço próprio, um projeto, um curso, uma campanha: "faz uma landing pro meu curso de violão"). query = o nome do que vai na página; feedback = a descrição, com as palavras dele (tudo que ele contou: o que é, preço, contato, data).
 - convert: quer o ÚLTIMO trabalho que a gente fez (ver "Último site feito") em OUTRO formato, sem contar assunto novo ("ficou legal mas eu queria um one-pager, não slide", "transforma isso num site", "faz em slides"). format = "landing" (página, one-pager, site) ou "deck" (slides, apresentação). NUNCA use make_landing/make_deck pra isso: a mensagem é um pedido sobre o último trabalho, não o conteúdo da página.
 - Reclamação, elogio ou comentário sobre o que a gente fez ("ficou cortado", "gostei", "tá estranho") NÃO é make_landing nem make_deck: é edit_site se pede mudança, senão chat.
+- make_card: quer um CARTÃO (de Natal, de aniversário, de Dia das Mães, um convite, um cartão-presente de uma loja pros clientes, "cartão holográfico"), pra ele mesmo mandar pra alguém ("faz um cartão de natal pra minha mãe", "cartão de natal pros clientes da padaria"). feedback = o pedido inteiro, com as palavras dele (ocasião, pra quem, de quem, o que escrever, data, valor).
 - publish: pergunta como publicar / colocar no ar / deixar oficial / tirar a faixa "não oficial" / o que fazer depois que o dono aceitou.
 - hero_panel: quer ver o painel/área dele: os sites que já fez, as propostas, as vendas, o histórico ("quais sites eu já fiz?", "cadê minhas propostas", "quanto já vendi").
 - chat: qualquer outra coisa (oi, dúvidas, endereço, bairro, CEP, localização, conversa).
@@ -191,6 +192,8 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 				? makeDeck(env, { text: material, ask: text }, send, who)
 				: makeLanding(env, { name: deal.business, description: material }, send, who);
 		}
+		case "make_card":
+			return makeCard(env, [intent.feedback?.trim(), text].filter((v, i, a) => v && a.indexOf(v) === i).join("\n"), send, who);
 		case "hero_panel":
 			return say(panelText(await panelLink(env, who.contact, who.origin)));
 		default:
