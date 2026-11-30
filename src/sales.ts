@@ -6,7 +6,10 @@ import type { Env } from "./db.ts";
 import { complete } from "./llm.ts";
 import { loadNearby } from "./pick.ts";
 import type { Business } from "./places.ts";
-import { EDITS_PER_CREDIT, FREE_EDITS, makeOfficial } from "./site/edit.ts";
+import { EDITS_PER_CREDIT, FREE_EDITS } from "./site/edit.ts";
+
+/** Credits to take the ribbon/selo off (publish.ts does it). Draft = 1 credit, when it is made. */
+export const PUBLISH_PRICE = { site: 20, slides: 1, card: 1 } as const;
 
 export type Status = "site_pronto" | "abordado" | "objecao" | "fechado" | "perdido";
 export type SalesBusiness = Partial<Business> & { name: string };
@@ -184,7 +187,7 @@ async function move(db: D1Database, deal: Deal, to: Status, opts: { price?: numb
 
 // ---- WhatsApp
 
-export type Command = { kind: "kit" } | { kind: "said"; text: string } | { kind: "closed"; price?: number } | { kind: "lost" } | { kind: "publish" };
+export type Command = { kind: "kit" } | { kind: "said"; text: string } | { kind: "closed"; price?: number } | { kind: "lost" } | { kind: "publish" } | { kind: "publish_now" };
 
 /** "como publico?", "como coloco no ar", "tirar a faixa", "como deixo oficial": the AFTER_SALE answer. */
 const PUBLISH = /\b(como|quero|posso|da pra|pra) .*\b(publico|publicar|publica|coloco no ar|colocar no ar|por no ar|boto no ar|deixo oficial|deixar oficial|oficializar|tiro a faixa|tirar a faixa)\b|^(tira|tirar) (a|essa) faixa/;
@@ -199,6 +202,7 @@ export function parseCommand(text: string): Command | undefined {
 	const closed = /^fechei(?: (?:por|em|a))?(?: ?r\$)? ?(\d{1,5}(?:[.,]\d{1,2})?)?(?: reais)?!*$/.exec(t);
 	if (closed) return { kind: "closed", price: closed[1] ? Math.round(Number(closed[1].replace(",", "."))) : undefined };
 	if (/^perdi( (o negocio|a venda|ele|essa))?!*$/.test(t)) return { kind: "lost" };
+	if (/^(publicar|publica|publique)( (o |a )?(site|slides?|apresentacao|cartao|agora|ja))?!*$/.test(t)) return { kind: "publish_now" };
 	if (t.length < 100 && PUBLISH.test(t)) return { kind: "publish" };
 }
 
@@ -211,7 +215,7 @@ const siteUrl = (d: Deal) => `https://${d.slug}.heroidobairro.com.br`;
  * publicar" and "quando o pagamento for confirmado sai a faixa"; both false. Change it here only.
  */
 export const AFTER_SALE = {
-	official: `Como deixar o site oficial: o dono diz sim → ele paga o Pix na *sua* chave (o Herói do Bairro não recebe nem vê esse dinheiro, então não existe "confirmação de pagamento" do nosso lado) → você me manda *fechei <valor>* (ex.: fechei 300) → na hora eu tiro a faixa "não oficial" e o site passa a poder aparecer no Google.`,
+	official: `Como publicar: você me manda *publicar* e eu tiro a faixa "não oficial" (ou o selo do Herói). O site custa ${PUBLISH_PRICE.site} créditos e fica 1 ano no ar, oficial e aparecendo no Google; depois de 1 ano, se não renovar (é só mandar *publicar* de novo no último mês), a faixa volta. Slides e cartões custam ${PUBLISH_PRICE.slides} crédito, sem prazo. Vendeu o site pra um comércio? O dono paga o Pix na *sua* chave (o Herói do Bairro não recebe nem vê esse dinheiro) e você me manda *fechei <valor>* (ex.: fechei 300): eu registro a venda e publico na hora, pelos mesmos ${PUBLISH_PRICE.site} créditos.`,
 	domain: (slug = "nomedaloja") => `Domínio: por enquanto o site fica em ${slug}.heroidobairro.com.br; domínio próprio está chegando.`,
 	edits: `Quem edita: você, por aqui no chat ("muda o horário", "troca a foto", "desfaz"). O dono pede pra você. ${FREE_EDITS} ajustes inclusos por site; depois, 1 crédito libera mais ${EDITS_PER_CREDIT}.`,
 	hosting: `Manutenção: o site fica hospedado com a gente e hoje não tem mensalidade. Se quiser, combine com o dono um valor mensal pelos ajustes que você faz.`,
@@ -220,11 +224,14 @@ export const AFTER_SALE = {
 };
 
 /** The FAQ the agent answers from (reply.ts SYSTEM) and "como publico?" gets verbatim. */
+/** The answer to "como publico?" / "quanto custa publicar?": the price and the domain, nothing else. */
+export const PUBLISH_ANSWER = `${AFTER_SALE.official}\n\n${AFTER_SALE.domain()}`;
+
 export const AFTER_SALE_FAQ = [AFTER_SALE.official, AFTER_SALE.domain(), AFTER_SALE.edits, AFTER_SALE.hosting, AFTER_SALE.bigger].map((l) => `- ${l}`).join("\n");
 
 export const DELIVERY = (price?: number | null, official?: boolean, slug?: string) => `*Checklist de entrega* ✅
 1. Confirma o Pix${price ? ` de R$ ${price}` : ""} na *sua* chave antes de entregar (a gente não vê esse pagamento).
-2. ${official ? `Faixa: tirei a faixa "não oficial", o site agora é oficial e pode aparecer no Google.` : `Faixa: não consegui tirar a faixa agora; me manda *fechei* de novo daqui a pouco.`}
+2. ${official ? `Faixa: tirei a faixa "não oficial", o site agora é oficial e pode aparecer no Google por 1 ano.` : `Faixa: ainda não tirei a faixa. Quando tiver ${PUBLISH_PRICE.site} créditos, me manda *publicar*.`}
 3. ${AFTER_SALE.google}
 4. ${AFTER_SALE.domain(slug)}
 5. ${AFTER_SALE.edits}
@@ -234,9 +241,12 @@ export const DELIVERY = (price?: number | null, official?: boolean, slug?: strin
 export async function salesCommand(env: Env, contact: string, text: string): Promise<string | null> {
 	const cmd = parseCommand(text);
 	if (!cmd) return null;
-	if (cmd.kind === "publish") return AFTER_SALE_FAQ;
+	if (cmd.kind === "publish") return PUBLISH_ANSWER;
+	// Lazy: publish.ts → site/deck, site/holo → … → sales.ts is an import cycle.
+	const { publishedText, publishWork } = await import("./publish.ts");
 	const deal = await latestDeal(env.DB, contact);
-	if (!deal) return NO_DEAL;
+	if (!deal) return cmd.kind === "publish_now" ? "Você ainda não tem nada pra publicar 🙂 Me pede um site, uma apresentação ou um cartão primeiro." : NO_DEAL;
+	if (cmd.kind === "publish_now") return publishedText(await publishWork(env, contact, deal.slug), siteUrl(deal));
 	const b: SalesBusiness = deal.data ? JSON.parse(deal.data) : { name: deal.business };
 
 	if (cmd.kind === "kit") {
@@ -255,14 +265,13 @@ export async function salesCommand(env: Env, contact: string, text: string): Pro
 	if (cmd.kind === "closed") {
 		const price = cmd.price && cmd.price > 0 ? cmd.price : (deal.price ?? undefined);
 		await move(env.DB, deal, "fechado", { price, note: `fechado${price ? ` por R$ ${price}` : ""}` });
-		// "fechei" IS the publish step: the ribbon and the noindex go away now (see AFTER_SALE.official).
-		const official = env.SITES
-			? await makeOfficial(env, deal.slug).then(
-					() => true,
-					(err) => (console.error("make official failed", { slug: deal.slug, err: String(err) }), false),
-				)
-			: false;
-		return `🎉🦸 *Fechou ${deal.business}${price ? ` por R$ ${price}` : ""}!* Você é o herói do bairro.${official ? `\n\nO site já é oficial: ${siteUrl(deal)}` : ""}\n\n${DELIVERY(price, official, deal.slug)}`;
+		// "fechei" publishes too, paid like "publicar" (see AFTER_SALE.official). Short of credits: closed, still a preview.
+		const pub = env.SITES
+			? await publishWork(env, contact, deal.slug).catch((err) => (console.error("publish on fechei failed", { slug: deal.slug, err: String(err) }), undefined))
+			: undefined;
+		const official = !!pub && (pub.ok || pub.reason === "already");
+		const short = pub && !pub.ok && pub.reason === "credits" ? `\n\n⚠️ Pra tirar a faixa e publicar por 1 ano são ${PUBLISH_PRICE.site} créditos, e o seu saldo não dá. Compra um pacote (ex.: *comprar 50*) e me manda *publicar*.` : "";
+		return `🎉🦸 *Fechou ${deal.business}${price ? ` por R$ ${price}` : ""}!* Você é o herói do bairro.${official ? `\n\nO site já é oficial: ${siteUrl(deal)}` : short}\n\n${DELIVERY(price, official, deal.slug)}`;
 	}
 
 	// lost: the next business from the last list that has no deal yet

@@ -12,7 +12,7 @@ import { cepIn } from "./places.ts";
 import { isProposalCommand, proposalCommand } from "./proposal.ts";
 import { asksVersion, CHOOSE_FIRST, pendingChoice, versionPicked } from "./choice.ts";
 import { chooseVersion, coordinates, IS_IT, PICK_ONE, reply, type Send, type Who } from "./reply.ts";
-import { AFTER_SALE_FAQ, type Deal, latestDeal, listDeals, parseCommand, salesCommand } from "./sales.ts";
+import { type Deal, PUBLISH_ANSWER, latestDeal, listDeals, parseCommand, salesCommand } from "./sales.ts";
 import { isPanelCommand, panelLink, panelText } from "./hero.ts";
 import { editSite, editsLeft, unlockEdits, undoSite, useEdit } from "./site/edit.ts";
 import { siteBase, slugify } from "./site/generate.ts";
@@ -154,7 +154,7 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 		case "lost":
 			return say(await salesCommand(env, who.contact, "perdi"));
 		case "publish":
-			return say(AFTER_SALE_FAQ);
+			return say(PUBLISH_ANSWER);
 		case "proposal":
 			return proposalCommand(env, who.contact, "proposta", send, { origin: who.origin });
 		case "buy":

@@ -153,6 +153,16 @@ export async function makeOfficial(env: Env, slug: string): Promise<boolean> {
 	return true;
 }
 
+/** The paid year ran out: the ribbon and the noindex come back. False when it was a preview already. */
+export async function makePreview(env: Env, slug: string): Promise<boolean> {
+	if (!env.SITES) throw new Error("R2 binding SITES missing");
+	const page = await readJson<Page>(env, siteKey(slug, "pages-home.json"));
+	if (!page) throw new Error(`site ${slug} not found`);
+	if (page.seo.noIndexing) return false;
+	await publish(env, slug, { ...page, seo: { ...page.seo, noIndexing: true } }, "expired");
+	return true;
+}
+
 /** Restores the version before the last edit. False when there is nothing to undo. */
 export async function undoSite(env: Env, slug: string): Promise<boolean> {
 	if (!env.SITES) throw new Error("R2 binding SITES missing");

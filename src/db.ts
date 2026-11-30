@@ -89,6 +89,9 @@ export function ensureSchema(db: D1Database) {
 				`CREATE TABLE IF NOT EXISTS brands (key TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)`,
 				// The raw WhatsApp id each contact last wrote from (tyxter.contactKey/sendTo): the key adds the BR 9th digit.
 				// The ~20h "mostrou pro dono?" nudge (src/followup.ts): one per deal, ever.
+				// A published site (20 credits) stays official until `until`; then the cron puts the ribbon back.
+				`CREATE TABLE IF NOT EXISTS publications (slug TEXT PRIMARY KEY, contact TEXT NOT NULL, until INTEGER NOT NULL, expired_at INTEGER)`,
+				`CREATE INDEX IF NOT EXISTS publications_until ON publications (expired_at, until)`,
 				`CREATE TABLE IF NOT EXISTS followups (deal_id INTEGER PRIMARY KEY, at INTEGER NOT NULL)`,
 				// The contact's newest search (src/reply.ts): an older one still running stops sending.
 				`CREATE TABLE IF NOT EXISTS searches (contact TEXT PRIMARY KEY, gen TEXT NOT NULL, at INTEGER NOT NULL)`,
