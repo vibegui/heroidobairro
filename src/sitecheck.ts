@@ -228,3 +228,39 @@ export function siteContent(s: Scrape, check: Pick<SiteCheck, "checks"> = scoreS
 		...(siteWhatsapp(s) && { whatsapp: siteWhatsapp(s) }),
 	};
 }
+
+/**
+ * A plain fetch of a simple page (a link-in-bio like keepo.bio or linktr.ee renders on the server) as a
+ * Scrape, no Firecrawl: free and ~1s, where Firecrawl's browser timed out. Text with block tags as line breaks,
+ * <img> as markdown images (so sitePhotos finds them), the hrefs as links. Undefined on any failure.
+ */
+export async function fetchScrape(url: string): Promise<Scrape | undefined> {
+	try {
+		const res = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(6_000), headers: { "user-agent": "Mozilla/5.0 (compatible; HeroiDoBairro/1.0; +https://heroidobairro.com.br)" } });
+		if (!/text\/html/.test(res.headers.get("content-type") ?? "")) return;
+		const html = (await res.text()).slice(0, 300_000);
+		const decode = (s: string) => s.replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+		const markdown = decode(
+			html
+				.replace(/<(script|style|noscript|svg|head)\b[\s\S]*?<\/\1>/gi, "")
+				.replace(/<img\b[^>]*\bsrc=["'](https:\/\/[^"']+)["'][^>]*>/gi, "\n![]($1)\n")
+				.replace(/<\/?(p|div|h[1-6]|li|br|section|header|footer|a|button)\b[^>]*>/gi, "\n")
+				.replace(/<[^>]+>/g, " "),
+		)
+			.normalize("NFKC") // 𝐓𝐑𝐄𝐈𝐍𝐎 (Instagram-style bold letters) → TREINO
+			.split("\n")
+			.map((l) => l.replace(/\s+/g, " ").trim())
+			.filter(Boolean)
+			.join("\n");
+		return {
+			url: res.url || url,
+			status: res.status,
+			markdown: markdown.slice(0, 60_000),
+			html,
+			links: [...html.matchAll(/href=["'](https?:\/\/[^"']+)["']/gi)].map((m) => decode(m[1]!)).slice(0, 300),
+			title: decode(/<title[^>]*>([^<]{1,120})/i.exec(html)?.[1] ?? "").trim() || undefined,
+		};
+	} catch {
+		return;
+	}
+}

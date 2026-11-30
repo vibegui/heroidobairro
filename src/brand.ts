@@ -68,7 +68,7 @@ export async function saveBrand(env: Env, b: Business, ig?: Instagram, site?: Si
 		const [{ palette, logoLooksLikeLogo }, logo, ...posts] = await Promise.all([
 			readBrand({ logo: ig?.photo, facade, posts: ig?.postImages }),
 			putImage(env, key, "logo", ig?.photo),
-			...(ig?.postImages ?? []).slice(0, 2).map((p, i) => putImage(env, key, `post-${i}`, p)),
+			...(ig?.postImages ?? []).slice(0, 8).map((p, i) => putImage(env, key, `post-${i}`, p)), // the raio-x reads 2, a landing from the profile 8
 		]);
 		const brand: Brand = {
 			handle: ig?.handle,
@@ -144,7 +144,7 @@ export async function withBrand(env: Env, b: Business, input: SiteInput): Promis
 	return { ...input, ...(colors.length && { brandColors: colors }), ...dropUndefined(contentInput(content)) };
 }
 
-async function currentContent(env: Env, url: string): Promise<SiteContent | undefined> {
+export async function currentContent(env: Env, url: string): Promise<SiteContent | undefined> {
 	const scrape = await scrapeSite(env, url).catch(() => undefined);
 	return scrape && siteContent(scrape);
 }

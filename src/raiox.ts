@@ -93,16 +93,21 @@ export interface InstagramProfile {
 	photo?: string; // profile picture, usually the logo (data: URL once downloaded)
 	postImages?: string[]; // covers of the 2 newest posts (data: URLs once downloaded)
 	bio?: string; // the profile's biography (for the site's copy)
+	// For a landing made from the profile (src/make.ts): who it is and what the posts say.
+	fullName?: string;
+	category?: string; // businessCategoryName ("Personal Trainer"), business accounts only
+	externalUrl?: string; // the link in bio (often a link-in-bio page that lists the services)
+	captions?: string[]; // newest first
 }
 
 const DAY = 86_400_000;
 
 /** One item of the actor's dataset → our profile. Undefined for "not found" items and the like. */
-export function fromApify(item: any, now = Date.now()): InstagramProfile | undefined {
+export function fromApify(item: any, now = Date.now(), maxImages = 2): InstagramProfile | undefined {
 	if (!item || typeof item.username !== "string" || item.error) return;
 	const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 	const latest = (Array.isArray(item.latestPosts) ? item.latestPosts : [])
-		.map((p: any) => ({ at: Date.parse(p?.timestamp), img: typeof p?.displayUrl === "string" ? p.displayUrl : undefined }))
+		.map((p: any) => ({ at: Date.parse(p?.timestamp), img: typeof p?.displayUrl === "string" ? p.displayUrl : undefined, caption: typeof p?.caption === "string" ? p.caption.trim().slice(0, 400) : "" }))
 		.filter((p: { at: number }) => Number.isFinite(p.at))
 		.sort((a: { at: number }, b: { at: number }) => b.at - a.at); // pinned posts come first in the feed, not newest
 	const pic = item.profilePicUrlHD || item.profilePicUrl;
@@ -113,8 +118,12 @@ export function fromApify(item: any, now = Date.now()): InstagramProfile | undef
 		lastPostDays: latest.length ? Math.max(0, Math.floor((now - latest[0].at) / DAY)) : undefined,
 		postsLast30d: latest.length ? latest.filter((p: { at: number }) => now - p.at <= 30 * DAY).length : undefined,
 		photo: typeof pic === "string" ? pic : undefined,
-		postImages: latest.flatMap((p: { img?: string }) => (p.img ? [p.img] : [])).slice(0, 2),
+		postImages: latest.flatMap((p: { img?: string }) => (p.img ? [p.img] : [])).slice(0, maxImages),
 		...(typeof item.biography === "string" && item.biography.trim() && { bio: item.biography.trim().slice(0, 300) }),
+		...(typeof item.fullName === "string" && item.fullName.trim() && { fullName: item.fullName.trim().slice(0, 80) }),
+		...(typeof item.businessCategoryName === "string" && item.businessCategoryName.trim() && { category: item.businessCategoryName.trim() }),
+		...(typeof item.externalUrl === "string" && /^https?:\/\//.test(item.externalUrl) && { externalUrl: item.externalUrl }),
+		...(latest.some((p: { caption: string }) => p.caption) && { captions: latest.map((p: { caption: string }) => p.caption).filter(Boolean).slice(0, 8) }),
 	};
 }
 
@@ -125,7 +134,7 @@ const APIFY_ACTOR = "apify~instagram-profile-scraper"; // ~US$ 0,0026 per profil
  * has to fetch a URL it might not reach (that would fail the whole raio-x). Best effort:
  * undefined without a token, on a missing profile, a timeout or any failure.
  */
-export async function instagramProfile(env: Env, handle: string): Promise<InstagramProfile | undefined> {
+export async function instagramProfile(env: Env, handle: string, maxImages = 2): Promise<InstagramProfile | undefined> {
 	if (!env.APIFY_API_TOKEN) return;
 	try {
 		const res = await fetch(`https://api.apify.com/v2/acts/${APIFY_ACTOR}/run-sync-get-dataset-items?timeout=20&maxTotalChargeUsd=0.01`, {
@@ -137,7 +146,7 @@ export async function instagramProfile(env: Env, handle: string): Promise<Instag
 		if (!res.ok) throw new Error(`apify ${res.status}`);
 		await trackCall(env, "apify.instagram"); // run-sync returns only the items, not the run's usageTotalUsd
 		const items = await res.json();
-		const profile = fromApify(Array.isArray(items) ? items[0] : undefined);
+		const profile = fromApify(Array.isArray(items) ? items[0] : undefined, Date.now(), maxImages);
 		if (!profile) return;
 		const [photo, ...posts] = await Promise.all([profile.photo, ...(profile.postImages ?? [])].map((u) => (u ? dataUrl(u) : undefined)));
 		return { ...profile, photo, postImages: posts.filter((u): u is string => !!u) };
