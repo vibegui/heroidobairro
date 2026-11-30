@@ -237,6 +237,7 @@ export function inboundText(content: any): string {
 		case "text":
 			return content.text?.body ?? "";
 		case "media":
+			if (content.media?.kind === "document") return `[documento: ${content.media.filename ?? "arquivo"}]${content.media.caption?.trim() ? ` ${content.media.caption.trim()}` : ""}`;
 			return content.media?.caption?.trim() || `[${content.media?.voice ? "voice" : (content.media?.kind ?? "media")}]`;
 		case "interactive": {
 			const i = content.interactive;
@@ -276,4 +277,33 @@ export async function verifySignature(
 	const bytes = new Uint8Array(hex.match(/../g)!.map((b) => parseInt(b, 16)));
 	// crypto.subtle.verify compares in constant time.
 	return crypto.subtle.verify("HMAC", key, bytes, new TextEncoder().encode(`${ts}.${rawBody}`));
+}
+
+/**
+ * Bytes of an inbound attachment (webhook `content.media`): Tyxter mints a 5-minute signed URL
+ * (`GET /v1/media/{asset_id}/download-url`, or the path it gives in `media.download.path`), then the
+ * bytes come from that URL with no API key. Throws past `maxBytes`.
+ */
+export async function downloadMedia(
+	env: { TYXTER_API_KEY?: string; TYXTER_API_BASE_URL?: string },
+	media: any,
+	maxBytes: number,
+): Promise<{ bytes: Uint8Array; mime: string }> {
+	const asset = media?.asset_id ?? media?.id;
+	const path = typeof media?.download?.path === "string" ? media.download.path : asset ? `/v1/media/${encodeURIComponent(asset)}/download-url` : undefined;
+	if (!path) throw new Error(`media: no asset id (keys: ${Object.keys(media ?? {}).join(",")})`);
+	const minted = await tyxter<{ download_url?: string; url?: string; method?: string }>(env, "GET", path);
+	const url = minted.download_url ?? minted.url;
+	if (!url) throw new Error("media: no download_url");
+	const res = await fetch(url, { method: minted.method ?? "GET", signal: AbortSignal.timeout(20_000) });
+	if (!res.ok) throw new Error(`media download ${res.status}`);
+	if (Number(res.headers.get("content-length") ?? 0) > maxBytes) throw new Error("media too large");
+	const bytes = new Uint8Array(await res.arrayBuffer());
+	if (bytes.length > maxBytes) throw new Error("media too large");
+	return { bytes, mime: res.headers.get("content-type") ?? media?.mime_type ?? "" };
+}
+
+/** An inbound document (PDF, doc…): the webhook's `content.media` when it is one. */
+export function inboundDocument(content: any): any | undefined {
+	return content?.type === "media" && content.media?.kind === "document" ? content.media : undefined;
 }

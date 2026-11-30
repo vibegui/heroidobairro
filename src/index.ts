@@ -4,6 +4,7 @@ import { creditsCommand, grantPromo, notify, onPaymentPaid, reconcilePending } f
 import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage, setName } from "./db.ts";
 import { dev } from "./dev.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
+import { makeDeckFromDocument } from "./make.ts";
 import { handleMcp } from "./mcp.ts";
 import { proposalCommand, proposalKey } from "./proposal.ts";
 import { salesCommand } from "./sales.ts";
@@ -12,7 +13,7 @@ import { asText, type Outbound, reply, type Send } from "./reply.ts";
 import { RESERVED, SITE_DOMAIN, siteKey } from "./site/generate.ts";
 import { lab } from "./site/lab.ts";
 import { ogKey, publishOg } from "./site/og.ts";
-import { inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
+import { inboundDocument, inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -228,7 +229,8 @@ app.post("/tyxter/webhook", async (c) => {
 	await saveMessage(c.env.DB, contact, "in", text, name);
 	await grantPromo(c.env, contact); // once per contact (insert-or-ignore)
 
-	await enqueue(c.env, c.executionCtx, { kind: "text", contact, messageId: data.message_id, text });
+	const doc = inboundDocument(data.content); // a PDF → slides (src/make.ts)
+	await enqueue(c.env, c.executionCtx, { kind: "text", contact, messageId: data.message_id, text, ...(doc && { doc }) });
 	return c.text("ok");
 });
 
@@ -238,7 +240,7 @@ app.post("/tyxter/webhook", async (c) => {
  * a consumer has 15 min. Without the binding (tests, a queue that failed to take it), waitUntil.
  */
 export type Job =
-	| { kind: "text"; contact: string; messageId: string; text: string }
+	| { kind: "text"; contact: string; messageId: string; text: string; doc?: unknown }
 	| { kind: "location"; contact: string; messageId: string; name?: string; data: unknown };
 
 async function enqueue(env: Env, ctx: { waitUntil(p: Promise<unknown>): void }, job: Job) {
@@ -262,6 +264,11 @@ async function work(env: Env, job: Job) {
 			return await respond(env, job.contact, text, job.messageId);
 		}
 		const { contact, text } = job;
+		if (job.doc) {
+			const caption = (job.doc as { caption?: string }).caption?.trim() || undefined;
+			await makeDeckFromDocument(env, job.doc, caption, outbox(env, contact).send, { contact, charge: true });
+			return await markRead(env, job.messageId).catch(() => {});
+		}
 		// Natural language first ("compra 10 créditos pra mim", "faz o 2 também"): src/router.ts. False = the keyword flow below.
 		const routedOut = outbox(env, contact);
 		if (await routed(env, text, await getConversation(env.DB, contact, 30), routedOut.send, { contact, charge: true })) {

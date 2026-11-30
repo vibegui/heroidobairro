@@ -6,6 +6,7 @@
 import { balance, creditsCommand, isCreditsCommand, isPackage, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
+import { deckMaterial, makeDeck, makeLanding } from "./make.ts";
 import { loadNearby, pickedNumber, tapped } from "./pick.ts";
 import { cepIn } from "./places.ts";
 import { isProposalCommand, proposalCommand } from "./proposal.ts";
@@ -18,7 +19,7 @@ import { siteBase, slugify } from "./site/generate.ts";
 export const ROUTER_MODEL = "anthropic/claude-haiku-5.5";
 export const ROUTER_TIMEOUT_MS = 4000;
 
-const ACTIONS = ["make_site", "kit", "proposal", "buy", "balance", "search_name", "search_nearby_again", "objection", "closed", "lost", "edit_site", "undo_site", "unlock_edits", "chat"] as const;
+const ACTIONS = ["make_site", "kit", "proposal", "buy", "balance", "search_name", "search_nearby_again", "objection", "closed", "lost", "edit_site", "undo_site", "unlock_edits", "make_deck", "make_landing", "chat"] as const;
 export interface Intent {
 	action: (typeof ACTIONS)[number];
 	business_index?: number;
@@ -46,6 +47,8 @@ Ações:
 - edit_site: quer MUDAR o site que a gente já fez (cor, texto, título, tirar/pôr seção, cardápio, "tá difícil de ler", "deixa mais moderno"). feedback = o pedido, com as palavras dele. query = o nome do negócio só se ele disse qual.
 - unlock_edits: aceita usar 1 crédito pra liberar mais edições do site (responde que sim à nossa oferta).
 - undo_site: quer desfazer a última mudança no site ("desfaz", "volta como tava").
+- make_deck: quer uma APRESENTAÇÃO / slides / slideshow / pitch de um assunto ou de um texto que mandou ("faz uns slides disso", "transforma isso numa apresentação"). query = o título se disse; feedback = o pedido, com as palavras dele.
+- make_landing: quer uma PÁGINA / landing / site simples que NÃO é de um comércio do Google (um evento, um serviço próprio, um projeto, um curso, uma campanha: "faz uma landing pro meu curso de violão"). query = o nome do que vai na página; feedback = a descrição, com as palavras dele (tudo que ele contou: o que é, preço, contato, data).
 - chat: qualquer outra coisa (oi, dúvidas, endereço, bairro, CEP, localização, conversa).
 Na dúvida, chat.`;
 
@@ -147,6 +150,12 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 			if (!site) return say("Ainda não fiz nenhum site pra você. Me manda sua localização que eu te mostro uns negócios aqui perto.");
 			if (intent.action === "unlock_edits") return unlock(env, site, history, send, who);
 			return siteEdit(env, site, intent.action === "undo_site" ? null : intent.feedback?.trim() || text, send, who);
+		}
+		case "make_deck":
+			return makeDeck(env, { text: deckMaterial(text, history), ask: intent.feedback?.trim() || undefined }, send, who);
+		case "make_landing": {
+			const description = intent.feedback?.trim() || text;
+			return makeLanding(env, { name: intent.query?.trim() || description.split(/[.,\n]/)[0].slice(0, 60), description }, send, who);
 		}
 		default:
 			return false; // chat: reply() as today
