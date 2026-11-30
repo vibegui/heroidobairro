@@ -91,13 +91,13 @@ a.item:hover,button.item:hover{background:var(--soft)}
 .drop.ok{background:color-mix(in srgb,var(--ok) 10%,var(--panel));border-color:color-mix(in srgb,var(--ok) 35%,transparent)}.drop.ok b{background:var(--ok)}
 .fn{padding:10px 14px}
 .fn-charts{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
-.fn-row{display:grid;grid-template-columns:minmax(140px,1fr) 2.6fr 92px;align-items:center;gap:12px;padding:3px 0;border-radius:10px}
+.fn-row{display:grid;grid-template-columns:minmax(140px,1fr) 2.6fr 110px;align-items:center;gap:12px;padding:3px 0;border-radius:10px}
 .fn-row.hot .fn-label{color:var(--bad);font-weight:600}
 .fn-label{font-size:13px;line-height:1.25}
 .fn-track{display:flex;justify-content:center}
 .fn-bar{height:30px;border-radius:8px;transition:width .4s ease}
-.fn-n{text-align:right;font-size:20px;letter-spacing:-.02em}.fn-n span{display:block;font-size:11px;color:var(--muted);font-weight:400;letter-spacing:0}
-.fn-gap{display:grid;grid-template-columns:minmax(140px,1fr) 2.6fr 92px;gap:12px;font-size:11px;color:var(--muted);line-height:1}
+.fn-n{text-align:right;font-size:20px;letter-spacing:-.02em}.fn-n span{display:block;white-space:normal;font-size:11px;color:var(--muted);font-weight:400;letter-spacing:0}
+.fn-gap{display:grid;grid-template-columns:minmax(140px,1fr) 2.6fr 110px;gap:12px;font-size:11px;color:var(--muted);line-height:1}
 .fn-gap span{grid-column:2;text-align:center;padding:2px 0}
 .fn-gap.bad span{color:var(--bad);font-weight:700}
 .fn-gap.bad span::before{content:"";display:block;margin:0 auto 2px;width:2px;height:8px;background:var(--bad)}
@@ -246,7 +246,7 @@ async function loadFunnel() {
   const toggle = h("div", "range", ...["24h", "7d", "30d", "tudo"].map((p) => { const b = el("button", "", p); b.setAttribute("aria-pressed", String(p === period)); b.onclick = () => { period = p; show("funil", true); }; return b; }));
   const series = (s) => ({ start: f.chart.start, step: f.chart.step, buckets: s, total: s.reduce((a, b) => a + b, 0) });
   const L = f.landing, sv = f.side.siteViews, pv = f.side.proposalViews, cb = f.side.creditsBought;
-  $("funil").replaceChildren(
+  $("funil").replaceChildren(...[
     toggle,
     h("div", "kpis", kpi(top, "pessoas começaram"), kpi(site, "receberam o site"), kpi(closed, "fecharam"), kpi(top ? pct(closed / top) : "—", "da 1ª mensagem à venda")),
     f.drop ? h("div", "drop", el("b", "", "!"), el("span", "", f.drop.text)) : top ? h("div", "drop ok", el("b", "", "✓"), el("span", "", "Ninguém ficou pelo caminho nesse período.")) : null,
@@ -261,7 +261,7 @@ async function loadFunnel() {
     h("div", "kpis", kpi(f.side.lost, "negócios perdidos"), kpi(cb.payments ? brl(cb.cents) : "—", cb.payments + " compra" + (cb.payments === 1 ? "" : "s") + " de créditos"),
       kpi(sv.views, "visitas aos sites (" + sv.slugs + " sites)"), kpi(pv.views, "aberturas de proposta (" + pv.slugs + ")")),
     el("p", "muted", "Cada pessoa conta em todas as etapas até a mais longe que chegou. “no período”: quem fez a etapa no período, mesmo tendo começado antes. Etapas do WhatsApp vêm dos eventos e, pro histórico, das mensagens, créditos e negócios. Robôs e tráfego de teste (utm_source=test) ficam de fora."),
-  );
+  ].filter(Boolean));
 }
 
 // Sites
