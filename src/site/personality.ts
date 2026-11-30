@@ -24,6 +24,13 @@ export interface Personality {
 	vars: string;
 	/** Structural overrides, scoped with .p-<name>. Only vars and color-mix of vars. */
 	css: string;
+	/** How the copy talks in this direction (prompt). */
+	voice: string;
+	/**
+	 * Layout grammar: the body order it wants (Header/Footer go at the ends anyway) and the variant per
+	 * section. The model may break it; when it leaves a variant out, this one is used (generate.ts).
+	 */
+	layout: { order: string[]; variants: Record<string, string> };
 }
 
 // Noise for paper texture, as a data URI (tiny, no request).
@@ -62,6 +69,8 @@ export const PERSONALITIES = {
 .p-editorial .hero-photo .hero-in{grid-column:1;grid-row:1;align-self:center;width:100%;max-width:none;margin:0;padding:var(--s8) var(--s7) var(--s8) max(var(--gutter),calc((100vw - var(--maxw))/2))}
 }
 `,
+		voice: "Seca e precisa, como cardápio de restaurante de chef: substantivos, pouco adjetivo, frases de quatro a oito palavras.",
+		layout: { order: ["Hero", "About", "Services", "Gallery", "Reviews", "Cta", "LocationHours"], variants: { Header: "simple", Hero: "photo", Services: "list", About: "centered", Gallery: "strip", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "light" } },
 	},
 	feira: {
 		label: "Feira",
@@ -89,6 +98,8 @@ export const PERSONALITIES = {
 .p-feira .sv-cards li{border-top:2.5px solid var(--text)}
 .p-feira .sv-price{display:inline-block;align-self:flex-start;padding:2px 10px;background:var(--accent);color:var(--accent-contrast);border:2px solid var(--text);font:800 16px/1.3 var(--font-body)}
 `,
+		voice: "Grito de feira: curto, no imperativo, com o preço e o produto na frente. Pode ter graça, nunca exclamação.",
+		layout: { order: ["Hero", "Marquee", "Services", "Gallery", "Cta", "Reviews", "LocationHours"], variants: { Header: "bar", Hero: "card", Marquee: "band", Services: "big", Gallery: "grid", Reviews: "wall", Cta: "band", LocationHours: "banner", Footer: "brand" } },
 	},
 	boteco: {
 		label: "Boteco",
@@ -114,6 +125,8 @@ export const PERSONALITIES = {
 .p-boteco .ct-band{border-top:6px solid var(--accent)}
 @media (min-width:760px){.p-boteco .sv-board{padding:var(--s8)}}
 `,
+		voice: "Papo de balcão de boteco carioca: informal, com gíria leve e concreta (chope, porção, saideira), nunca forçada.",
+		layout: { order: ["Hero", "Services", "Marquee", "Gallery", "Reviews", "Cta", "LocationHours"], variants: { Header: "simple", Hero: "photo", Marquee: "tape", Services: "menu", Gallery: "strip", Reviews: "wall", Cta: "band", LocationHours: "map", Footer: "dark" } },
 	},
 	classico: {
 		label: "Clássico de bairro",
@@ -137,6 +150,8 @@ body.p-classico{background-image:${GRAIN}}
 .p-classico .hero-centered .btn-main{background:var(--primary);color:var(--primary-contrast)}
 .p-classico .ct-band{background:var(--primary)}
 `,
+		voice: "Dono antigo de padaria de bairro: cordial, sem pressa, fala de horário, de fornada e de encomenda.",
+		layout: { order: ["Hero", "Services", "About", "Gallery", "Reviews", "Cta", "LocationHours"], variants: { Header: "centered", Hero: "card", Services: "menu", About: "split", Gallery: "mosaic", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "dark" } },
 	},
 	moderno: {
 		label: "Moderno",
@@ -156,6 +171,8 @@ body.p-classico{background-image:${GRAIN}}
 .p-moderno .hero-centered{background-color:var(--bg);color:var(--text);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:64px 64px}
 .p-moderno .hero-centered .btn-main{background:var(--primary);color:var(--primary-contrast)}
 `,
+		voice: "Técnico e direto, como quem dá orçamento: o que faz, em quanto tempo, como pedir.",
+		layout: { order: ["Hero", "Services", "About", "Reviews", "Gallery", "Cta", "LocationHours"], variants: { Header: "bar", Hero: "photo", Services: "list", About: "highlights", Gallery: "grid", Reviews: "score", Cta: "split", LocationHours: "banner", Footer: "light" } },
 	},
 	noturno: {
 		label: "Noturno",
@@ -176,6 +193,8 @@ body.p-classico{background-image:${GRAIN}}
 .p-noturno .sv-price{color:var(--primary)}
 .p-noturno .ft-dark{background:var(--surface);color:var(--text)}
 `,
+		voice: "Noite, pouca palavra: frases curtas e com ritmo, como letreiro de porta de bar.",
+		layout: { order: ["Hero", "Marquee", "Services", "Gallery", "Reviews", "Cta", "LocationHours"], variants: { Header: "simple", Hero: "photo", Marquee: "outline", Services: "menu", Gallery: "strip", Reviews: "spotlight", Cta: "band", LocationHours: "map", Footer: "dark" } },
 	},
 	delicado: {
 		label: "Delicado",
@@ -197,6 +216,129 @@ body.p-classico{background-image:${GRAIN}}
 .p-delicado .ct-band{background:var(--wash);color:var(--text)}
 .p-delicado .ct-band .btn-main{background:var(--primary);color:var(--primary-contrast)}
 `,
+		voice: "Cuidadosa e próxima, como quem atende com hora marcada: fala do cliente, do detalhe e do tempo dele.",
+		layout: { order: ["Hero", "About", "Services", "Gallery", "Reviews", "Cta", "LocationHours"], variants: { Header: "centered", Hero: "collage", Services: "list", About: "centered", Gallery: "collage", Reviews: "spotlight", Cta: "card", LocationHours: "cards", Footer: "light" } },
+	},
+	// ---- Directions with their own layout grammar (poster heroes, marquees, collages, review walls).
+	cartaz: {
+		label: "Cartaz",
+		fits: "lanchonete, hamburgueria, açaí, loja popular, academia, estúdio, tudo que é barulhento e jovem",
+		heading: ["Archivo Black", "Dela Gothic One", "Anton"],
+		body: ["Archivo", "Figtree"],
+		palette: { background: "#f2f2f0", surface: "#ffffff", text: "#0a0a0a", muted: "#474747", primary: "#ff3d00", accent: "#1636ff", tint: 0 },
+		radius: 0,
+		spacing: "normal",
+		weight: 400,
+		vars: "--h-case:uppercase;--h-lh:.9;--h-tr:-.01em;--poster-k:.86;--h1:clamp(56px,9vw,112px);--h2:clamp(40px,6.4vw,88px);--btn-r:0;--img-r:0;--card-r:0;--shadow:none;--card-bd:3px solid var(--text)",
+		css: `
+.p-cartaz .hd{border-bottom:3px solid var(--text);background:var(--bg)}
+.p-cartaz .btn{border:3px solid currentColor;text-transform:uppercase;letter-spacing:.04em;font-weight:800}
+.p-cartaz .btn-ghost,.p-cartaz .hd-cta{background:transparent;color:inherit}
+.p-cartaz .sec+.sec,.p-cartaz .sec+.ct,.p-cartaz .ct+.sec{border-top:3px solid var(--text)}
+.p-cartaz .sec h2{max-width:none}
+.p-cartaz .sec-tint{background:var(--bg)}
+.p-cartaz .hero-poster .hero-pic{rotate:0deg;outline:0;border:3px solid var(--primary-contrast)}
+.p-cartaz .hero-poster .sticker{rotate:8deg;border-radius:0;clip-path:polygon(50% 0,61% 12%,76% 6%,80% 22%,96% 26%,90% 41%,100% 54%,88% 64%,92% 80%,76% 82%,68% 97%,54% 88%,40% 100%,32% 86%,15% 90%,14% 74%,0 66%,10% 52%,2% 36%,18% 30%,20% 12%,36% 14%);box-shadow:none;width:clamp(124px,13vw,168px)}
+.p-cartaz .ct-band{background:var(--accent);color:var(--accent-contrast)}
+.p-cartaz .ct-band .btn-main{background:var(--accent-contrast);color:var(--accent)}
+.p-cartaz .rv-wall li{rotate:0deg}
+.p-cartaz .gl-items img{filter:contrast(1.06) saturate(1.1)}
+`,
+		voice: "Cartaz de rua: frases curtas, no imperativo, com o produto e o horário na frente. Zero adjetivo vazio, pode ter graça seca.",
+		layout: { order: ["Hero", "Marquee", "Services", "Gallery", "Reviews", "Cta", "LocationHours"], variants: { Header: "simple", Hero: "poster", Marquee: "band", Services: "big", Gallery: "grid", Reviews: "wall", Cta: "band", LocationHours: "banner", Footer: "dark" } },
+	},
+	letreiro: {
+		label: "Letreiro pintado",
+		fits: "lanchonete antiga, pastelaria, bar de esquina, sorveteria, borracharia, armarinho, tudo com fachada pintada à mão",
+		heading: ["Ultra", "Rye", "Shrikhand"],
+		body: ["Karla", "Work Sans"],
+		palette: { background: "#f6f6f2", surface: "#ffffff", text: "#1b1410", muted: "#5a4d45", primary: "#c8201e", accent: "#f5b700", tint: 0.04 },
+		radius: 6,
+		spacing: "normal",
+		weight: 400,
+		vars: "--poster-k:.68;--h-lh:1;--h-tr:.005em;--h1:clamp(48px,8vw,100px);--h2:clamp(34px,5vw,64px);--btn-r:6px;--img-r:6px;--card-r:6px;--shadow:none;--card-bd:2px solid var(--text)",
+		css: `
+.p-letreiro .hd{border-bottom:0}
+.p-letreiro .hd::after{content:"";position:absolute;left:0;right:0;top:100%;height:12px;background:radial-gradient(circle at 12px 0,var(--primary) 11px,transparent 12px) 0 0/24px 12px repeat-x}
+.p-letreiro .sec h2{color:var(--primary-ink);text-shadow:.05em .05em 0 var(--accent)}
+.p-letreiro .hero-poster h1,.p-letreiro .hero-collage h1,.p-letreiro .hero-minimal h1{text-shadow:.05em .05em 0 var(--accent)}
+.p-letreiro .hero-poster{border-bottom:6px solid var(--accent)}
+.p-letreiro .btn{border:2px solid var(--text);box-shadow:3px 3px 0 var(--text);font-weight:700}
+.p-letreiro .btn-ghost,.p-letreiro .hd-cta,.p-letreiro .hero .btn-ghost{background:var(--surface);color:var(--text)}
+.p-letreiro .rv blockquote,.p-letreiro .ab-statement{font-family:var(--font-body);font-weight:700;letter-spacing:0}
+.p-letreiro .sv-board{padding:var(--s7) var(--s5);background:var(--surface);border:3px solid var(--text);outline:3px solid var(--primary);outline-offset:-11px;border-radius:var(--card-r)}
+.p-letreiro .sv-board h2{text-align:center;max-width:none}
+.p-letreiro .sv-price{color:var(--primary-ink)}
+.p-letreiro .sec-tint{background:var(--wash)}
+.p-letreiro .ct-band{background:var(--primary);color:var(--primary-contrast);border-block:6px solid var(--accent)}
+.p-letreiro .ct-band .btn-main{background:var(--accent);color:var(--accent-contrast)}
+.p-letreiro .mq-band{background:var(--accent);color:var(--accent-contrast);border-block:3px solid var(--text)}
+@media (min-width:760px){.p-letreiro .sv-board{padding:var(--s8)}}
+`,
+		voice: "Placa de comércio antigo: o nome da coisa e o preço, sem rodeio, com o orgulho de quem pinta a fachada à mão. Pode usar \"desde\" e \"o legítimo\" só quando o fato estiver nos dados.",
+		layout: { order: ["Hero", "Services", "Marquee", "Gallery", "Reviews", "Cta", "LocationHours"], variants: { Header: "bar", Hero: "poster", Marquee: "band", Services: "menu", Gallery: "mosaic", Reviews: "spotlight", Cta: "band", LocationHours: "cards", Footer: "dark" } },
+	},
+	neon: {
+		label: "Neon",
+		fits: "karaokê, bar de noite, casa de show, tabacaria, hamburgueria noturna, game, tatuagem, balada",
+		heading: ["Bungee", "Righteous", "Unbounded"],
+		body: ["Chivo", "Manrope"],
+		palette: { background: "#0b0a12", surface: "#16141f", text: "#f4f2ff", muted: "#aba7c4", primary: "#ff2e88", accent: "#2de2ff", tint: 0.05 },
+		radius: 14,
+		spacing: "normal",
+		weight: 400,
+		vars: "--poster-k:.8;--h-case:uppercase;--h-lh:1.02;--h-tr:0;--h1:clamp(44px,7.6vw,96px);--btn-r:999px;--img-r:14px;--card-r:14px;--shadow:none;--card-bd:1px solid var(--line)",
+		css: `
+body.p-neon{background-image:radial-gradient(90% 40% at 50% 0,color-mix(in srgb,var(--primary) 10%,transparent),transparent 70%)}
+.p-neon h1,.p-neon .sec h2{text-shadow:0 0 .04em var(--text),0 0 .3em var(--primary),0 0 .8em color-mix(in srgb,var(--primary) 55%,transparent)}
+.p-neon .rv blockquote,.p-neon .ab-statement{font-family:var(--font-body);font-weight:600;text-transform:none}
+.p-neon .btn-main{background:var(--primary);color:var(--primary-contrast);box-shadow:0 0 28px -6px var(--primary)}
+.p-neon .hero-poster{background:transparent;color:var(--text)}
+.p-neon .hero-poster .btn-ghost{color:var(--text)}
+.p-neon .hero-poster .hero-pic{outline:2px solid var(--primary);rotate:-1.5deg;box-shadow:0 0 60px -10px var(--primary)}
+.p-neon .hero-poster .sticker{box-shadow:0 0 0 3px var(--accent),0 0 30px var(--accent)}
+.p-neon .mq-band{background:var(--surface);color:var(--text);border-block:1px solid color-mix(in srgb,var(--primary) 60%,transparent)}
+.p-neon .mq-band li::after{background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.p-neon .mq-outline{background:transparent}
+.p-neon .mq-outline .mq-run li{-webkit-text-stroke-color:var(--accent);filter:drop-shadow(0 0 10px color-mix(in srgb,var(--accent) 70%,transparent))}
+.p-neon .sv-big .sv-items,.p-neon .sv-big li{border-color:var(--line-strong)}
+.p-neon .sec-tint,.p-neon .ft-dark{background:var(--surface);color:var(--text)}
+.p-neon .ct-band{background:var(--surface);color:var(--text);border-block:1px solid var(--primary)}
+.p-neon .ct-band .btn-main{background:var(--primary);color:var(--primary-contrast)}
+.p-neon .gl-items img{box-shadow:0 0 0 1px var(--line)}
+@media (prefers-reduced-motion:no-preference){.p-neon .hero h1{animation:neon-on 1.6s cubic-bezier(.2,.8,.2,1) both}@keyframes neon-on{0%{opacity:.25}12%{opacity:1}18%{opacity:.4}26%,100%{opacity:1}}}
+`,
+		voice: "Noite e microfone: frases curtas que chamam a turma, ditas como locutor de karaokê. Nada de \"venha viver\".",
+		layout: { order: ["Hero", "Marquee", "Gallery", "Services", "Reviews", "Cta", "LocationHours"], variants: { Header: "simple", Hero: "poster", Marquee: "outline", Services: "big", Gallery: "strip", Reviews: "wall", Cta: "band", LocationHours: "map", Footer: "dark" } },
+	},
+	caderno: {
+		label: "Feito à mão",
+		fits: "doceria caseira, confeitaria de encomenda, café pequeno, brechó, ateliê, pet shop, quitanda, negócio de família",
+		heading: ["Caprasimo", "Fredoka"],
+		body: ["Nunito", "Figtree"],
+		palette: { background: "#f5f4f0", surface: "#ffffff", text: "#2a211b", muted: "#62574f", primary: "#e4572e", accent: "#2f8f6a", tint: 0.05 },
+		radius: 14,
+		spacing: "normal",
+		weight: 400,
+		vars: "--h-lh:1.02;--h-tr:-.01em;--btn-r:14px;--img-r:6px;--card-r:14px;--shadow:0 18px 34px -22px var(--scrim);--card-bd:2px solid var(--text)",
+		css: `
+.p-caderno .btn{border:2px solid var(--text);box-shadow:3px 4px 0 var(--text);font-weight:800;rotate:-1deg}
+.p-caderno .btn:hover{rotate:0deg}
+.p-caderno .btn-ghost,.p-caderno .hd-cta,.p-caderno .hero .btn-ghost{background:var(--surface);color:var(--text)}
+.p-caderno .sec h2{position:relative;isolation:isolate;width:fit-content}
+.p-caderno .sec h2::after{content:"";position:absolute;left:-.12em;right:-.2em;bottom:-.04em;height:.36em;z-index:-1;background:color-mix(in srgb,var(--accent) 30%,transparent);border-radius:40% 60% 50% 45%;rotate:-1.5deg}
+.p-caderno .hero-pics::before{content:"";position:absolute;z-index:3;top:-14px;left:58%;width:132px;height:32px;translate:-50%;rotate:-5deg;background:color-mix(in srgb,var(--accent) 40%,transparent)}
+.p-caderno .sec-tint{background:var(--wash)}
+.p-caderno .sv-list li,.p-caderno .sv-cards li{border-top:2px dashed var(--line-strong)}
+.p-caderno .sv-price{color:var(--primary-ink)}
+.p-caderno .ct-band{background:var(--primary);color:var(--primary-contrast)}
+.p-caderno .ct-band .btn-main{background:var(--surface);color:var(--text)}
+.p-caderno .mq-tape{background:var(--surface);color:var(--text);border-block:2px dashed var(--line-strong)}
+.p-caderno .rv-wall li{box-shadow:var(--shadow)}
+@media (prefers-reduced-motion:reduce){.p-caderno .btn{rotate:none}}
+`,
+		voice: "Conversa de quem faz tudo em casa: primeira pessoa do plural, calor sem melação, fala da fornada, da encomenda e do prazo.",
+		layout: { order: ["Hero", "Services", "Gallery", "Marquee", "About", "Reviews", "Cta", "LocationHours"], variants: { Header: "centered", Hero: "collage", Marquee: "tape", Services: "list", About: "centered", Gallery: "collage", Reviews: "wall", Cta: "band", LocationHours: "cards", Footer: "light" } },
 	},
 } satisfies Record<string, Personality>;
 
@@ -212,7 +354,17 @@ export const FONT_SPECS: Record<string, string> = {
 	Poppins: "Poppins:wght@600;700",
 	Outfit: "Outfit:wght@600;700",
 	"Space Grotesk": "Space+Grotesk:wght@500;600;700",
-	Archivo: "Archivo:wght@600;700;800;900",
+	Archivo: "Archivo:wght@400;500;600;700;800;900",
+	"Archivo Black": "Archivo+Black",
+	"Dela Gothic One": "Dela+Gothic+One",
+	Ultra: "Ultra",
+	Rye: "Rye",
+	Bungee: "Bungee",
+	Righteous: "Righteous",
+	Chivo: "Chivo:wght@400;500;600;700",
+	Caprasimo: "Caprasimo",
+	Fredoka: "Fredoka:wght@500;600;700",
+	Nunito: "Nunito:wght@400;500;600;700;800",
 	"Instrument Serif": "Instrument+Serif:ital@0;1",
 	Gloock: "Gloock",
 	"DM Serif Display": "DM+Serif+Display:ital@0;1",
@@ -239,10 +391,13 @@ export const FONT_SPECS: Record<string, string> = {
 };
 
 /** Fonts that only come in one weight: headings must use 400 or the browser fakes bold. */
-export const SINGLE_WEIGHT = new Set(["Instrument Serif", "Gloock", "DM Serif Display", "Young Serif", "Anton", "Alfa Slab One", "Shrikhand"]);
+export const SINGLE_WEIGHT = new Set(["Instrument Serif", "Gloock", "DM Serif Display", "Young Serif", "Anton", "Alfa Slab One", "Shrikhand", "Archivo Black", "Dela Gothic One", "Ultra", "Rye", "Bungee", "Righteous", "Caprasimo"]);
 
 /** Fallback stack per heading font, so the page looks right before (or without) the webfont. */
-const SERIF = new Set(["Fraunces", "Playfair Display", "Lora", "Instrument Serif", "Gloock", "DM Serif Display", "Young Serif", "Cormorant Garamond", "Alfa Slab One", "Shrikhand"]);
+const SERIF = new Set(["Fraunces", "Playfair Display", "Lora", "Instrument Serif", "Gloock", "DM Serif Display", "Young Serif", "Cormorant Garamond", "Alfa Slab One", "Shrikhand", "Ultra", "Rye", "Caprasimo"]);
 const CONDENSED = new Set(["Anton", "Big Shoulders Display"]);
 export const fallbackFor = (font: string) =>
 	CONDENSED.has(font) ? '"Arial Narrow",Impact,sans-serif' : SERIF.has(font) ? "Georgia,serif" : "system-ui,-apple-system,sans-serif";
+
+/** A direction's layout grammar, widened (the literal types of PERSONALITIES don't index by string). */
+export const layoutOf = (n: PersonalityName): Personality["layout"] => PERSONALITIES[n].layout;

@@ -95,7 +95,9 @@ export interface Contact {
 }
 
 /** Main button (WhatsApp, else call, else directions) + "Ligar" when there is both. */
-export function Actions({ whatsapp, phone, mapsUrl, name, ctaLabel }: Contact) {
+export function Actions({ whatsapp, phone, mapsUrl, name, ctaLabel: label }: Contact) {
+	// A label written for another action ("Como chegar" on the WhatsApp button) would lie: default instead.
+	const ctaLabel = label && /chegar|rota|mapa/i.test(label) ? undefined : label;
 	const main = whatsapp ? (
 		<a class="btn btn-main" href={waLink(whatsapp, name)} target="_blank" rel="noopener">
 			<WhatsIcon /> {ctaLabel || "Chamar no WhatsApp"}
@@ -123,3 +125,23 @@ export function Actions({ whatsapp, phone, mapsUrl, name, ctaLabel }: Contact) {
 }
 
 export const initial = (name: string) => name.trim().charAt(0).toUpperCase();
+
+/**
+ * Round sticker with the Google rating ("4,6 ★ no Google"), for the poster/collage heroes and the review
+ * wall. Only a rating worth showing (trusted); otherwise nothing. Decorative tilt, real text.
+ */
+export const Sticker = ({ rating, reviews, class: cls = "" }: { rating?: number; reviews?: number; class?: string }) =>
+	trusted(rating, reviews) ? (
+		<p class={`sticker ${cls}`.trim()}>
+			<b>{fmt(rating!)}</b>
+			<span>{reviews ? `${reviews.toLocaleString("pt-BR")} avaliações` : "no Google"}</span>
+		</p>
+	) : null;
+
+/** Shared CSS for the sticker (render.ts BASE has the rest of the primitives). */
+export const STICKER_CSS = `
+.sticker{position:absolute;z-index:2;display:grid;place-content:center;justify-items:center;gap:2px;width:clamp(104px,12vw,148px);aspect-ratio:1;margin:0;padding:var(--s2);border-radius:50%;background:var(--accent);color:var(--accent-contrast);text-align:center;rotate:-12deg;box-shadow:0 0 0 3px var(--accent),0 0 0 5px var(--accent-contrast)}
+.sticker b{font:var(--h-w) clamp(34px,4vw,48px)/.9 var(--font-heading);letter-spacing:var(--h-tr)}
+.sticker span{max-width:11ch;font:700 12px/1.15 var(--font-body)}
+.sticker b::after{content:" ★";font-size:.5em;vertical-align:.5em}
+`;

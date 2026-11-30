@@ -132,11 +132,11 @@ test("library: every variant of every section renders; section CSS uses only the
 	const base = template(full);
 	const VARIANTS: Record<string, string[]> = {
 		Header: ["simple", "centered", "bar"],
-		Hero: ["photo", "split", "centered", "minimal", "card"],
-		Services: ["cards", "list", "icons", "menu"],
+		Hero: ["photo", "split", "centered", "minimal", "card", "poster", "collage"],
+		Services: ["cards", "list", "icons", "menu", "big"],
 		About: ["split", "centered", "highlights"],
-		Gallery: ["mosaic", "grid", "strip"],
-		Reviews: ["cards", "spotlight", "score"],
+		Gallery: ["mosaic", "grid", "strip", "collage"],
+		Reviews: ["cards", "spotlight", "score", "wall"],
 		LocationHours: ["map", "cards", "banner"],
 		Cta: ["band", "card", "split"],
 		Footer: ["dark", "light", "brand"],
@@ -224,7 +224,9 @@ test("edge cases: weak rating hidden, minimal store, landline only", async () =>
 	expect(weak).not.toContain('id="avaliacoes"');
 	const min = FIXTURES.minima.page;
 	// No "A casa" without the owner's own words; the chaveiro gets chaveiro copy, not the oficina's.
-	expect(min.sections.map((s) => s.__resolveType.split("/").pop())).toEqual(["Header.tsx", "Hero.tsx", "Services.tsx", "Cta.tsx", "Footer.tsx"]);
+	// (A Marquee band is the direction's grammar, from facts only; it doesn't count as content.)
+	const kinds = min.sections.map((s) => s.__resolveType.split("/").pop()).filter((n) => n !== "Marquee.tsx");
+	expect(kinds).toEqual(["Header.tsx", "Hero.tsx", "Services.tsx", "Cta.tsx", "Footer.tsx"]);
 	expect(JSON.stringify(min.sections)).toContain("Cópia de chaves");
 	expect(JSON.stringify(min.sections)).not.toMatch(/oficina|Conserto com preço/i);
 	const html = await renderPage(min);

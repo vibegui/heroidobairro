@@ -5,7 +5,7 @@ import { grant, spend } from "../credits.ts";
 import type { Env } from "../db.ts";
 import type { Business } from "../places.ts";
 import { type ChatMessage, complete } from "../llm.ts";
-import { PERSONALITIES, PERSONALITY_NAMES, type PersonalityName } from "./personality.ts";
+import { layoutOf, PERSONALITIES, PERSONALITY_NAMES, type PersonalityName } from "./personality.ts";
 import { hexToOklch } from "./color.ts";
 import { formatAddress, groupHours } from "./hours.ts";
 import { normalizeTheme, type Page, renderPage } from "./render.ts";
@@ -45,7 +45,7 @@ export interface SiteInput extends Omit<Business, "distanceM"> {
 	currentSite?: SiteContent;
 }
 
-const NAMES = ["Header", "Hero", "Services", "About", "Gallery", "Reviews", "LocationHours", "Cta", "Footer", "Custom"] as const;
+const NAMES = ["Header", "Hero", "Services", "About", "Gallery", "Reviews", "LocationHours", "Cta", "Marquee", "Footer", "Custom"] as const;
 type Name = (typeof NAMES)[number];
 const type = (n: Name) => `site/sections/${n}.tsx`;
 const nameOf = (t: unknown) => NAMES.find((n) => type(n) === t);
@@ -67,16 +67,17 @@ const arr = (items: Schema): Schema => ({ type: "array", items });
 // so switching layout in the Site Editor keeps the content).
 const COPY: Record<Name, Schema> = {
 	Header: obj({ variant: variant("simple", "centered", "bar"), ctaLabel: str }),
-	Hero: obj({ variant: variant("photo", "split", "centered", "minimal", "card"), eyebrow: str, title: str, subtitle: str, ctaLabel: str }, ["title"]),
+	Hero: obj({ variant: variant("photo", "split", "centered", "minimal", "card", "poster", "collage"), eyebrow: str, title: str, subtitle: str, ctaLabel: str }, ["title"]),
 	Services: obj(
-		{ variant: variant("cards", "list", "icons", "menu"), title: str, items: arr(obj({ title: str, description: str, price: str }, ["title"])) },
+		{ variant: variant("cards", "list", "icons", "menu", "big"), title: str, items: arr(obj({ title: str, description: str, price: str }, ["title"])) },
 		["items"],
 	),
 	About: obj({ variant: variant("split", "centered", "highlights"), title: str, text: str, highlights: arr(str) }, ["text"]),
-	Gallery: obj({ variant: variant("mosaic", "grid", "strip"), title: str }),
-	Reviews: obj({ variant: variant("cards", "spotlight", "score"), title: str }),
+	Gallery: obj({ variant: variant("mosaic", "grid", "strip", "collage"), title: str }),
+	Reviews: obj({ variant: variant("cards", "spotlight", "score", "wall"), title: str }),
 	LocationHours: obj({ variant: variant("map", "cards", "banner"), title: str }),
 	Cta: obj({ variant: variant("band", "card", "split"), title: str, text: str, ctaLabel: str }, ["title"]),
+	Marquee: obj({ variant: variant("band", "outline", "tape"), items: arr({ type: "string", max: 40 }) }, ["items"]),
 	Footer: obj({ variant: variant("dark", "light", "brand"), tagline: str }),
 	Custom: obj({ html: long, css: long }, ["html"]),
 };
@@ -158,9 +159,19 @@ function facts(b: SiteInput) {
 
 /** The brand's colors (algorithm, src/site/brand.ts) over the model's: primary = strongest, accent = a clearly different hue. */
 export function brandTheme(input: SiteInput): { primary?: string; accent?: string } {
-	const [primary, ...rest] = (input.brandColors ?? []).filter((c) => /^#[0-9a-f]{6}$/i.test(c));
+	// A black-and-white logo: its dark ink is the brand (a white "ink" is not).
+	if (input.brandMono) {
+		const ink = input.brandColors?.[0];
+		return ink && /^#[0-9a-f]{6}$/i.test(ink) && hexToOklch(ink)[0] < 0.5 ? { primary: ink } : {};
+	}
+	// Only colors that read as a brand: muddy beiges, grays and near-whites from a photo of the counter
+	// (chroma < 0.11, or almost white/black) made sites khaki. Then the model's pick wins.
+	const [primary, ...rest] = (input.brandColors ?? []).filter((c) => {
+		if (!/^#[0-9a-f]{6}$/i.test(c)) return false;
+		const [L, C] = hexToOklch(c);
+		return C >= 0.11 && L > 0.2 && L < 0.92;
+	});
 	if (!primary) return {};
-	if (input.brandMono) return { primary };
 	const [, , H] = hexToOklch(primary);
 	const accent = rest.find((c) => {
 		const [, , h] = hexToOklch(c);
@@ -174,7 +185,7 @@ const ownImage = (u: string) => /^https:\/\//.test(u) || /^\/assets\/[\w./-]+$/.
 
 const FACTS: Record<Name, (f: Facts) => Record<string, unknown> | null> = {
 	Header: (f) => ({ name: f.name, logo: f.logo, whatsapp: f.whatsapp, phone: f.phone }),
-	Hero: (f) => ({ name: f.name, photo: f.photos[0], whatsapp: f.whatsapp, phone: f.phone, mapsUrl: f.mapsUrl, rating: f.rating, reviews: f.reviews, address: f.address, hours: f.hours }),
+	Hero: (f) => ({ name: f.name, photo: f.photos[0], photo2: f.photos[2] ?? f.photos[1], whatsapp: f.whatsapp, phone: f.phone, mapsUrl: f.mapsUrl, rating: f.rating, reviews: f.reviews, address: f.address, hours: f.hours }),
 	Services: () => ({}),
 	About: (f) => ({ photo: f.photos[1] }),
 	Gallery: (f) => (f.photos.length >= 5 ? { photos: f.photos.slice(2, 10).map((src) => ({ src, alt: f.name })) } : null),
@@ -183,6 +194,7 @@ const FACTS: Record<Name, (f: Facts) => Record<string, unknown> | null> = {
 		f.address || f.hours || f.mapsUrl // a phone alone already lives in the header, the CTA and the bar
 			? { address: f.address, mapsUrl: f.mapsUrl, hours: f.hours, phone: f.phone, whatsapp: f.whatsapp }
 			: null,
+	Marquee: () => ({}),
 	Cta: (f) => (f.whatsapp || f.phone || f.mapsUrl ? { name: f.name, whatsapp: f.whatsapp, phone: f.phone, mapsUrl: f.mapsUrl } : null),
 	Footer: (f) => ({ name: f.name, address: f.address, phone: f.phone, whatsapp: f.whatsapp, instagram: f.instagram, preview: true }),
 	Custom: () => ({}),
@@ -206,12 +218,16 @@ export function assemble(input: SiteInput, draft: Draft): Page {
 	const isLogo = typeof draft.logo === "boolean" ? draft.logo : !!input.logoLooksLikeLogo;
 	if (isLogo && input.logoUrl && ownImage(input.logoUrl)) f.logo = input.logoUrl;
 	const raw: any[] = Array.isArray(draft.sections) ? draft.sections.filter((x) => x && typeof x === "object").slice(0, 14) : [];
+	// The direction's layout grammar fills the variants the draft left out.
+	const persona = normalizeTheme(draft.theme && typeof draft.theme === "object" ? draft.theme : {}).personality;
+	const grammar = persona ? layoutOf(persona).variants : {};
 	const build = (n: Name, from: any = {}): Block | null => {
 		const fact = FACTS[n](f);
 		if (!fact) return null;
-		let copy = clean(from, COPY[n]) as Record<string, any> | undefined;
+		const v = typeof from?.variant === "string" ? from.variant : grammar[n];
+		let copy = clean({ ...from, ...(v && { variant: v }) }, COPY[n]) as Record<string, any> | undefined;
 		if (n === "Services" && copy) copy.items = copy.items.map((s: any) => (s.price && !priceInData(s.price, input) ? { ...s, price: undefined } : s));
-		if (!copy && n === "Hero") copy = { title: f.name, ...(clean(from, obj({ variant: (COPY.Hero as any).properties.variant })) as object) };
+		if (!copy && n === "Hero") copy = { title: f.name, ...(clean({ variant: v }, obj({ variant: (COPY.Hero as any).properties.variant })) as object) };
 		if (!copy) return null; // Services/About/Cta/Custom without content
 		if (!f.whatsapp) delete copy.ctaLabel; // button labels are written for WhatsApp
 		// Section titles are labels ("Cardápio", "Onde fica"); a sentence falls back to the section default.
@@ -235,8 +251,10 @@ export function assemble(input: SiteInput, draft: Draft): Page {
 	}
 	const heroAt = body.findIndex((b) => b.__resolveType === type("Hero"));
 	const hero = heroAt >= 0 ? body.splice(heroAt, 1)[0]! : build("Hero")!;
-	// With a photo the first screen is a banner (Valls: "split" read empty); "card" is a banner too.
-	if (hero.photo && hero.variant !== "card") hero.variant = "photo";
+	// With a photo the first screen leads with it (Valls: "split" read empty): a banner (photo, card), the
+	// poster (name huge over the brand color, photo under it) or the collage.
+	if (hero.photo && !["card", "poster", "collage"].includes(hero.variant as string)) hero.variant = "photo";
+	if (hero.variant !== "collage") delete hero.photo2;
 	const sections = [build("Header", first("Header"))!, hero, ...body, build("Footer", first("Footer"))!];
 
 	const seo = draft.seo ?? {};
@@ -303,6 +321,7 @@ const KINDS: Kind[] = [
 		looks: [
 			{ personality: "moderno", primary: "#1d3a8a", accent: "#f7c518" },
 			{ personality: "feira", primary: "#0d0d0d", accent: "#ffd400" },
+			{ personality: "cartaz", primary: "#ffd400", accent: "#1636ff" },
 		],
 		v: V_TRADE,
 		title: (_n, _w, h24) => (h24 ? "Chaveiro 24 horas" : "Cópia de chave na hora"),
@@ -321,6 +340,8 @@ const KINDS: Kind[] = [
 			{ personality: "moderno", primary: "#1f3cff", accent: "#ff5a1f" },
 			{ personality: "feira", primary: "#1d3a8a", accent: "#f7c518" },
 			{ personality: "moderno", primary: "#0d0d0d", accent: "#ffd400" },
+			{ personality: "letreiro", primary: "#1d3a8a", accent: "#f5b700" },
+			{ personality: "cartaz", primary: "#ff3d00", accent: "#111111" },
 		],
 		v: V_TRADE,
 		title: () => "Conserto com preço combinado antes",
@@ -338,6 +359,7 @@ const KINDS: Kind[] = [
 		looks: [
 			{ personality: "moderno", primary: "#1f3cff", accent: "#ff5a1f" },
 			{ personality: "moderno", primary: "#0d0d0d", accent: "#ffd400" },
+			{ personality: "cartaz", primary: "#1636ff", accent: "#ffd400" },
 		],
 		v: V_TRADE,
 		title: () => "Conserto com orçamento antes",
@@ -356,6 +378,8 @@ const KINDS: Kind[] = [
 			{ personality: "boteco", primary: "#0d6a48", accent: "#f2c230" },
 			{ personality: "boteco", primary: "#a3201f", accent: "#f6c544" },
 			{ personality: "noturno", primary: "#d9a35a", accent: "#ff5b3a" },
+			{ personality: "neon", primary: "#ff2e88", accent: "#2de2ff" },
+			{ personality: "letreiro", primary: "#c8201e", accent: "#f5b700" },
 		],
 		v: [
 			{ Header: "simple", Hero: "photo", Services: "menu", About: "centered", Gallery: "strip", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
@@ -373,6 +397,8 @@ const KINDS: Kind[] = [
 		looks: [
 			{ personality: "feira", primary: "#5b1a7a", accent: "#ffcc1a" },
 			{ personality: "feira", primary: "#d9285c", accent: "#ffd23a" },
+			{ personality: "cartaz", primary: "#6a1b9a", accent: "#ffd400" },
+			{ personality: "letreiro", primary: "#5b1a7a", accent: "#f5b700" },
 		],
 		v: V_FOOD,
 		title: () => "Açaí montado do seu jeito",
@@ -386,6 +412,7 @@ const KINDS: Kind[] = [
 		looks: [
 			{ personality: "delicado", primary: "#a4566a", accent: "#e4bfb3" },
 			{ personality: "classico", primary: "#7a3414", accent: "#cf9a3a" },
+			{ personality: "caderno", primary: "#d9466f", accent: "#2f8f6a" },
 		],
 		v: V_SHOP,
 		title: () => "Bolo e doce de festa sob encomenda",
@@ -400,6 +427,8 @@ const KINDS: Kind[] = [
 			{ personality: "classico", primary: "#7a3414", accent: "#cf9a3a" },
 			{ personality: "delicado", primary: "#a4566a", accent: "#e4bfb3" },
 			{ personality: "editorial", primary: "#1d1a17", accent: "#b4442c" },
+			{ personality: "caderno", primary: "#c0562b", accent: "#2f6f8f" },
+			{ personality: "letreiro", primary: "#b3261e", accent: "#f2b134" },
 		],
 		v: V_SHOP,
 		title: () => "Pão quente saindo o dia todo",
@@ -409,11 +438,28 @@ const KINDS: Kind[] = [
 		menu: true,
 	},
 	{
+		re: /lanch|hamb[uú]rg|burger|esf[ií]h|pastel|cachorro.quente|hot.?dog|salgad/i,
+		looks: [
+			{ personality: "cartaz", primary: "#e8231b", accent: "#ffd400" },
+			{ personality: "neon", primary: "#ff5a1f", accent: "#ffd400" },
+			{ personality: "letreiro", primary: "#c8201e", accent: "#f5b700" },
+			{ personality: "feira", primary: "#df3a1b", accent: "#ffc21a" },
+		],
+		v: V_FOOD,
+		title: () => "Lanche feito na hora",
+		services: () => list(["Lanches", "Montados na chapa, na hora."], ["Porções", "Pra dividir com a mesa."], ["Delivery", "Peça pelo WhatsApp e receba em casa."]),
+		cta: "Peça pelo WhatsApp e receba em casa",
+		ctaLabel: "Pedir no WhatsApp",
+		menu: true,
+	},
+	{
 		re: /restaur|pizz|cantina|trattoria|bistr|lanch|hamburg|comida|food|sushi|churrasc|quiosque|marmit|self.?service/i,
 		looks: [
 			{ personality: "feira", primary: "#df3a1b", accent: "#ffc21a" },
 			{ personality: "editorial", primary: "#1b1917", accent: "#c2512e" },
 			{ personality: "boteco", primary: "#0e5a6f", accent: "#f4b23e" },
+			{ personality: "letreiro", primary: "#c8201e", accent: "#f5b700" },
+			{ personality: "cartaz", primary: "#ff3d00", accent: "#1636ff" },
 		],
 		v: V_FOOD,
 		title: () => "Comida feita na hora",
@@ -427,6 +473,8 @@ const KINDS: Kind[] = [
 		looks: [
 			{ personality: "noturno", primary: "#c9a26a", accent: "#e2553c" },
 			{ personality: "boteco", primary: "#1f1f1f", accent: "#d6a240" },
+			{ personality: "cartaz", primary: "#111111", accent: "#e2553c" },
+			{ personality: "neon", primary: "#2de2ff", accent: "#ff2e88" },
 		],
 		v: V_CARE,
 		title: () => "Corte e barba com hora marcada",
@@ -439,6 +487,7 @@ const KINDS: Kind[] = [
 		looks: [
 			{ personality: "delicado", primary: "#8e4a5e", accent: "#e8c6ba" },
 			{ personality: "editorial", primary: "#2a2023", accent: "#b98a72" },
+			{ personality: "caderno", primary: "#b84a6a", accent: "#2f8f6a" },
 		],
 		v: V_CARE,
 		title: () => "Corte e cor com hora marcada",
@@ -451,6 +500,7 @@ const KINDS: Kind[] = [
 		looks: [
 			{ personality: "moderno", primary: "#1a1a1a", accent: "#c25b2e" },
 			{ personality: "editorial", primary: "#1c1a17", accent: "#8a6a4a" },
+			{ personality: "cartaz", primary: "#111111", accent: "#ff3d00" },
 		],
 		v: V_SHOP,
 		title: () => "Roupa nova toda semana",
@@ -465,6 +515,8 @@ const SHOP: Kind = {
 		{ personality: "editorial", primary: "#1c1a17", accent: "#c25b2e" },
 		{ personality: "classico", primary: "#1f5a43", accent: "#d39b3a" },
 		{ personality: "moderno", primary: "#1a1a1a", accent: "#ff5a1f" },
+		{ personality: "cartaz", primary: "#1636ff", accent: "#ffd400" },
+		{ personality: "caderno", primary: "#e4572e", accent: "#2f8f6a" },
 	],
 	v: [
 		{ Header: "simple", Hero: "card", Services: "cards", About: "split", Gallery: "grid", Reviews: "cards", Cta: "band", LocationHours: "map", Footer: "dark" },
@@ -476,6 +528,10 @@ const SHOP: Kind = {
 	ctaLabel: "Chamar no WhatsApp",
 };
 
+/** The kind by category first ("Doce Tentação" is a hamburgueria, not a doceria), then by name. */
+const kindOf = (input: SiteInput): Kind =>
+	(input.category && KINDS.find((x) => x.re.test(input.category!))) || KINDS.find((x) => x.re.test(input.name)) || SHOP;
+
 /** Stable small hash of a string (same name, same look). */
 const pick = <T,>(xs: T[], key: string): T => {
 	let h = 7;
@@ -484,7 +540,7 @@ const pick = <T,>(xs: T[], key: string): T => {
 };
 
 export function template(input: SiteInput): Page {
-	const k = KINDS.find((x) => x.re.test(`${input.category ?? ""} ${input.name}`)) ?? SHOP;
+	const k = kindOf(input);
 	const look = pick(k.looks, input.name);
 	const v = pick(k.v, `${input.name}·v`);
 	const where = input.neighborhood ? ` em ${input.neighborhood}` : "";
@@ -503,34 +559,59 @@ export function template(input: SiteInput): Page {
 					.replace(/no WhatsApp/g, "por telefone")
 					.replace(/WhatsApp/g, "telefone");
 	const ctaLabel = f.whatsapp ? k.ctaLabel : "Ligar";
-	const block = (n: Name, props: Record<string, unknown> = {}) => ({ __resolveType: type(n), variant: v[n], ...props });
+	// The look's direction brings its layout grammar (variants + order); the kind's set is the fallback.
+	const grammar = layoutOf(look.personality);
+	const block = (n: Name, props: Record<string, unknown> = {}) => ({ __resolveType: type(n), variant: grammar.variants[n] ?? v[n], ...props });
 	// "A casa" only with something real to say (the owner's own words); a generic paragraph is filler.
 	const info = input.info?.trim();
+	// A sign-like band of what the place is, only from facts we have (kind's promise, category, bairro, 24h).
+	const marquee = [k === SHOP ? undefined : k.title(input.name, "", h24), input.category, input.neighborhood, h24 ? "Aberto 24 horas" : undefined].filter(
+		(x): x is string => !!x && x.length <= 40,
+	);
+	const body = [
+		block("Hero", {
+			eyebrow: [input.category, input.neighborhood].filter(Boolean).join(" · "),
+			title: k === SHOP ? input.name : k.title(input.name, where, h24),
+			ctaLabel,
+		}),
+		block("Services", { ...(k.menu && { title: "Cardápio" }), items: k.services(h24).map((x) => ({ title: say(x.title), description: say(x.description) })) }),
+		...(info ? [block("About", { ...(k.aboutTitle && { title: k.aboutTitle }), text: info.slice(0, 600) })] : []),
+		block("Gallery"),
+		block("Reviews"),
+		block("Cta", { title: say(k.cta), ctaLabel }),
+		block("LocationHours"),
+		...(grammar.order.includes("Marquee") && marquee.length >= 2 ? [block("Marquee", { items: marquee })] : []),
+	];
+	const at = (b: { __resolveType: string }) => {
+		const i = grammar.order.indexOf(nameOf(b.__resolveType) ?? "");
+		return i < 0 ? 99 : i;
+	};
 	return assemble(input, {
 		theme: look,
-		sections: [
-			block("Header", { ctaLabel }),
-			block("Hero", {
-				eyebrow: [input.category, input.neighborhood].filter(Boolean).join(" · "),
-				title: k === SHOP ? input.name : k.title(input.name, where, h24),
-				ctaLabel,
-			}),
-			block("Services", { ...(k.menu && { title: "Cardápio" }), items: k.services(h24).map((x) => ({ title: say(x.title), description: say(x.description) })) }),
-			...(info ? [block("About", { ...(k.aboutTitle && { title: k.aboutTitle }), text: info.slice(0, 600) })] : []),
-			block("Gallery"),
-			block("Reviews"),
-			block("Cta", { title: say(k.cta), ctaLabel }),
-			block("LocationHours"),
-			block("Footer", { tagline: [input.category, input.neighborhood].filter(Boolean).join(" · ") }),
-		],
+		sections: [block("Header", { ctaLabel }), ...body.sort((a, b) => at(a) - at(b)), block("Footer", { tagline: [input.category, input.neighborhood].filter(Boolean).join(" · ") })],
 	});
 }
 
 // ---- the model call
 const PERSONAS = PERSONALITY_NAMES.map((n) => {
 	const p = PERSONALITIES[n];
-	return `- ${n} (${p.label}): ${p.fits}. Fontes de título: ${p.heading.join(", ")}. Corpo: ${p.body.join(", ")}.`;
+	const l = layoutOf(n);
+	const grammar = l.order.map((x) => (l.variants[x] ? `${x}:${l.variants[x]}` : x)).join(" > ");
+	return `- ${n} (${p.label}): combina com ${p.fits}. Voz: ${p.voice} Gramática: ${grammar}. Fontes de título: ${p.heading.join(", ")}. Corpo: ${p.body.join(", ")}.`;
 }).join("\n");
+
+/**
+ * Three directions that fit this business, rotated by its name: what the prompt offers first, so two
+ * padarias don't both get the model's favorite. Same kinds (and order) as the offline template.
+ */
+export function suggestDirections(input: SiteInput): PersonalityName[] {
+	const k = kindOf(input);
+	const all = [...new Set(k.looks.map((l) => l.personality))];
+	let h = 7;
+	for (const ch of input.name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+	const start = h % all.length;
+	return [...all.slice(start), ...all.slice(0, start)].slice(0, 3);
+}
 
 export const SYSTEM = `Você monta o site de um pequeno negócio de bairro no Brasil a partir de uma biblioteca de seções prontas.
 Seu trabalho: escolher a personalidade visual e as cores, as seções e variantes, e escrever o texto. Devolva SÓ um objeto JSON, sem markdown:
@@ -539,14 +620,19 @@ Seu trabalho: escolher a personalidade visual e as cores, as seções e variante
  "sections":[{"__resolveType":"site/sections/<Nome>.tsx","variant":"…", ...props}],
  "logo":true|false (só quando vier a foto de perfil)}
 
-Personalidades (cada uma já define papel, tinta, tipografia, cantos e o jeito das fotos; você só escolhe a cor da marca):
+Direções de arte (o campo "personality"). Cada uma é um mundo visual inteiro: papel, tinta, par tipográfico, cantos, tratamento de foto, VOZ do texto e uma GRAMÁTICA de página (ordem das seções e variantes que ela pede). Você escolhe a direção e a cor da marca; siga a voz dela no texto e use a gramática como ponto de partida (pode trocar uma ou outra variante quando os dados pedirem):
 ${PERSONAS}
 
+Como escolher a direção (isto é o que faz o site parecer daquele lugar e não de um template):
+- Leia os fatos: a categoria, o bairro, as fotos (salão de noite com luz colorida? balcão de padaria antiga? fachada pintada à mão?), o que os depoimentos elogiam (karaokê, preço, atendimento, o doce), as cores da marca e a bio do Instagram.
+- Nos dados vem "Direções sugeridas": comece por elas, na ordem. Só escolha outra se as imagens ou os depoimentos pedirem claramente. Nunca use classico, boteco ou feira por reflexo: são as mais repetidas.
+- A direção decide a primeira dobra: cartaz, letreiro e neon pedem Hero "poster" (o nome gigante); caderno e delicado pedem "collage"; editorial, boteco e noturno ficam bem com "photo"; classico com "card".
+
 Cores: primary é a cor da marca (pegue das fotos, da fachada ou do tipo de negócio; evite roxo genérico). accent é a segunda cor, pra botões e destaques; precisa contrastar com a primary. O sistema ajusta o contraste.
-Escolha a personalidade pelo que o negócio é e pelo bairro, não pelo óbvio: uma padaria pode ser clássica ou editorial; um quiosque de praia pode ser feira ou boteco. Dois negócios do mesmo tipo não precisam parecer iguais.
+Uma padaria pode ser caderno, letreiro ou editorial; um bar pode ser neon, letreiro ou boteco. Dois negócios do mesmo tipo NÃO devem parecer iguais.
 
 Quando vierem imagens da marca (a foto de perfil do Instagram, a fachada, posts), elas mandam: o site tem de parecer a loja que está nelas.
-- Escolha a personalidade pelo que você VÊ: letreiro pintado à mão e azulejo puxam boteco; logo serifado fino e tons claros puxam delicado ou clássico; letra condensada e cor chapada puxam feira; logo geométrico e limpo puxa moderno; fachada escura e neon puxam noturno.
+- Escolha a direção pelo que você VÊ: letreiro pintado à mão puxa letreiro; azulejo e mesa de bar puxam boteco; logo serifado fino e tons claros puxam delicado ou editorial; letra condensada e cor chapada puxam cartaz ou feira; logo geométrico e limpo puxa moderno; luz colorida, palco, telão ou neon puxam neon; embalagem kraft, letra cursiva e doce caseiro puxam caderno.
 - Escolha fontHeading e fontBody da lista da personalidade pelo tipo de letra do logo ou do letreiro (serifa, condensada, grotesca, cursiva).
 - As cores o sistema tira das imagens; mesmo assim devolva primary e accent (servem quando a leitura falha).
 - Some "logo": true no JSON se a primeira imagem (a foto de perfil) for de fato um logo ou a marca da loja; false se for foto de comida, de pessoa, da fachada ou qualquer outra coisa.
@@ -556,11 +642,12 @@ ${JSON.stringify(Object.fromEntries(NAMES.map((n) => [type(n), COPY[n]])))}
 
 Variantes:
 - Header: simple (barra fixa) · centered (nome centralizado) · bar (barra na cor da marca)
-- Hero: photo (foto em tela cheia) · split (texto e foto) · card (foto com cartão por cima) · centered (sem foto, cor ou textura da personalidade) · minimal (só tipografia). photo, split e card só se houver foto.
-- Services: cards (grade) · list (linhas, preço à direita) · icons (igual a cards) · menu (cardápio com pontilhado, bom pra comida)
+- Hero: photo (foto em tela cheia) · card (foto com cartão por cima) · poster (o NOME gigante sobre um campo da cor da marca, foto inclinada embaixo, nota como selo; funciona sem foto) · collage (nome grande ao lado de duas fotos sobrepostas e inclinadas) · centered (sem foto, cor ou textura) · minimal (só tipografia). photo, card e collage só se houver foto.
+- Services: cards (grade) · list (linhas, preço à direita) · icons (igual a cards) · menu (cardápio com pontilhado, bom pra comida) · big (cada item em letra enorme, como placa; bom com 3 a 5 itens de nome curto)
 - About: split (texto e foto) · centered (frase de abertura grande) · highlights (texto e destaques em blocos)
-- Gallery (precisa de 5 fotos ou mais): mosaic · grid · strip (carrossel)
-- Reviews (precisa de nota boa ou depoimentos): cards · spotlight (um depoimento grande) · score (nota em destaque)
+- Gallery (precisa de 5 fotos ou mais): mosaic · grid · strip (carrossel) · collage (fotos com borda branca, inclinadas, como coladas na parede)
+- Reviews (precisa de nota boa ou depoimentos): cards · spotlight (um depoimento grande) · score (nota em destaque) · wall (depoimentos como bilhetes de tamanhos e cores diferentes, nota como selo)
+- Marquee {items}: faixa que corre de lado entre seções, com 3 a 5 frases de 1 a 4 palavras, TODAS fatos dos dados (o que vende, o bairro, o horário, o que os depoimentos elogiam). Ex.: ["Karaokê toda noite", "Jogo no telão", "Largo do Mountela", "Aberto até 1h"]. band (na cor da marca) · outline (letra gigante vazada) · tape (fita inclinada). No máximo 1.
 - LocationHours: map · cards · banner (mapa largo)
 - Cta (chamada entre seções, no máximo 2): band · card · split
 - Footer: dark · light · brand
@@ -586,7 +673,7 @@ Como escrever (o texto é o que mais denuncia site feito por IA; leia em voz alt
 - Services: 3 a 6 itens reais pro tipo de negócio (os do site antigo, quando houver), com descrição de uma linha. Preço só se estiver nos dados ou no site antigo.
 - About: 2 parágrafos curtos (separe com \\n\\n). Nunca invente história, ano de fundação, nomes, prêmios ou números: só o que estiver nos dados ou no site antigo.
 - highlights: até 4, de 1 a 3 palavras, sem fato inventado.
-- Ritmo: alterne seções claras e coloridas; não repita a variante de Cta.`;
+- Ritmo: alterne seções claras e coloridas; não repita a variante de Cta. A ordem das seções é sua: siga a gramática da direção, não a ordem desta lista.`;
 
 /**
  * The brand images for the model, in order: profile picture, facade, up to 2 posts. Our own R2
@@ -616,7 +703,7 @@ async function draftWithModel(env: Env, input: SiteInput): Promise<Draft> {
 	const old = currentSite
 		? `\n\nSite antigo do negócio (${currentSite.url}), o texto da página:\n${[currentSite.title, currentSite.description].filter(Boolean).join("\n")}\n${currentSite.text}`
 		: "";
-	const facts = `Dados do negócio:\n${JSON.stringify(data, null, 1)}${old}`;
+	const facts = `Dados do negócio:\n${JSON.stringify(data, null, 1)}${old}\n\nDireções sugeridas pra este negócio, nesta ordem: ${suggestDirections(input).join(", ")}.`;
 	const user = images.length
 		? [
 				{ type: "text", text: `${facts}\n\nImagens da marca, nesta ordem: ${input.logoUrl ? "foto de perfil do Instagram, " : ""}fachada ou foto do Google${input.instagramPosts?.length ? ", posts recentes" : ""}.` },

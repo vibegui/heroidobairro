@@ -46,6 +46,7 @@ const EDIT = `
 AGORA VOCÊ ESTÁ AJUSTANDO um site que já existe. Vem o site atual (JSON), os dados do negócio e o pedido de quem está vendendo o site.
 Devolva o site INTEIRO atualizado, no mesmo formato acima ({"theme","seo","sections"}), mais "changes": uma frase curta em português dizendo o que você mudou (ex.: "Troquei a cor principal pra azul e tirei as avaliações.").
 - Mude só o que foi pedido; o resto fica igual (mesmas seções, variantes, textos e tema).
+- Pedido de cor ("mais escuro", "muda pra azul"): mude só primary/accent. A direção de arte (personality), as fontes e as variantes ficam: o site continua com a mesma cara.
 - "Difícil de ler", "cores ruins": fundo claro com texto escuro, primary mais forte; troque a personalidade se precisar.
 - "Mais moderno", "mais chique" etc.: personalidade, fontes, variantes e texto.
 - Tirar uma seção = não devolver ela. Pôr uma seção = devolver ela (o sistema só mostra se houver dados pra ela).
