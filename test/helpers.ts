@@ -11,6 +11,7 @@ export function fakeD1() {
 			bind: (...a: any[]) => ((args = a), stmt),
 			run: async () => ({ meta: { changes: db.prepare(sql).run(...args).changes } }),
 			all: async () => ({ results: db.prepare(sql).all(...args) }),
+			first: async () => db.prepare(sql).get(...args) ?? null,
 		};
 		return stmt;
 	};
@@ -23,3 +24,18 @@ export async function sign(body: string, ts = Math.floor(Date.now() / 1000)) {
 	const hex = [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
 	return new Headers({ "tyxter-webhook-id": "evt_1", "tyxter-webhook-timestamp": String(ts), "tyxter-webhook-signature": hex });
 }
+
+/** Just enough of R2 over a Map. */
+export function fakeR2() {
+	const store = new Map<string, string>();
+	const obj = (k: string) => ({ body: store.get(k), httpEtag: "e", json: async () => JSON.parse(store.get(k)!), text: async () => store.get(k)! });
+	return {
+		store,
+		head: async (k: string) => (store.has(k) ? {} : null),
+		get: async (k: string) => (store.has(k) ? obj(k) : null),
+		put: async (k: string, body: string) => void store.set(k, String(body)),
+		delete: async (k: string) => void store.delete(k),
+		list: async ({ prefix }: { prefix: string }) => ({ objects: [...store.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })) }),
+	};
+}
+

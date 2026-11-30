@@ -1,13 +1,13 @@
 import { balance, NoCredits, PACKAGE_LIST } from "./credits.ts";
-import type { Env, Message } from "./db.ts";
+import { claimSearch, type Env, type Message } from "./db.ts";
 import { complete } from "./llm.ts";
 import { ROUTER_MODEL } from "./router.ts";
 import { addNearby, loadNearby, pickedNumber, saveNearby, siteInput, tapped, withSitePhotos } from "./pick.ts";
-import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, namesMatch, searchByName, searchNearby } from "./places.ts";
+import { type Business, CAPTION_MAX, card, cepIn, formatDistance, geocodeText, sameName, searchByName, searchNearby } from "./places.ts";
 import { saveBrand, withBrand } from "./brand.ts";
 import { quickRaioX, type RaioX, raioXWithInstagram } from "./raiox.ts";
 import { proposalPrep, sendProposal } from "./proposal.ts";
-import { afterSite, KIT_TIP } from "./sales.ts";
+import { AFTER_SALE_FAQ, afterSite, KIT_TIP } from "./sales.ts";
 import { generateAndPublish } from "./site/generate.ts";
 import { publishOg } from "./site/og.ts";
 import type { ListRow } from "./tyxter.ts";
@@ -48,6 +48,10 @@ Busca pelo nome ou pelo tipo: você CONSEGUE procurar negócios no Google Maps p
 - O marcador não aparece pra pessoa: o sistema procura e manda o card de cada resultado (foto, nome, endereço e o raio-x) e pergunta qual é. Não peça localização antes, não liste nada, não prometa dado nenhum.
 - Se vier "[busca: nada encontrado para …]", diga que não achou e peça o nome como aparece no Google Maps, ou a rua e o bairro. Nada de piada com o nome: pode ser que a pessoa digitou errado.
 
+Depois da venda (a verdade é esta, não diga nada diferente, não diga que não tem como publicar e não mande falar com a equipe):
+${AFTER_SALE_FAQ}
+Se perguntarem como publicar, colocar no ar ou tirar a faixa, responda com o primeiro item acima.
+
 Quanto custa: cada site gerado usa 1 crédito. Hoje, no Builders Day, quem chega ganha créditos de presente na primeira mensagem: dá pra testar sem pagar nada. Pra ver o saldo ou comprar mais, é só a pessoa pedir do jeito dela ("quanto eu tenho?", "compra 10 créditos"). Pacotes (Pix):
 ${PACKAGE_LIST}
 Nunca mande a pessoa procurar preço no site: a resposta é essa.
@@ -57,7 +61,7 @@ Como responder:
 - Formatação do WhatsApp: *negrito*, _itálico_, listas com "-" ou números. Nada de títulos com #, tabelas ou links em markdown.
 - Faça uma pergunta por vez quando faltar informação (nome do negócio, bairro, o que o dono reclama).
 - Prometa o primeiro passo, nunca renda garantida.
-- Nada no ar vai pro público sem o "sim" do dono do negócio. Lembre a pessoa disso quando for publicar.
+- Nada vira oficial sem o "sim" do dono do negócio. Lembre a pessoa disso quando for publicar.
 - A pessoa fala do jeito dela, sem comando: nunca diga que ela precisa mandar uma palavra exata ou tocar num menu. Convide com "é só me pedir".
 - Se não souber algo do negócio, pergunte. Não invente endereço, horário, avaliação ou telefone.`;
 
@@ -181,6 +185,8 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 		return byName(env, ask[2].trim(), ask[1] === "tipo" ? "type" : "name", history, send, deadline, who);
 	}
 
+	// A newer location/search for this contact supersedes this one: it stops sending (live() false).
+	const live = who ? await claimSearch(env.DB, who.contact) : async () => true;
 	// The greeting and the search run together; the list goes right after the greeting.
 	const [greeting, found] = await Promise.all([
 		chat(env, text, history),
@@ -189,6 +195,7 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 			return null;
 		}),
 	]);
+	if (!(await live())) return;
 	if (greeting) await send({ text: greeting });
 	if (!found) return send({ text: "Opa, a busca de negócios falhou agora. Me manda a localização de novo daqui a pouco?" });
 	if (!found.length) return send({ text: "Não achei comércio pertinho daí. Quer mandar outra localização?" });
@@ -201,8 +208,10 @@ export async function reply(env: Env, text: string, history: Message[], send: Se
 	await send({ text: SEARCHING_DONE });
 	for (const [i, b] of found.entries()) {
 		const raio = await raios[i]!;
+		if (!(await live())) return;
 		await send(b.photoUrl ? { image: b.photoUrl, caption: card(b, i, raio, CAPTION_MAX) } : { text: card(b, i, raio, Infinity) });
 	}
+	if (!(await live())) return;
 	if (who) await saveNearby(env.DB, who.contact, found).catch((err) => console.error("save nearby failed", { err: String(err) }));
 	await send(pickList(found));
 	await saveBrands(env, found, full);
@@ -223,15 +232,16 @@ async function saveBrands(env: Env, found: Business[], raios: Promise<RaioX>[]) 
  * the nearby flow, then "which one?" (or "is it this one?"). Near the person's last location, if any.
  */
 async function byName(env: Env, name: string, kind: "name" | "type", history: Message[], send: Send, deadline: number, who?: Who): Promise<void> {
+	const live = who ? await claimSearch(env.DB, who.contact) : async () => true;
 	const near = [...history].reverse().find((m) => m.direction === "in" && (coordinates(m.text) || mapsLink(m.text)));
 	const found = await searchByName(env, name, near && (coordinates(near.text) ?? mapsLink(near.text)), kind).catch((err) => {
 		console.error("search by name failed", { err: String(err) });
 		return null;
 	});
 	if (!found) return send({ text: "Opa, a busca falhou agora. Me manda o nome de novo daqui a pouco?" });
-	// "Faz o site do X" and X isn't on the list: one clear match → straight to the site, no "é esse?".
+	// "Faz o site do X" and X isn't on the list: the exact name → straight to the site; anything fuzzier → "é esse?".
 	const asked = name.split(",")[0]!;
-	if (who?.search?.make && kind === "name" && found.length && (found.length === 1 || namesMatch(found[0]!.name, asked))) {
+	if (who?.search?.make && kind === "name" && found.length && sameName(asked, found[0]!.name)) {
 		await addNearby(env.DB, who.contact, [found[0]!]);
 		await pickSite(env, history.at(-1)?.text ?? name, history, send, { ...who, pick: 1, search: undefined });
 		return;
@@ -245,11 +255,14 @@ async function byName(env: Env, name: string, kind: "name" | "type", history: Me
 	// Late ones go out quick; the brand still waits for the full one (after the list, best effort).
 	const full = found.map((b, i) => raioXWithInstagram(env, b, i));
 	const raios = full.map((r, i) => inTime(r, found[i]!, i, deadline));
+	if (!(await live())) return;
 	await send({ text: FOUND_BY_NAME });
 	for (const [i, b] of found.entries()) {
 		const raio = await raios[i]!;
+		if (!(await live())) return;
 		await send(b.photoUrl ? { image: b.photoUrl, caption: card(b, i, raio, CAPTION_MAX) } : { text: card(b, i, raio, Infinity) });
 	}
+	if (!(await live())) return;
 	// Added in front of the saved list, not over it: the businesses shown before stay pickable.
 	if (who) await addNearby(env.DB, who.contact, found).catch((err) => console.error("save nearby failed", { err: String(err) }));
 	await send(pickList(found, found.length === 1 ? IS_IT : PICK_ONE));

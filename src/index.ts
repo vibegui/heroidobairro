@@ -1,8 +1,9 @@
 import { Hono } from "hono";
 import { mcpAuthorized } from "./auth.ts";
 import { creditsCommand, grantPromo, notify, onPaymentPaid, reconcilePending } from "./credits.ts";
-import { type Env, ensureSchema, firstDelivery, getConversation, saveMessage, setName } from "./db.ts";
+import { type Env, ensureSchema, firstDelivery, getConversation, rememberWaId, saveMessage, setName } from "./db.ts";
 import { dev } from "./dev.ts";
+import { sendFollowups } from "./followup.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
 import { makeDeckFromDocument } from "./make.ts";
 import { handleMcp } from "./mcp.ts";
@@ -13,7 +14,7 @@ import { asText, type Outbound, reply, type Send } from "./reply.ts";
 import { RESERVED, SITE_DOMAIN, siteKey } from "./site/generate.ts";
 import { lab } from "./site/lab.ts";
 import { ogKey, publishOg } from "./site/og.ts";
-import { inboundDocument, inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
+import { contactKey, inboundDocument, inboundText, markRead, sendDocument, sendImage, sendList, sendText, toE164, tyxter, verifySignature, waitDispatched } from "./tyxter.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -28,6 +29,7 @@ app.use("*", async (c, next) => {
 	const proposal = /^\/p\/([^/]+)$/.exec(c.req.path)?.[1];
 	return proposal ? serveProposal(c.env, slug, proposal) : notFound();
 });
+
 app.get("/s/:slug", (c) => serveSite(c.env, c.req.param("slug")));
 app.get("/s/:slug/og.jpg", (c) => serveOg(c.env, c.req.param("slug")));
 app.get("/s/:slug/p/:file", (c) => serveProposal(c.env, c.req.param("slug"), c.req.param("file")));
@@ -217,7 +219,8 @@ app.post("/tyxter/webhook", async (c) => {
 		return c.text("ok");
 	}
 
-	const contact = toE164(data.sender.id);
+	const contact = contactKey(data.sender.id);
+	await rememberWaId(c.env.DB, contact, toE164(data.sender.id));
 	const name = [data.sender.profile_name, data.metadata?.name].find((n) => typeof n === "string" && n.trim()) as string | undefined;
 	if (!name) c.executionCtx.waitUntil(learnName(c.env, contact, data.message_id));
 	if (isLocation(data.content)) {
@@ -372,9 +375,17 @@ app.all("/mcp", async (c) => {
 
 export default {
 	fetch: app.fetch,
-	/** Every minute: credit Pix payments whose payment.paid never arrived. */
+	/** Every minute: credit Pix payments whose payment.paid never arrived, the ~20h nudge. */
 	async scheduled(_e: ScheduledController, env: Env, ctx: ExecutionContext) {
-		ctx.waitUntil(ensureSchema(env.DB).then(() => reconcilePending(env)).then((done) => Promise.all(done.map((d) => notify(env, d.contact, d.text)))));
+		const run = (name: string, job: () => Promise<unknown>) => job().catch((err) => console.error("cron job failed", { name, err: String(err) }));
+		ctx.waitUntil(
+			ensureSchema(env.DB).then(() =>
+				Promise.all([
+					run("payments", async () => Promise.all((await reconcilePending(env)).map((d) => notify(env, d.contact, d.text)))),
+					run("followups", () => sendFollowups(env)),
+				]),
+			),
+		);
 	},
 	/** REPLIES: one inbound message per batch (max_batch_size 1), acked whatever happens (max_retries 0). */
 	async queue(batch: MessageBatch<Job>, env: Env) {

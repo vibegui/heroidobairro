@@ -6,7 +6,7 @@ import { ROUTER_MODEL, routed } from "../src/router.ts";
 import { afterSite } from "../src/sales.ts";
 import { editsLeft } from "../src/site/edit.ts";
 import { generateAndPublish } from "../src/site/generate.ts";
-import { fakeD1 } from "./helpers.ts";
+import { fakeD1, fakeR2 } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -15,20 +15,6 @@ afterEach(() => {
 
 const C = "+5521999990000";
 const biz = { name: "Padaria Estrela", category: "Padaria", phone: "(21) 99999-0000", address: "R. A, 1 - Tijuca", rating: 4.6, reviews: 212 };
-
-/** Just enough of R2 over a Map. */
-function fakeR2() {
-	const store = new Map<string, string>();
-	const obj = (k: string) => ({ json: async () => JSON.parse(store.get(k)!), text: async () => store.get(k)! });
-	return {
-		store,
-		head: async (k: string) => (store.has(k) ? {} : null),
-		get: async (k: string) => (store.has(k) ? obj(k) : null),
-		put: async (k: string, body: string) => void store.set(k, String(body)),
-		delete: async (k: string) => void store.delete(k),
-		list: async ({ prefix }: { prefix: string }) => ({ objects: [...store.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })) }),
-	};
-}
 
 async function setup() {
 	const DB = fakeD1();
@@ -155,4 +141,16 @@ test("quota: 5 free edits (undo free), hint at 2 left, offer at 0, 'sim' spends 
 	expect(later.at(-1).messages[1].content).toContain("Pedido: tira as avaliações");
 	expect(await balance(env.DB, C)).toBe(0);
 	expect(await editsLeft(env.DB, slug)).toBe(4);
+});
+
+test("edit_site: the model changed nothing (missing data) → asks for it, no 'atualizei', no edit used, site untouched", async () => {
+	const { env, store, slug } = await setup();
+	const before = store.get(`sites/${slug}/index.html`)!;
+	const page = JSON.parse(store.get(`sites/${slug}/pages-home.json`)!);
+	mockLLM({ action: "edit_site", feedback: "põe o preço do pão" }, { ...page, changes: "Ainda não mudei nada porque faltam informações: qual é o preço do pão?" });
+	const r = await run(env, "põe o preço do pão");
+	expect(r.texts[1]).not.toContain("atualizei");
+	expect(r.texts[1]).toContain("qual é o preço do pão?");
+	expect(store.get(`sites/${slug}/index.html`)).toBe(before);
+	expect(await editsLeft(env.DB, slug)).toBe(5);
 });

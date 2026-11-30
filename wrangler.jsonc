@@ -14,6 +14,7 @@
 	// The webhook stays on *.workers.dev (registered at Tyxter).
 	// Keep *.workers.dev on: the Tyxter webhook and the deco.chat admin connection point there.
 	"workers_dev": true,
+	// Every minute: Pix reconcile, the ~20h "mostrou pro dono?" nudge (index.ts scheduled).
 	"triggers": { "crons": ["* * * * *"] },
 	"routes": [
 		{ "pattern": "heroidobairro.com.br", "custom_domain": true },

@@ -268,7 +268,7 @@ export function plainRaioX(b: Business, i: number, site: Site, instagram?: Insta
 	const reviews = b.rating
 		? [
 				`${b.rating.toFixed(1).replace(".", ",")} (${b.reviews ?? 0} avaliações)`,
-				...(bad.length ? [`${bad.length} reclamação${bad.length > 1 ? "ões" : ""} entre as avaliações em destaque`] : []),
+				...(bad.length ? [`${bad.length} ${bad.length > 1 ? "reclamações" : "reclamação"} entre as avaliações em destaque`] : []),
 			]
 		: ["sem avaliações no Google"];
 	const pick =
@@ -276,19 +276,30 @@ export function plainRaioX(b: Business, i: number, site: Site, instagram?: Insta
 			? ["Site", "endereço, horário, fotos e WhatsApp num lugar só"]
 			: weakSite(check)
 				? ["Site", `o site atual tira nota ${check!.score}/10`]
-			: !instagram && !igUnchecked
-				? ["Posts", "o negócio não aparece no Instagram"]
-				: instagram && stale(instagram)
-					? ["Posts", "o Instagram está parado há mais de um mês"]
-					: ["Identidade visual", "padronizar logo e cores"];
+				: notSite(instagram, igUnchecked);
 	return raioXText(i, b.name, [
 		["🎨", "Identidade visual", photos],
 		["🌐", "Site", siteBullets(site, check)],
-		["📸", "Instagram", igUnchecked ? ["não deu tempo de procurar"] : instagramBullets(instagram)],
+		// Nobody looked (the quick card): no 📸 at all, rather than "não deu tempo de procurar" on most cards.
+		...(igUnchecked ? [] : [["📸", "Instagram", instagramBullets(instagram)] as [string, string, string[]]]),
 		["⭐", "Avaliações", reviews],
 		["👉", "Oportunidade", [`*${pick[0]}*: ${pick[1]}`]],
 	]);
 }
+
+/** The case when Site isn't it: Posts if the Instagram is missing or quiet, else identity. Only facts we have. */
+function notSite(instagram?: Instagram, igUnchecked = false): [string, string] {
+	if (!instagram && !igUnchecked) return ["Posts", "o negócio não aparece no Instagram"];
+	if (instagram && stale(instagram)) return ["Posts", "o Instagram está parado há mais de um mês"];
+	return ["Identidade visual", "padronizar logo e cores"];
+}
+
+/** An own site that already works (checklist ≥ 8, or HTTPS + phone + WhatsApp when unscored): Site isn't the pitch. */
+export const goodSite = (site?: Site, check?: SiteCheck) =>
+	check ? check.checks.online && check.score >= 8 : site?.kind === "own" && !!site.ok && !!site.https && !!site.mobile && !!site.whatsapp;
+
+/** "porque" that claims an Instagram we didn't find ("clientes chegam pelo Instagram" next to "📸 não encontrado"). */
+const claimsInstagram = (why: string) => /\binsta(gram)?\b/i.test(why) && !/\b(sem|nao|não|nenhum|falta|ausente|parado|inexistente)\b/i.test(why);
 
 /** WhatsApp layout: bold title, then each front as an emoji + bold heading with bullets, a blank line between. */
 export function raioXText(i: number, name: string, sections: [emoji: string, title: string, bullets: string[]][]): string {
@@ -306,7 +317,7 @@ Cada lista tem de 1 a 3 tópicos curtos (até 10 palavras cada), sem ponto final
 - site: o fato do site, sem contradizer os fatos (ex.: "não tem site", "só telefone e horário no Google").
 - site_problemas: só quando houver site.critica nos fatos (o site atual lido por nós, com o print dele no celular como última imagem): exatamente 3 problemas concretos que o cliente encontra nesse site, do mais grave pro menos, até 12 palavras cada. Use o texto da página, o print e o checklist (não contradiga o checklist: se ele diz que tem WhatsApp, não diga que falta). Exemplos do tom: "cardápio só em PDF, ruim de ler no celular", "letra miúda e cinza sobre fundo branco", "o primeiro botão leva pro Facebook". Sem site.critica, devolva [].
 - avaliacoes: primeiro "nota (quantidade avaliações)", depois "elogiam: ..." e "reclamam: ..." (das avaliações dadas; omita o que não houver).
-- oportunidade: a vertente é UMA de "Identidade visual", "Site", "Posts", a de caso mais forte; "porque" em até 15 palavras. O Instagram está nos fatos (perfil, origem e, quando lido, seguidores, posts, dias desde o último post, posts nos últimos 30 dias): sem perfil, ou parado há mais de um mês, Posts é um caso forte. Site próprio com site.critica.nota até 5 é um caso forte de Site.
+- oportunidade: a vertente é UMA de "Identidade visual", "Site", "Posts", a de caso mais forte; "porque" em até 15 palavras. O Instagram está nos fatos (perfil, origem e, quando lido, seguidores, posts, dias desde o último post, posts nos últimos 30 dias): sem perfil, ou parado há mais de um mês, Posts é um caso forte. Site próprio com site.critica.nota até 5 é um caso forte de Site; com nota 8 ou mais (ou site próprio com HTTPS, celular e WhatsApp), NÃO escolha Site. Com instagram null, não diga que o negócio tem Instagram nem que clientes chegam por ele. O "porque" só cita fatos dados.
 
 Regras: só use os fatos e o que está visível nas fotos. Não invente nomes, números, posts nem reclamações. Português do Brasil, direto, decimais com vírgula (4,6).`;
 
@@ -321,7 +332,7 @@ const jsonOf = (raw: string): any => {
 };
 
 /** The model's JSON → the WhatsApp layout. Undefined when it's not the expected shape. `check`: 🌐 is ours (score + problems). */
-export function fromModel(i: number, name: string, raw: string, instagram?: Instagram, check?: SiteCheck): string | undefined {
+export function fromModel(i: number, name: string, raw: string, instagram?: Instagram, check?: SiteCheck, site?: Site): string | undefined {
 	try {
 		const j = jsonOf(raw);
 		if (!j) return;
@@ -332,9 +343,12 @@ export function fromModel(i: number, name: string, raw: string, instagram?: Inst
 			["📸", "Instagram", instagramBullets(instagram)], // ours: the model doesn't get to rephrase where it came from
 			["⭐", "Avaliações", list(j.avaliacoes)],
 		];
-		const v = j.oportunidade?.vertente;
+		let v = j.oportunidade?.vertente;
 		if (sections.some(([, , xs]) => !xs.length) || !VERTENTES.includes(v)) return;
-		const why = typeof j.oportunidade.porque === "string" ? j.oportunidade.porque.trim().replace(/\.$/, "") : "";
+		let why = typeof j.oportunidade.porque === "string" ? j.oportunidade.porque.trim().replace(/\.$/, "") : "";
+		// The opportunity cites only what the card shows: a good own site isn't a Site pitch, no Instagram isn't "chegam pelo Instagram".
+		if (v === "Site" && goodSite(site, check)) [v, why] = notSite(instagram);
+		else if (!instagram && claimsInstagram(why)) [v, why] = v === "Posts" ? ["Posts", "o negócio não aparece no Instagram"] : [v, ""];
 		return raioXText(i, name, [...sections, ["👉", "Oportunidade", [why ? `*${v}*: ${why}` : `*${v}*`]]]);
 	} catch {
 		return;
@@ -426,7 +440,7 @@ export async function raioXWithInstagram(env: Env, b: Business, i: number): Prom
 	try {
 		const text = await complete(env, messages, { maxTokens: 2_000, timeoutMs: 15_000 }); // thinking counts against max_tokens
 		const siteCheck = check && text ? withProblems(check, jsonOf(text)?.site_problemas) : check;
-		const out = text && fromModel(i, b.name, text, instagram, siteCheck);
+		const out = text && fromModel(i, b.name, text, instagram, siteCheck, site);
 		if (out) return { text: out, instagram, siteCheck, siteContent: content };
 		console.warn("raio-x off format", { name: b.name, text: text?.slice(0, 300) });
 	} catch (err) {

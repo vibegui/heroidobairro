@@ -5,6 +5,7 @@ import type { Env } from "./db.ts";
 import { complete } from "./llm.ts";
 import { loadNearby } from "./pick.ts";
 import type { Business } from "./places.ts";
+import { EDITS_PER_CREDIT, FREE_EDITS, makeOfficial } from "./site/edit.ts";
 
 export type Status = "site_pronto" | "abordado" | "objecao" | "fechado" | "perdido";
 export type SalesBusiness = Partial<Business> & { name: string };
@@ -73,7 +74,7 @@ Escreva o *kit de venda* com exatamente estas 5 partes, cada uma com o título e
 1. *Abordagem* (3 linhas): o que dizer primeiro, já mostrando a prévia no celular.
 2. *Preço*: quanto pedir e por quê, ancorado no que o negócio perde sem presença (use os fatos).
 3. *Objeções*: uma linha de resposta pra cada: "já tenho Instagram", "não tenho dinheiro agora", "meu sobrinho faz", "pra que site?".
-4. *Fechamento*: a frase pra fechar + como receber (Pix na chave do herói; site oficial depois do pagamento).
+4. *Fechamento*: a frase pra fechar + como receber (Pix na chave do herói; depois do Pix o herói manda "fechei <valor>" pra gente e o site vira oficial na hora).
 5. *Follow-up*: a mensagem pronta pra mandar pro dono em 2 dias se ele não responder.`;
 }
 
@@ -181,7 +182,10 @@ async function move(db: D1Database, deal: Deal, to: Status, opts: { price?: numb
 
 // ---- WhatsApp
 
-export type Command = { kind: "kit" } | { kind: "said"; text: string } | { kind: "closed"; price?: number } | { kind: "lost" };
+export type Command = { kind: "kit" } | { kind: "said"; text: string } | { kind: "closed"; price?: number } | { kind: "lost" } | { kind: "publish" };
+
+/** "como publico?", "como coloco no ar", "tirar a faixa", "como deixo oficial": the AFTER_SALE answer. */
+const PUBLISH = /\b(como|quero|posso|da pra|pra) .*\b(publico|publicar|publica|coloco no ar|colocar no ar|por no ar|boto no ar|deixo oficial|deixar oficial|oficializar|tiro a faixa|tirar a faixa)\b|^(tira|tirar) (a|essa) faixa/;
 
 const norm = (s: string) => s.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ");
 
@@ -193,22 +197,42 @@ export function parseCommand(text: string): Command | undefined {
 	const closed = /^fechei(?: (?:por|em|a))?(?: ?r\$)? ?(\d{1,5}(?:[.,]\d{1,2})?)?(?: reais)?!*$/.exec(t);
 	if (closed) return { kind: "closed", price: closed[1] ? Math.round(Number(closed[1].replace(",", "."))) : undefined };
 	if (/^perdi( (o negocio|a venda|ele|essa))?!*$/.test(t)) return { kind: "lost" };
+	if (t.length < 100 && PUBLISH.test(t)) return { kind: "publish" };
 }
 
 export const NO_DEAL = "Você ainda não tem nenhum site pronto pra vender 🙂 Me manda sua localização (📎 → Localização) que eu acho os negócios aqui perto.";
 const siteUrl = (d: Deal) => `https://${d.slug}.heroidobairro.com.br`;
 
-export const DELIVERY = (price?: number | null) => `*Checklist de entrega* ✅
-1. Confirma o Pix${price ? ` de R$ ${price}` : ""} na *sua* chave antes de entregar.
-2. Domínio: pede pro dono escolher o endereço (ex.: nomedaloja.com.br) e me avisa aqui pra tirar a faixa de prévia.
-3. Google: no Perfil da Empresa dele (business.google.com), cola o link do site e confere horário e telefone.
-4. Edição: mostra pro dono que é só te mandar a mudança (preço, foto, horário) que você atualiza.
-5. Pede uma indicação: "conhece outro comércio aqui que precisa disso?"`;
+/**
+ * What happens after the sale: ONE source for the checklist after "fechei" (DELIVERY), the chat agent's FAQ
+ * (reply.ts SYSTEM) and the answer to "como publico?". On 29/nov the agent said "não tenho comando pra
+ * publicar" and "quando o pagamento for confirmado sai a faixa"; both false. Change it here only.
+ */
+export const AFTER_SALE = {
+	official: `Como deixar o site oficial: o dono diz sim → ele paga o Pix na *sua* chave (o Herói do Bairro não recebe nem vê esse dinheiro, então não existe "confirmação de pagamento" do nosso lado) → você me manda *fechei <valor>* (ex.: fechei 300) → na hora eu tiro a faixa "não oficial" e o site passa a poder aparecer no Google.`,
+	domain: (slug = "nomedaloja") => `Domínio: por enquanto o site fica em ${slug}.heroidobairro.com.br; domínio próprio está chegando.`,
+	edits: `Quem edita: você, por aqui no chat ("muda o horário", "troca a foto", "desfaz"). O dono pede pra você. ${FREE_EDITS} ajustes inclusos por site; depois, 1 crédito libera mais ${EDITS_PER_CREDIT}.`,
+	hosting: `Manutenção: o site fica hospedado com a gente e hoje não tem mensalidade. Se quiser, combine com o dono um valor mensal pelos ajustes que você faz.`,
+	google: `Google: no Perfil da Empresa do dono (business.google.com), cola o link do site e confere horário e telefone.`,
+	bigger: `Loja virtual, e-commerce, sistema, integrações ou site com muito volume: aí não é com a gente, indique o *Dex*, o agente da deco (https://decocms.com).`,
+};
+
+/** The FAQ the agent answers from (reply.ts SYSTEM) and "como publico?" gets verbatim. */
+export const AFTER_SALE_FAQ = [AFTER_SALE.official, AFTER_SALE.domain(), AFTER_SALE.edits, AFTER_SALE.hosting, AFTER_SALE.bigger].map((l) => `- ${l}`).join("\n");
+
+export const DELIVERY = (price?: number | null, official?: boolean, slug?: string) => `*Checklist de entrega* ✅
+1. Confirma o Pix${price ? ` de R$ ${price}` : ""} na *sua* chave antes de entregar (a gente não vê esse pagamento).
+2. ${official ? `Faixa: tirei a faixa "não oficial", o site agora é oficial e pode aparecer no Google.` : `Faixa: não consegui tirar a faixa agora; me manda *fechei* de novo daqui a pouco.`}
+3. ${AFTER_SALE.google}
+4. ${AFTER_SALE.domain(slug)}
+5. ${AFTER_SALE.edits}
+6. Pede uma indicação: "conhece outro comércio aqui que precisa disso?"`;
 
 /** WhatsApp sales commands, answered before reply(). Null = not a sales command. */
 export async function salesCommand(env: Env, contact: string, text: string): Promise<string | null> {
 	const cmd = parseCommand(text);
 	if (!cmd) return null;
+	if (cmd.kind === "publish") return AFTER_SALE_FAQ;
 	const deal = await latestDeal(env.DB, contact);
 	if (!deal) return NO_DEAL;
 	const b: SalesBusiness = deal.data ? JSON.parse(deal.data) : { name: deal.business };
@@ -226,7 +250,14 @@ export async function salesCommand(env: Env, contact: string, text: string): Pro
 	if (cmd.kind === "closed") {
 		const price = cmd.price && cmd.price > 0 ? cmd.price : (deal.price ?? undefined);
 		await move(env.DB, deal, "fechado", { price, note: `fechado${price ? ` por R$ ${price}` : ""}` });
-		return `🎉🦸 *Fechou ${deal.business}${price ? ` por R$ ${price}` : ""}!* Você é o herói do bairro.\n\n${DELIVERY(price)}`;
+		// "fechei" IS the publish step: the ribbon and the noindex go away now (see AFTER_SALE.official).
+		const official = env.SITES
+			? await makeOfficial(env, deal.slug).then(
+					() => true,
+					(err) => (console.error("make official failed", { slug: deal.slug, err: String(err) }), false),
+				)
+			: false;
+		return `🎉🦸 *Fechou ${deal.business}${price ? ` por R$ ${price}` : ""}!* Você é o herói do bairro.${official ? `\n\nO site já é oficial: ${siteUrl(deal)}` : ""}\n\n${DELIVERY(price, official, deal.slug)}`;
 	}
 
 	// lost: the next business from the last list that has no deal yet

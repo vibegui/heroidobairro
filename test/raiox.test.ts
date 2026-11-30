@@ -206,3 +206,13 @@ test("raio-x reads the profile via Apify (with APIFY_API_TOKEN): counts in the c
 	await raioX({ DB: {} as any, OPENROUTER_API_KEY: "k" }, b, 0);
 	expect(apify).toBeUndefined(); // no token, no Apify
 });
+
+test("fromModel: the opportunity only cites what the card shows", () => {
+	const base = { identidade: ["logo"], site: ["site próprio"], avaliacoes: ["4,5 (100 avaliações)"] };
+	const good = { kind: "own" as const, ok: true, https: true, mobile: true, whatsapp: true };
+	const site = fromModel(0, "Padaria", JSON.stringify({ ...base, oportunidade: { vertente: "Site", porque: "site desatualizado" } }), undefined, undefined, good);
+	expect(site).toEndWith("- *Posts*: o negócio não aparece no Instagram"); // a good own site isn't the pitch
+	const insta = fromModel(0, "Padaria", JSON.stringify({ ...base, oportunidade: { vertente: "Identidade visual", porque: "clientes chegam pelo Instagram" } }));
+	expect(insta).toEndWith("👉 *Oportunidade*\n- *Identidade visual*"); // no Instagram found: the claim goes
+	expect(plainRaioX({ name: "X", rating: 3, reviews: 9, reviewSamples: [{ rating: 1, text: "ruim" }, { rating: 2, text: "ruim" }] } as any, 0, { kind: "none" })).toContain("2 reclamações entre");
+});

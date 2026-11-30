@@ -264,7 +264,7 @@ test("reply: a raio-x that isn't ready by the deadline goes out quick, so the ca
 	await reply(e, "um café?", [msg(1, "in", loc), msg(2, "out", SEARCHING_DONE), msg(3, "in", "um café?")], async (m) => void out.push(m), undefined, 50);
 	expect(out.map((m) => asText(m).split("\n")[0])).toEqual(["Bora! ☕", FOUND_BY_NAME, "*1. Café da Galeria* · 10 m", IS_IT]);
 	const raio = asText(out[2]);
-	expect(raio).toContain("📸 *Instagram*\n- não deu tempo de procurar"); // not "não encontrado": nobody looked
+	expect(raio).not.toContain("📸"); // nobody looked: no Instagram section, not "não encontrado" nor "não deu tempo"
 	expect(raio).toContain("👉 *Oportunidade*\n- *Site*");
 	expect(raio).toContain("4,6 (120 avaliações)");
 });
@@ -298,4 +298,26 @@ test("mapsLink: the landing's Google Maps link gives the coordinates", async () 
 	const { mapsLink } = await import("../src/reply.ts");
 	expect(mapsLink("Quero começar pela PEK 170: https://www.google.com/maps/search/?api=1&query=-22.966313,-43.179031")).toEqual({ latitude: -22.966313, longitude: -43.179031 });
 	expect(mapsLink("oi")).toBeUndefined();
+});
+
+test("reply: a newer location supersedes a search still running (one list, not two)", async () => {
+	const { fakeD1 } = await import("./helpers.ts");
+	const { ensureSchema } = await import("../src/db.ts");
+	const DB = fakeD1();
+	await ensureSchema(DB);
+	const t0 = Date.now();
+	globalThis.fetch = mock(async () => {
+		const delay = Date.now() - t0 < 15 ? 150 : 10; // the first search (all its mirrors) is the slow one
+		await new Promise((r) => setTimeout(r, delay));
+		return Response.json({ elements: [{ lat: -22.925, lon: -43.2311, tags: { name: `Padaria ${delay}`, shop: "bakery" } }] });
+	}) as any;
+	const e = { DB, TYXTER_PHONE_NUMBER_ID: "p" };
+	const who = { contact: "+5521999990000", charge: false };
+	const a = "[localização enviada: Tijuca, Rio de Janeiro · Rua X · -22.92490, -43.23110]";
+	const b = "[localização digitada: Rua Y, Tijuca · -22.92500, -43.23120]";
+	const first = run(e, a, [msg(1, "in", a)], who);
+	await new Promise((r) => setTimeout(r, 20));
+	const [outA, outB] = await Promise.all([first, run(e, b, [msg(1, "in", a), msg(2, "in", b)], who)]);
+	expect(outA).toEqual([]); // superseded before it sent anything
+	expect(outB.filter((m) => "list" in m)).toHaveLength(1);
 });

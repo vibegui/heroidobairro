@@ -69,7 +69,7 @@ export const sendText = async (
 	tyxter<{ id: string }>(env, "POST", "/v1/messages", {
 		channel: "whatsapp",
 		sender: { type: "whatsapp_phone_number", id: await senderId(env) },
-		recipient: { type: "phone_e164", id: to },
+		recipient: { type: "phone_e164", id: await sendTo(env, to) },
 		message: { type: "text", text: { body: text } },
 	});
 
@@ -86,7 +86,7 @@ export const sendPixOrder = async (
 	return tyxter<{ id: string }>(env, "POST", "/v1/messages", {
 		channel: "whatsapp",
 		sender: { type: "whatsapp_phone_number", id: await senderId(env) },
-		recipient: { type: "phone_e164", id: to },
+		recipient: { type: "phone_e164", id: await sendTo(env, to) },
 		message: {
 			type: "interactive",
 			interactive: {
@@ -125,7 +125,7 @@ export const sendImage = async (
 	tyxter<{ id: string }>(env, "POST", "/v1/messages", {
 		channel: "whatsapp",
 		sender: { type: "whatsapp_phone_number", id: await senderId(env) },
-		recipient: { type: "phone_e164", id: to },
+		recipient: { type: "phone_e164", id: await sendTo(env, to) },
 		message: { type: "media", media: { kind: "image", link, ...(caption ? { caption } : {}) } },
 	});
 
@@ -140,7 +140,7 @@ export const sendDocument = async (
 	tyxter<{ id: string }>(env, "POST", "/v1/messages", {
 		channel: "whatsapp",
 		sender: { type: "whatsapp_phone_number", id: await senderId(env) },
-		recipient: { type: "phone_e164", id: to },
+		recipient: { type: "phone_e164", id: await sendTo(env, to) },
 		message: { type: "media", media: { kind: "document", link, filename, ...(caption ? { caption } : {}) } },
 	});
 
@@ -166,7 +166,7 @@ export const sendList = async (
 	tyxter<{ id: string }>(env, "POST", "/v1/messages", {
 		channel: "whatsapp",
 		sender: { type: "whatsapp_phone_number", id: await senderId(env) },
-		recipient: { type: "phone_e164", id: to },
+		recipient: { type: "phone_e164", id: await sendTo(env, to) },
 		message: {
 			type: "interactive",
 			interactive: {
@@ -218,6 +218,29 @@ export const markRead = (env: Parameters<typeof tyxter>[0], messageId: string) =
 export function toE164(id: string): string {
 	const t = id.trim();
 	return /^\d{8,15}$/.test(t) ? `+${t}` : t;
+}
+
+/**
+ * THE contact key (D1 `contact` everywhere): E.164, and a Brazilian mobile always with the 9th digit.
+ * WhatsApp sent the same person as +558381811612 (the wa.me first message) and +5583981811612 (the rest),
+ * so they became two contacts with two promos. Mobiles are 8 digits starting 6–9 after the DDD; landlines
+ * (2–5) are left alone. Sends go to the id the contact last wrote from (`wa_ids`, see `sendTo`).
+ */
+export function contactKey(id: string): string {
+	const e = toE164(id);
+	const m = /^\+55(\d{2})([6-9]\d{7})$/.exec(e);
+	return m ? `+55${m[1]}9${m[2]}` : e;
+}
+
+/** Where to send: the raw id the contact last wrote from (Tyxter's 24h window is per id), else the key. */
+export async function sendTo(env: { DB?: D1Database }, contact: string): Promise<string> {
+	if (!env.DB) return contact;
+	try {
+		const { results } = await env.DB.prepare(`SELECT wa_id FROM wa_ids WHERE contact = ?`).bind(contact).all<{ wa_id: string }>();
+		return results[0]?.wa_id ?? contact;
+	} catch {
+		return contact; // no table yet (tests, first request)
+	}
 }
 
 /**

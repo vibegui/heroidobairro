@@ -75,6 +75,12 @@ export function ensureSchema(db: D1Database) {
 				`CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, service TEXT NOT NULL, op TEXT NOT NULL, units REAL NOT NULL, cost_usd REAL NOT NULL, meta TEXT)`,
 				`CREATE INDEX IF NOT EXISTS usage_service_at ON usage (service, at)`,
 				`CREATE TABLE IF NOT EXISTS brands (key TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)`,
+				// The raw WhatsApp id each contact last wrote from (tyxter.contactKey/sendTo): the key adds the BR 9th digit.
+				// The ~20h "mostrou pro dono?" nudge (src/followup.ts): one per deal, ever.
+				`CREATE TABLE IF NOT EXISTS followups (deal_id INTEGER PRIMARY KEY, at INTEGER NOT NULL)`,
+				// The contact's newest search (src/reply.ts): an older one still running stops sending.
+				`CREATE TABLE IF NOT EXISTS searches (contact TEXT PRIMARY KEY, gen TEXT NOT NULL, at INTEGER NOT NULL)`,
+				`CREATE TABLE IF NOT EXISTS wa_ids (contact TEXT PRIMARY KEY, wa_id TEXT NOT NULL)`,
 			].map((sql) => db.prepare(sql)),
 		)
 		.catch((err) => {
@@ -132,6 +138,31 @@ export async function getConversation(db: D1Database, contact: string, limit = 1
 		.bind(contact, limit)
 		.all<Message>();
 	return results.reverse();
+}
+
+/**
+ * A new search for this contact (a location, a CEP, a name): returns `live()`, false once a newer one started.
+ * 29/nov: a CEP sent while the first nearby search ran got two lists (6 cards) back to back.
+ */
+export async function claimSearch(db: D1Database, contact: string): Promise<() => Promise<boolean>> {
+	const gen = crypto.randomUUID();
+	try {
+		await db.prepare(`INSERT INTO searches (contact, gen, at) VALUES (?, ?, ?) ON CONFLICT(contact) DO UPDATE SET gen = excluded.gen, at = excluded.at`).bind(contact, gen, Date.now()).run();
+	} catch {
+		return async () => true; // no table (old tests): never superseded
+	}
+	return async () => {
+		const r = await db.prepare(`SELECT gen FROM searches WHERE contact = ?`).bind(contact).first<{ gen: string }>().catch(() => null);
+		return !r || r.gen === gen;
+	};
+}
+
+/** WhatsApp only takes free-form sends within 24h of the contact's last inbound; 30 min of margin. */
+export const WINDOW_MS = 24 * 3_600_000 - 30 * 60_000;
+
+/** The raw id a contact wrote from, so replies go where Tyxter's 24h window is open. */
+export async function rememberWaId(db: D1Database, contact: string, waId: string) {
+	await db.prepare(`INSERT INTO wa_ids (contact, wa_id) VALUES (?, ?) ON CONFLICT(contact) DO UPDATE SET wa_id = excluded.wa_id`).bind(contact, waId).run();
 }
 
 /** Names a contact once we learn it (WhatsApp profile name). */

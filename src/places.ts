@@ -89,7 +89,7 @@ const FIELDS = [
 /** Places needs its key; DB (optional) records each call's cost (src/usage.ts). */
 export type PlacesEnv = { GOOGLE_PLACES_API_KEY?: string; DB?: D1Database };
 
-type GoogleBusiness = Business & { photoNames: string[]; ghost: Ghost };
+type GoogleBusiness = Business & { photoNames: string[]; ghost: Ghost; types?: string[] };
 
 /** 0 = fine; 1 = doubtful, shown only after the rest; 2 = gone, left out. */
 type Ghost = 0 | 1 | 2;
@@ -138,13 +138,29 @@ const onePerBuilding = <T extends Business>(list: T[]) => {
 	});
 };
 
-/** Gone ones out; the loved ones without a site first (best `lovedScore` first), then the rest in rank
- *  order with the doubtful ones last; one per building. */
+// Not a hero's pitch (29/nov: Vans Outlet, Instituto Chão, a party venue with 4 reviews): a chain or franchise
+// decides its site at HQ; an association, church or school isn't a shop. ponytail: a short brand list + words.
+const CHAINS =
+	/\b(outlet|franquia|vans|nike|adidas|havaianas|cacau show|kopenhagen|brasil cacau|boticario|natura|subway|mcdonald ?s|burger king|bob ?s|habib ?s|starbucks|chilli beans|hering|renner|riachuelo|c ?& ?a|americanas|drogasil|droga raia|pacheco|pague menos|spoleto|china in box|giraffas|outback|domino ?s|pizza hut|kfc|casa do pao de queijo|chiquinho|oakberry|sodie|mundo verde|petz|cobasi|oticas carol|oticas diniz|arezzo|reserva|lupo|centauro|kalunga|madero|coco bambu|jeronimo|fran ?s cafe)\b/;
+const NOT_A_SHOP_TYPES = /church|place_of_worship|mosque|synagogue|hindu_temple|school|university|association|organization|non_profit|community_center|city_hall|government/;
+const NOT_A_SHOP_NAMES = /^(instituto|associacao|ong|igreja|paroquia|templo|escola|colegio|creche|faculdade|universidade|fundacao|sindicato|centro comunitario)\b/;
+/** Chains, franchises, associations, churches, schools: out of nearby / by type. */
+export const notAPitch = (b: { name: string; types?: string[] }) => {
+	const n = norm(b.name).replace(/[^a-z0-9&]+/g, " ");
+	return CHAINS.test(n) || NOT_A_SHOP_NAMES.test(n) || !!b.types?.some((t) => NOT_A_SHOP_TYPES.test(t));
+};
+/** Fewer reviews than this: too little life to pitch (only shown when nothing better is around). */
+export const MIN_REVIEWS = 20;
+
+/** Gone ones and non-pitches out; the loved ones without a site first (best `lovedScore` first), then the rest
+ *  in rank order with the doubtful ones last, then the ones with < MIN_REVIEWS (fillers); one per building. */
 function curate(ranked: GoogleBusiness[]): GoogleBusiness[] {
-	const live = ranked.filter((b) => b.ghost < 2);
+	const live = ranked.filter((b) => b.ghost < 2 && !notAPitch(b));
 	const top = live.filter(loved).sort((a, b) => lovedScore(b) - lovedScore(a));
-	const rest = live.filter((b) => !loved(b)).sort((a, b) => a.ghost - b.ghost);
-	return onePerBuilding([...top, ...rest]);
+	const few = (b: GoogleBusiness) => (b.reviews ?? 0) < MIN_REVIEWS;
+	const rest = live.filter((b) => !loved(b) && !few(b)).sort((a, b) => a.ghost - b.ghost);
+	const fillers = live.filter((b) => !loved(b) && few(b)).sort((a, b) => a.ghost - b.ghost);
+	return onePerBuilding([...top, ...rest, ...fillers]);
 }
 
 async function placesApi(env: PlacesEnv, method: "searchNearby" | "searchText", body: object): Promise<any[]> {
@@ -186,6 +202,7 @@ function fromGoogle(p: any, from?: { latitude: number; longitude: number }): Goo
 		hasHours: !!p.regularOpeningHours,
 		openingHours: p.regularOpeningHours?.weekdayDescriptions,
 		ghost: ghostLevel(p),
+		types: p.types,
 	};
 }
 
@@ -199,7 +216,7 @@ async function withPhotos(env: PlacesEnv, list: GoogleBusiness[]): Promise<Busin
 			b.photoUrl = b.photos[0];
 		}),
 	);
-	return list.map(({ photoNames: _, ghost: __, ...b }) => b);
+	return list.map(({ photoNames: _, ghost: __, types: ___, ...b }) => b);
 }
 
 async function searchGoogle(env: PlacesEnv, latitude: number, longitude: number): Promise<Business[]> {
@@ -276,6 +293,16 @@ export function namesMatch(asked: string, found: string): boolean {
 }
 
 /**
+ * The same name, not just a shared word: "mercado imperial" ≠ "Mercado Imperial do Cosme Velho" (29/nov: generated
+ * with no "é esse?"). Same distinctive words both ways; kind words ("mercado", "padaria") don't count.
+ */
+export function sameName(asked: string, found: string): boolean {
+	const want = new Set(nameWords(asked));
+	const have = new Set(nameWords(found));
+	return want.size > 0 && want.size === have.size && [...want].every((w) => have.has(w));
+}
+
+/**
  * Same-category places around a business (the proposal's "quem está perto"), Google's relevance
  * order, the business itself out, no photos. [] without the key, a category or an address.
  */
@@ -289,7 +316,7 @@ export async function searchCompetitors(
 	return places
 		.map((p) => fromGoogle(p))
 		.filter((c) => key(c.name) !== key(b.name) && c.ghost < 2)
-		.map(({ photoNames: _, ghost: __, ...c }) => c);
+		.map(({ photoNames: _, ghost: __, types: ___, ...c }) => c);
 }
 
 /** Places (New) reviews → ours, with the author's public name, avatar and profile (as Maps shows them). */
