@@ -12,6 +12,7 @@ import { cepIn } from "./places.ts";
 import { isProposalCommand, proposalCommand } from "./proposal.ts";
 import { coordinates, IS_IT, PICK_ONE, reply, type Send, type Who } from "./reply.ts";
 import { AFTER_SALE_FAQ, type Deal, latestDeal, listDeals, parseCommand, salesCommand } from "./sales.ts";
+import { isPanelCommand, panelLink, panelText } from "./hero.ts";
 import { editSite, editsLeft, unlockEdits, undoSite, useEdit } from "./site/edit.ts";
 import { siteBase, slugify } from "./site/generate.ts";
 
@@ -19,7 +20,7 @@ import { siteBase, slugify } from "./site/generate.ts";
 export const ROUTER_MODEL = "anthropic/claude-haiku-5.5";
 export const ROUTER_TIMEOUT_MS = 4000;
 
-const ACTIONS = ["make_site", "kit", "proposal", "buy", "balance", "search_name", "search_nearby_again", "objection", "closed", "lost", "edit_site", "undo_site", "unlock_edits", "make_deck", "make_landing", "publish", "chat"] as const;
+const ACTIONS = ["make_site", "kit", "proposal", "buy", "balance", "search_name", "search_nearby_again", "objection", "closed", "lost", "edit_site", "undo_site", "unlock_edits", "make_deck", "make_landing", "publish", "hero_panel", "chat"] as const;
 export interface Intent {
 	action: (typeof ACTIONS)[number];
 	business_index?: number;
@@ -50,6 +51,7 @@ Ações:
 - make_deck: quer uma APRESENTAÇÃO / slides / slideshow / pitch de um assunto ou de um texto que mandou ("faz uns slides disso", "transforma isso numa apresentação"). query = o título se disse; feedback = o pedido, com as palavras dele.
 - make_landing: quer uma PÁGINA / landing / site simples que NÃO é de um comércio do Google (um evento, um serviço próprio, um projeto, um curso, uma campanha: "faz uma landing pro meu curso de violão"). query = o nome do que vai na página; feedback = a descrição, com as palavras dele (tudo que ele contou: o que é, preço, contato, data).
 - publish: pergunta como publicar / colocar no ar / deixar oficial / tirar a faixa "não oficial" / o que fazer depois que o dono aceitou.
+- hero_panel: quer ver o painel/área dele: os sites que já fez, as propostas, as vendas, o histórico ("quais sites eu já fiz?", "cadê minhas propostas", "quanto já vendi").
 - chat: qualquer outra coisa (oi, dúvidas, endereço, bairro, CEP, localização, conversa).
 Na dúvida, chat.`;
 
@@ -99,6 +101,8 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 	const asked = !!lastOut && (lastOut.text.startsWith(PICK_ONE) || lastOut.text.startsWith(IS_IT));
 	// Shortcuts, unambiguous and free: the old flow handles them.
 	if (tapped(text) || isCreditsCommand(text) || parseCommand(text) || isProposalCommand(text) || cepIn(text) || coordinates(text) || pickedNumber(text, found, asked)) return false;
+
+	if (isPanelCommand(text)) return send({ text: panelText(await panelLink(env, who.contact, who.origin)) }).then(() => true);
 
 	const deal = await latestDeal(env.DB, who.contact);
 	if (lastOut?.text.startsWith(EDITS_OFFER) && YES.test(text)) {
@@ -160,6 +164,8 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 			const description = intent.feedback?.trim() || text;
 			return makeLanding(env, { name: intent.query?.trim() || description.split(/[.,\n]/)[0].slice(0, 60), description }, send, who);
 		}
+		case "hero_panel":
+			return say(panelText(await panelLink(env, who.contact, who.origin)));
 		default:
 			return false; // chat: reply() as today
 	}
