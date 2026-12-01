@@ -135,3 +135,37 @@ test("\"com o insta dele\" with no handle anywhere asks for it; the handle from 
 	expect(calls.apify).toBe(1);
 	expect(store.has("sites/vivaldo-lucas/input.json")).toBe(true);
 });
+
+test("the cover is picked by vision: the post that shows the service goes first (post-0 is the hero), a failure keeps the order", async () => {
+	const { env, store } = await setup();
+	const shade = (i: number) => encodePng({ width: 8, height: 8, data: new Uint8Array(8 * 8 * 4).fill(10 + i), channels: 4, depth: 8 });
+	let capa: unknown = 4;
+	const asked: any[] = [];
+	globalThis.fetch = (async (url: string, init?: RequestInit) => {
+		const u = String(url);
+		if (u.includes("api.apify.com")) return Response.json([{ ...PROFILE, externalUrl: undefined }]);
+		const post = /post-(\d+)\.png$/.exec(u)?.[1];
+		if (u.startsWith("https://cdn.test/")) return new Response(post ? shade(Number(post)) : png, { headers: { "content-type": "image/png" } });
+		const body = JSON.parse(String(init?.body ?? "{}"));
+		const first = body.messages[0].content;
+		if (Array.isArray(first) && first[0].text.includes("melhor capa")) {
+			asked.push(first);
+			return Response.json({ choices: [{ message: { content: JSON.stringify({ capa }) } }] });
+		}
+		return Response.json({ choices: [{ message: { content: "sem json" } }] });
+	}) as any;
+	const { instagramInput } = await import("../src/make.ts");
+	const base = { name: "Vivaldo", category: "Personal", info: "" } as any;
+
+	await instagramInput(env, "vivaldo.personal", base);
+	expect(asked[0].filter((c: any) => c.type === "image_url")).toHaveLength(8);
+	expect(asked[0][0].text).toContain("Personal Trainer");
+	const post0 = () => [...store.entries()].find(([k]) => /^brands\/.+\/post-0\./.test(k))![1];
+	expect(post0()).toBe(String(shade(3))); // "capa": 4 → the 4th newest post
+	expect([...store.entries()].find(([k]) => /\/post-3\./.test(k))![1]).toBe(String(shade(2)));
+
+	capa = "nenhuma"; // unusable answer: newest first, as before
+	store.clear();
+	await instagramInput(env, "vivaldo.personal", base);
+	expect(post0()).toBe(String(shade(0)));
+});
