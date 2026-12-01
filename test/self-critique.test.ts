@@ -7,9 +7,9 @@ import { superseded } from "../src/index.ts";
 import { brandName, saveNearby } from "../src/pick.ts";
 import { plainRaioX } from "../src/raiox.ts";
 import type { Outbound } from "../src/reply.ts";
-import { redoBrief, routed } from "../src/router.ts";
+import { routed, saidSinceChoice } from "../src/router.ts";
 import { generateTwoAndPublish } from "../src/site/generate.ts";
-import { fakeD1 } from "./helpers.ts";
+import { fakeD1, toolReply } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -49,14 +49,16 @@ test("Gabriel: 'ficou muito ruim' asks; the brief after it (or 'refaz do zero') 
 	expect(await balance(DB, C)).toBe(1);
 	const list = m(1, "out", "Qual das duas você gostou mais? A que você escolher vira o site, e aí eu monto a proposta pro dono.");
 
-	// "ficou muito ruim" alone: no redo yet (the agent asks what's wrong)
-	expect(redoBrief("ficou muito ruim", [list, m(2, "in", "ficou muito ruim")])).toBeUndefined();
-	// the brief after it: redo, with everything he said since the list
+	// the brief after "ficou muito ruim": everything he said since the list (the agent calls redo_versions)
 	const brief = "- mais moderna e limpa\n- use essa como inspiração, não copie https://www.donadeola.com.br/";
 	const history = [list, m(2, "in", "ficou muito ruim"), m(3, "out", "Poxa! Me conta o que pegou?"), m(4, "in", brief)];
-	expect(redoBrief(brief, history)).toBe(`ficou muito ruim\n${brief}`);
-	expect(redoBrief("refaça do zero", [list, m(5, "in", "refaça do zero")])).toBe("refaça do zero");
-	expect(redoBrief("2", [list, m(2, "in", "ficou muito ruim"), m(6, "in", "2")])).toBeUndefined(); // a pick, not a brief
+	expect(saidSinceChoice(brief, history)).toBe(`ficou muito ruim\n${brief}`);
+	expect(saidSinceChoice("refaça do zero", [list, m(5, "in", "refaça do zero")])).toBe("refaça do zero");
+	globalThis.fetch = (async (_u: string, init: RequestInit) => {
+		const body = JSON.parse(String(init.body));
+		return body.tools ? toolReply({ action: "redo_versions" }) : Response.json({ choices: [{ message: { content: "sem json" } }] });
+	}) as any;
+	env.OPENROUTER_API_KEY = "k";
 
 	const out: Outbound[] = [];
 	const send = async (o: Outbound) => void out.push(o);

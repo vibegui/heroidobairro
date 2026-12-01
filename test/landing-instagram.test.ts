@@ -6,7 +6,7 @@ import { handleIn } from "../src/make.ts";
 import { fromApify } from "../src/raiox.ts";
 import type { Outbound } from "../src/reply.ts";
 import { routed } from "../src/router.ts";
-import { fakeD1, fakeR2 } from "./helpers.ts";
+import { fakeD1, fakeR2, toolReply } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -46,7 +46,7 @@ function mock(intent: unknown, profile: unknown = PROFILE) {
 		if (u.startsWith("https://bio.test/"))
 			return new Response('<html><head><title>Vivaldo • Personal</title><style>x{}</style></head><body><h1>𝐏𝐞𝐫𝐬𝐨𝐧𝐚𝐥 𝐓𝐫𝐚𝐢𝐧𝐞𝐫</h1><p>Treino individualizado pra adolescentes, atletas e idosos. Consultoria online.</p><a href="https://api.whatsapp.com/send?phone=5521988887777">Seja meu aluno</a></body></html>', { headers: { "content-type": "text/html; charset=utf-8" } });
 		const body = JSON.parse(String(init?.body ?? "{}"));
-		if (body.response_format) return Response.json({ choices: [{ message: { content: JSON.stringify(intent) } }] });
+		if (body.tools) return toolReply(intent);
 		return Response.json({ choices: [{ message: { content: "sem json" } }] });
 	}) as any;
 	return calls;
@@ -121,7 +121,7 @@ test("private, missing or failing Instagram: says so, asks for a description, no
 
 test("\"com o insta dele\" with no handle anywhere asks for it; the handle from a message before is used", async () => {
 	const { env, store } = await setup();
-	mock({ action: "make_landing", query: "Vivaldo", feedback: "faz uma landing com o insta dele" });
+	mock({ action: "chat", reply: "Bora! Me manda o @ ou o link do Instagram dele que eu leio o perfil." }); // no handle: the agent asks
 	expect((await run(env, "faz uma landing com o insta dele"))[0]).toContain("Me manda o @");
 	expect(store.size).toBe(0);
 

@@ -5,7 +5,7 @@ import { ensureSchema, type Message } from "../src/db.ts";
 import { DID_YOU_MEAN } from "../src/make.ts";
 import type { Outbound } from "../src/reply.ts";
 import { routed } from "../src/router.ts";
-import { fakeD1, fakeR2 } from "./helpers.ts";
+import { fakeD1, fakeR2, toolReply } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -27,7 +27,9 @@ const PROFILE = {
 };
 
 /** OpenRouter: the router (json), the web lookup (json + web plugin), the generator (bad JSON → offline template); Apify; images. */
+let named = "Equipe Filhos do Rento de Corrida"; // the name the agent passes to make_landing
 function mock(existing: unknown) {
+	named = "Equipe Filhos do Rento de Corrida";
 	const calls = { lookups: 0, apify: 0 };
 	globalThis.fetch = (async (url: string, init?: RequestInit) => {
 		const u = String(url);
@@ -41,7 +43,7 @@ function mock(existing: unknown) {
 			calls.lookups++;
 			return Response.json({ choices: [{ message: { content: JSON.stringify(existing) } }] });
 		}
-		if (body.response_format) return Response.json({ choices: [{ message: { content: JSON.stringify({ action: "make_landing", query: "Equipe Filhos do Rento de Corrida", feedback: ASK }) } }] });
+		if (body.tools) return toolReply({ action: "make_landing", query: named, feedback: ASK });
 		return Response.json({ choices: [{ message: { content: "sem json" } }] });
 	}) as any;
 	return calls;
@@ -72,6 +74,7 @@ test("a mistyped existing business: asks 'você quis dizer?', spends nothing; 's
 	expect(first[0]).toContain("instagram.com/filhosdovento");
 	expect(calls.apify).toBe(0);
 
+	named = "Equipe Filhos do Vento"; // "sim" to our suggestion: the agent passes the name we suggested
 	const second = await run(env, "sim", [msg(1, "in", ASK), msg(2, "out", first[0]!), msg(3, "in", "sim")]);
 	expect(calls.apify).toBe(1);
 	expect(second[0]).toContain("Instagram @filhosdovento");

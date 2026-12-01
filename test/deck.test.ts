@@ -7,7 +7,7 @@ import type { Outbound } from "../src/reply.ts";
 import { routed } from "../src/router.ts";
 import { cleanDeck, renderDeck, templateDeck } from "../src/site/deck.ts";
 import { downloadMedia } from "../src/tyxter.ts";
-import { fakeD1 } from "./helpers.ts";
+import { fakeD1, toolReply } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -95,12 +95,13 @@ function mock(intent: unknown, file = new TextEncoder().encode("%PDF-1.4 hi")) {
 		if (String(url).includes("/download-url")) return Response.json({ download_url: "https://api.tyxter.com/v1/media/blobs/tok", expires_at: "x" });
 		if (String(url).includes("/media/blobs/")) return new Response(file);
 		const body = JSON.parse(String(init!.body));
+		if (body.tools) return toolReply(intent);
 		const system = body.messages[0].content as string;
 		if (system.includes("apresentação web")) {
 			deckCalls.push(body);
 			return Response.json({ choices: [{ message: { content: JSON.stringify(DECK) } }] });
 		}
-		return Response.json({ choices: [{ message: { content: JSON.stringify(intent) } }] });
+		return toolReply(intent);
 	}) as any;
 	return deckCalls;
 }

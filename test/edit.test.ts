@@ -6,7 +6,7 @@ import { ROUTER_MODEL, routed, withPhoto } from "../src/router.ts";
 import { afterSite } from "../src/sales.ts";
 import { editsLeft } from "../src/site/edit.ts";
 import { generateAndPublish } from "../src/site/generate.ts";
-import { fakeD1, fakeR2 } from "./helpers.ts";
+import { fakeD1, fakeR2, toolReply } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -26,11 +26,13 @@ async function setup() {
 }
 
 /** Router call → `intent`; the edit call (heavy model) → `edit`. */
+let intentNow: unknown; // what the agent calls; a test can switch it mid-conversation
 function mockLLM(intent: unknown, edit: unknown) {
+	intentNow = intent;
 	const editCalls: any[] = [];
 	globalThis.fetch = (async (_url: string, init: RequestInit) => {
 		const body = JSON.parse(String(init.body));
-		if (body.model === ROUTER_MODEL) return Response.json({ choices: [{ message: { content: JSON.stringify(intent) } }] });
+		if (body.tools) return toolReply(intentNow);
 		editCalls.push(body);
 		return Response.json({ choices: [{ message: { content: typeof edit === "string" ? edit : JSON.stringify(edit) } }] });
 	}) as any;
@@ -122,7 +124,8 @@ test("quota: 5 free edits (undo free), hint at 2 left, offer at 0, 'sim' spends 
 	expect(calls).toHaveLength(5);
 	expect(later).toHaveLength(0);
 
-	// "sim" with no credits → the packages
+	// "sim" with no credits → the packages (the agent reads it as yes to the offer)
+	intentNow = { action: "unlock_edits" };
 	const history = (t: string): Message[] => [
 		{ id: 1, contact: C, direction: "in", text: "tira as avaliações", at: 1 },
 		{ id: 2, contact: C, direction: "out", text: offer.texts[0]!, at: 2 },
