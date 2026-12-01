@@ -87,19 +87,23 @@ export interface CardSource {
 	photo?: { bytes: Uint8Array; mime: string };
 }
 
-/** ONE model call → the card. Without a key or when the model fails: a plain card from the request. */
-export async function generateCard(env: Env, ask: string): Promise<Omit<Card, "preview">> {
-	if (env.OPENROUTER_API_KEY) {
-		try {
-			const out = await complete(env, [{ role: "system", content: PROMPT }, { role: "user", content: `Pedido: ${ask.slice(0, 2000)}` }], { maxTokens: 2500, timeoutMs: 60_000, json: true });
-			const card = out && cleanCard(JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1)), ask);
-			if (card) return card;
-			console.error("card: model output unusable", { out: out?.slice(0, 300) });
-		} catch (err) {
-			console.error("card: model failed", { err: String(err) });
-		}
+/** ONE model call → the card, or null when there is no key or the model fails. */
+async function cardFromModel(env: Env, ask: string): Promise<Omit<Card, "preview"> | null> {
+	if (!env.OPENROUTER_API_KEY) return null;
+	try {
+		const out = await complete(env, [{ role: "system", content: PROMPT }, { role: "user", content: `Pedido: ${ask.slice(0, 4000)}` }], { maxTokens: 2500, timeoutMs: 60_000, json: true });
+		const card = out && cleanCard(JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1)), ask);
+		if (card) return card;
+		console.error("card: model output unusable", { out: out?.slice(0, 300) });
+	} catch (err) {
+		console.error("card: model failed", { err: String(err) });
 	}
-	return templateCard(ask);
+	return null;
+}
+
+/** The card from the request. Without a key or when the model fails: a plain card from the request. */
+export async function generateCard(env: Env, ask: string): Promise<Omit<Card, "preview">> {
+	return (await cardFromModel(env, ask)) ?? templateCard(ask);
 }
 
 const DEFAULTS: Record<Preset, { occasion: string; title: string; message: string }> = {
@@ -140,6 +144,29 @@ export async function publishCard(env: Env, src: CardSource, opts: { contact?: s
 		if (opts.contact) await grant(env.DB, opts.contact, 1, "refund", charge!);
 		throw err;
 	}
+}
+
+const cardMeta = { customMetadata: { preview: "1", source: "card" } };
+
+/**
+ * The hero asked a change to a card he made ("põe o endereço", "usa essa foto"): same link, the copy redone from
+ * the current card + the ask, the new photo if he sent one. Undefined when the model failed (the card stays).
+ */
+export async function editCard(env: Env, slug: string, ask: string, photo?: { bytes: Uint8Array; mime: string }): Promise<Card | undefined> {
+	if (!env.SITES) throw new Error("R2 binding SITES missing");
+	const obj = await env.SITES.get(`sites/${slug}/holo.json`);
+	if (!obj) throw new Error(`card ${slug} not found`);
+	const old = (await obj.json()) as Card;
+	const { preview, url, image, photo: oldPhoto, ...copy } = old;
+	const made = await cardFromModel(env, `Cartão atual: ${JSON.stringify(copy)}\nRefaça o cartão com esta mudança, o resto fica igual: ${ask}`);
+	if (!made) return;
+	if (photo) await env.SITES.put(`sites/${slug}/photo.jpg`, photo.bytes, { httpMetadata: { contentType: photo.mime }, ...cardMeta });
+	const card: Card = { ...made, preview, url, image, ...(photo ? { photo: `${url}/photo.jpg?v=${Date.now()}` } : oldPhoto && { photo: oldPhoto }) };
+	await Promise.all([
+		env.SITES.put(`sites/${slug}/holo.json`, JSON.stringify(card, null, 2), { httpMetadata: { contentType: "application/json" }, ...cardMeta }),
+		env.SITES.put(`sites/${slug}/index.html`, renderCard(card), { httpMetadata: { contentType: "text/html; charset=utf-8" }, ...cardMeta }),
+	]);
+	return card;
 }
 
 // ---- render
@@ -265,10 +292,11 @@ function blockHtml(b: Block): string {
 /** The card itself (no page): the og card reuses it with fixed light variables. */
 export function cardMarkup(card: Omit<Card, "preview">, style = ""): string {
 	const look = LOOK[card.preset];
+	const layout = card.photo ? "foto" : card.layout; // the hero's photo always shows, even on a card full of info
 	const art = card.photo ? `<img class="fill" src="${esc(card.photo)}" alt="" aria-hidden="true"><img src="${esc(card.photo)}" alt="">` : `<span class="glyph" aria-hidden="true">${look.glyph}</span>`;
-	return `<div class="holo-card${card.layout === "livre" ? " livre" : ""}" style="${look.vars}${style}" role="img" aria-label="${esc([card.occasion, card.title, card.message].filter(Boolean).join(". "))}">
+	return `<div class="holo-card${layout === "livre" ? " livre" : ""}" style="${look.vars}${style}" role="img" aria-label="${esc([card.occasion, card.title, card.message].filter(Boolean).join(". "))}">
 <div class="face">
-${card.layout === "foto" ? `<div class="photo">${art}<span class="photo-foil" aria-hidden="true"></span><span class="sparkle" aria-hidden="true"></span></div>` : ""}
+${layout === "foto" ? `<div class="photo">${art}<span class="photo-foil" aria-hidden="true"></span><span class="sparkle" aria-hidden="true"></span></div>` : ""}
 <div class="copy">
 ${card.occasion ? `<p class="occasion">${esc(card.occasion)}</p>` : ""}${card.to ? `<p class="to">Para ${esc(card.to)}</p>` : ""}
 <h1>${esc(card.title)}</h1>
