@@ -12,8 +12,8 @@ import { publishOg } from "./site/og.ts";
 import { loadNearby, pickedNumber, tapped } from "./pick.ts";
 import { cepIn } from "./places.ts";
 import { isProposalCommand, proposalCommand } from "./proposal.ts";
-import { asksVersion, CHOOSE_FIRST, pendingChoice, versionPicked } from "./choice.ts";
-import { chooseVersion, coordinates, IS_IT, PICK_ONE, reply, type Send, type Who } from "./reply.ts";
+import { asksVersion, CHOOSE, CHOOSE_FIRST, pendingChoice, versionPicked } from "./choice.ts";
+import { chooseVersion, coordinates, DISLIKE, IS_IT, PICK_ONE, redoVersions, reply, type Send, type Who } from "./reply.ts";
 import { type Deal, PUBLISH_ANSWER, latestDeal, listDeals, parseCommand, salesCommand } from "./sales.ts";
 import { isPanelCommand, panelLink, panelText } from "./hero.ts";
 import { editSite, editsLeft, unlockEdits, undoSite, useEdit } from "./site/edit.ts";
@@ -108,6 +108,21 @@ export async function route(
 }
 
 /**
+ * While choosing between the two versions: what he said since the list when it asks for a redo. "refaz", "do zero"
+ * now; or he disliked them before ("ficou muito ruim") and this message says what he wants (a few words at least).
+ * Undefined: no redo (picking, comparing, asking).
+ */
+export function redoBrief(text: string, history: Message[]): string | undefined {
+	const rev = [...history].reverse().findIndex((m) => m.direction === "out" && (m.text.startsWith(CHOOSE) || asksVersion(m.text)));
+	const at = rev < 0 ? -1 : history.length - 1 - rev;
+	const said = history.slice(at + 1).filter((m) => m.direction === "in").map((m) => m.text);
+	if (!said.includes(text)) said.push(text);
+	const now = /\b(refa[zç]\w*|do zero)\b/i.test(text);
+	const before = said.slice(0, -1).some((t) => DISLIKE.test(t)) && text.trim().split(/\s+/).length >= 4;
+	return now || before ? said.join("\n") : undefined;
+}
+
+/**
  * Routes one inbound text and does it. True when handled; false = the old flow (keyword commands, then
  * reply()) answers. `history` includes this message. `who.charge` false (the playground): no buying.
  */
@@ -118,6 +133,9 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 	// Shortcuts, unambiguous and free: the old flow handles them.
 	const choosing = await pendingChoice(env.DB, who.contact);
 	if (choosing && versionPicked(text, asksVersion(lastOut?.text))) return false; // "2", a tap: reply() → chooseVersion
+	// Disliked both: "refaz do zero", or the brief after "ficou ruim" → two new versions with what he said.
+	const brief = choosing ? redoBrief(text, history) : undefined;
+	if (choosing && brief) return redoVersions(env, choosing, brief, send, who);
 	if (tapped(text) || isCreditsCommand(text) || parseCommand(text) || isProposalCommand(text) || cepIn(text) || coordinates(text) || pickedNumber(text, found, asked)) return false;
 
 	if (isPanelCommand(text)) return send({ text: panelText(await panelLink(env, who.contact, who.origin)) }).then(() => true);
@@ -187,7 +205,7 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 		case "edit_site":
 		case "undo_site":
 		case "unlock_edits": {
-			if (choosing) return say(CHOOSE_FIRST); // two versions still open: the edit goes on the chosen one
+			if (choosing) return say(CHOOSE_FIRST); // two versions still open (a redo was caught above): the edit goes on the chosen one
 			const want = intent.query?.trim() && slugify(intent.query);
 			const named = want ? (await listDeals(env.DB, who.contact)).find((d) => want.includes(slugify(d.business)) || slugify(d.business).includes(want)) : undefined;
 			const site = named ?? deal;
@@ -246,6 +264,7 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 // ---- editing the site from the chat (src/site/edit.ts). 5 edits included per site; undo is free.
 export const EDITS_OFFER = "As edições inclusas desse site";
 const YES = /^\s*(sim|s|quero|pode|bora|ok|claro|libera|manda)\b/i;
+const SEARCH = /\b(procur|pesquis|busc)\w*\b[^.]*\b(google|instagram|insta|internet)\b/i;
 const FAILED = "Não consegui mudar dessa vez, o site continua como tava. Me fala de outro jeito?";
 
 /**
@@ -270,6 +289,14 @@ async function siteEdit(env: Env, site: Deal, feedback: string | null, send: Sen
 		if (left <= 0) {
 			await say(`${EDITS_OFFER} (*${site.business}*) acabaram. Quer usar 1 crédito pra liberar mais 5?`);
 			return true;
+		}
+		// "corrige pra X, procura no Google e no Instagram": we can, so we do (the page remade from the profile found).
+		if (SEARCH.test(feedback)) {
+			const found = await findExisting(env, site.business, feedback);
+			if (found?.exists && found.instagram) {
+				await say(`Achei *${found.name ?? site.business}* (@${found.instagram}). Vou refazer a página com o que tá lá.`);
+				return await makeLanding(env, { name: found.name ?? site.business, description: feedback, instagram: found.instagram, found: true }, send, who);
+			}
 		}
 		// A card: redone on its link. "sim, e aqui a foto" only makes sense with what we asked right before.
 		if (await env.SITES?.head(`sites/${site.slug}/holo.json`))

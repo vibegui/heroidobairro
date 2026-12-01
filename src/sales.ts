@@ -98,7 +98,7 @@ export function templateKit(b: SalesBusiness, siteUrl?: string): string {
 
 *Objeções*
 - "Já tenho Instagram" → O Instagram mostra foto; o site aparece no Google com endereço, horário e botão de WhatsApp.
-- "Não tenho dinheiro agora" → Dá pra dividir: metade agora no Pix, metade quando o site estiver oficial.
+- "Não tenho dinheiro agora" → Se você topar, dá pra dividir: metade agora no Pix, metade quando o site estiver oficial. (Só ofereça se topar receber em duas vezes.)
 - "Meu sobrinho faz" → Esse já está pronto hoje, é só aprovar.
 - "Pra que site?" → Pra quem pesquisa no Google achar vocês e chamar no WhatsApp na hora.
 

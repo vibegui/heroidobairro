@@ -304,8 +304,24 @@ async function enqueue(env: Env, ctx: { waitUntil(p: Promise<unknown>): void }, 
 	ctx.waitUntil(work(env, job));
 }
 
+/** Messages a few seconds apart ("a foto não ficou legal" + "ficou pequeno", two prints) get one answer. */
+const BURST_MS = 3_000;
+
+/**
+ * True when a newer message from the contact arrived within `ms` of this one: its job answers, with this one in
+ * its history. Off (0) outside the queue consumer (tests, the waitUntil fallback).
+ */
+export async function superseded(env: Env, contact: string, text: string, ms: number): Promise<boolean> {
+	if (!ms) return false;
+	const q = `SELECT MAX(id) AS id FROM messages WHERE contact = ? AND direction = 'in'`;
+	const mine = await env.DB.prepare(`${q} AND text = ?`).bind(contact, text).first<{ id: number }>();
+	await new Promise((r) => setTimeout(r, ms));
+	const last = await env.DB.prepare(q).bind(contact).first<{ id: number }>();
+	return !!mine?.id && !!last?.id && last.id > mine.id;
+}
+
 /** One inbound message, start to finish. Never throws: a retry would send the replies twice. */
-async function work(env: Env, job: Job) {
+async function work(env: Env, job: Job, burstMs = 0) {
 	try {
 		await ensureSchema(env.DB);
 		if (job.kind === "location") {
@@ -331,6 +347,7 @@ async function work(env: Env, job: Job) {
 			}
 			text = m.text;
 		}
+		if (!job.doc && (await superseded(env, contact, text, burstMs))) return await markRead(env, job.messageId).catch(() => {});
 		if (job.doc) {
 			const caption = (job.doc as { caption?: string }).caption?.trim() || undefined;
 			await makeDeckFromDocument(env, job.doc, caption, outbox(env, contact).send, { contact, charge: true });
@@ -456,6 +473,6 @@ export default {
 	},
 	/** REPLIES: one inbound message per batch (max_batch_size 1), acked whatever happens (max_retries 0). */
 	async queue(batch: MessageBatch<Job>, env: Env) {
-		await Promise.all(batch.messages.map((m) => work(env, m.body).finally(() => m.ack())));
+		await Promise.all(batch.messages.map((m) => work(env, m.body, BURST_MS).finally(() => m.ack())));
 	},
 };

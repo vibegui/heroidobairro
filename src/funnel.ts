@@ -6,7 +6,7 @@ import { type Env, ensureSchema } from "./db.ts";
 /** WhatsApp steps, recorded at their choke points with the hero's hashed phone. */
 const CONTACT_EVENTS = [
 	"wa_first_message", "location_sent", "list_shown", "business_picked", "site_generated", "proposal_sent", "kit_asked",
-	"deal_abordado", "deal_objecao", "deal_fechado", "deal_perdido", "credits_bought",
+	"deal_abordado", "deal_objecao", "deal_fechado", "deal_perdido", "credits_bought", "versions_redone",
 ] as const;
 /** Anonymous page events: the landing beacon (/e) and the generated sites / proposals (server-side). */
 export const BEACON_EVENTS = ["landing_view", "whatsapp_click"] as const;

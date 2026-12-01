@@ -51,11 +51,11 @@ test("plain raio-x picks the strongest front from the facts", () => {
 			"🌐 *Site*\n- site próprio (salaodaana.com.br)\n- não adaptado ao celular\n- sem botão de WhatsApp",
 			"📸 *Instagram*\n- https://instagram.com/salaodaana\n- link no site do negócio",
 			"⭐ *Avaliações*\n- 3,9 (40 avaliações)\n- 1 reclamação entre as avaliações em destaque",
-			"👉 *Oportunidade*\n- *Identidade visual*: padronizar logo e cores",
+			"👉 *Oportunidade*\n- *Site*: o site atual não se adapta ao celular e não tem botão de WhatsApp",
 		].join("\n\n"),
 	);
 	expect(plainRaioX(b, 1, { kind: "none" })).toEndWith("- *Site*: endereço, horário, fotos e WhatsApp num lugar só");
-	expect(plainRaioX(b, 2, own)).toEndWith("- *Posts*: o negócio não aparece no Instagram");
+	expect(plainRaioX(b, 2, own)).toEndWith("- *Site*: o site atual não se adapta ao celular e não tem botão de WhatsApp");
 });
 
 test("model JSON → layout; off-shape → undefined (plain fallback)", () => {
@@ -77,7 +77,8 @@ test("model JSON → layout; off-shape → undefined (plain fallback)", () => {
 		].join("\n\n"),
 	);
 	expect(fromModel(0, "X", "não é json")).toBeUndefined();
-	expect(fromModel(0, "X", JSON.stringify({ ...JSON.parse(json), oportunidade: { vertente: "Marketing" } }))).toBeUndefined();
+	expect(fromModel(0, "X", JSON.stringify({ ...JSON.parse(json), oportunidade: { vertente: "Posts", porque: "sem Instagram" } }))).toEndWith("- *Site*: sem Instagram"); // the pitch is always the site
+	expect(fromModel(0, "X", JSON.stringify({ ...JSON.parse(json), oportunidade: undefined }))).toBeUndefined();
 	expect(fromModel(0, "X", JSON.stringify({ ...JSON.parse(json), site: [] }))).toBeUndefined();
 });
 
@@ -157,14 +158,16 @@ test("Apify profile item → followers, posts, how recent, images", () => {
 	expect(fromApify({ username: "fechado", private: true, postsCount: 10, latestPosts: [] }, NOW)).toMatchObject({ private: true, lastPostDays: undefined });
 });
 
-test("plain raio-x: an Instagram quiet for a month makes Posts the case", () => {
+test("plain raio-x: never Posts or identity, the site is the pitch (a good own site says the gain is small)", () => {
 	const b: Business = { name: "Bar do Zé", distanceM: 50, rating: 4.5, reviews: 10, website: "https://bardoze.com.br" };
 	const own = { kind: "own" as const, host: "bardoze.com.br", ok: true, https: true, mobile: true, whatsapp: true };
 	const quiet = plainRaioX(b, 0, own, { handle: "bardoze", via: "site", followers: 1200, posts: 40, lastPostDays: 45, photo: "data:x" });
 	expect(quiet).toContain("📸 *Instagram*\n- https://instagram.com/bardoze\n- 1.200 seguidores · 40 posts\n- último post há 45 dias\n- link no site do negócio");
 	expect(quiet).toContain("- tem foto de perfil no Instagram");
-	expect(quiet).toEndWith("- *Posts*: o Instagram está parado há mais de um mês");
-	expect(plainRaioX(b, 0, own, { handle: "bardoze", via: "site", lastPostDays: 2 })).toEndWith("- *Identidade visual*: padronizar logo e cores");
+	expect(quiet).toEndWith("- *Site*: já tem um site bom; aqui o ganho é menor");
+	const none = { kind: "none" as const };
+	expect(plainRaioX({ ...b, website: undefined }, 0, none, { handle: "bardoze", via: "site", lastPostDays: 45 })).toEndWith("- *Site*: endereço, horário, fotos e WhatsApp num lugar só");
+	expect(quiet).not.toContain("*Posts*");
 });
 
 test("raio-x reads the profile via Apify (with APIFY_API_TOKEN): counts in the card, images to the model as data: URLs", async () => {
@@ -211,8 +214,8 @@ test("fromModel: the opportunity only cites what the card shows", () => {
 	const base = { identidade: ["logo"], site: ["site próprio"], avaliacoes: ["4,5 (100 avaliações)"] };
 	const good = { kind: "own" as const, ok: true, https: true, mobile: true, whatsapp: true };
 	const site = fromModel(0, "Padaria", JSON.stringify({ ...base, oportunidade: { vertente: "Site", porque: "site desatualizado" } }), undefined, undefined, good);
-	expect(site).toEndWith("- *Posts*: o negócio não aparece no Instagram"); // a good own site isn't the pitch
+	expect(site).toEndWith("- *Site*: já tem um site bom; aqui o ganho é menor"); // a good own site: honest about it
 	const insta = fromModel(0, "Padaria", JSON.stringify({ ...base, oportunidade: { vertente: "Identidade visual", porque: "clientes chegam pelo Instagram" } }));
-	expect(insta).toEndWith("👉 *Oportunidade*\n- *Identidade visual*"); // no Instagram found: the claim goes
+	expect(insta).toEndWith("- *Site*: sem Instagram, quem procura no Google só acha telefone e horário"); // no Instagram found: the claim goes
 	expect(plainRaioX({ name: "X", rating: 3, reviews: 9, reviewSamples: [{ rating: 1, text: "ruim" }, { rating: 2, text: "ruim" }] } as any, 0, { kind: "none" })).toContain("2 reclamações entre");
 });
