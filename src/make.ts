@@ -158,7 +158,7 @@ export async function pickCover(env: Env, images: string[], about: string): Prom
 		const out = await complete(
 			env,
 			[{ role: "user", content: [{ type: "text", text: COVER_PROMPT(about, images.length) }, ...images.map((url) => ({ type: "image_url" as const, image_url: { url } }))] }],
-			{ model: env.OPENROUTER_VISION_MODEL || env.OPENROUTER_ROUTER_MODEL || "anthropic/claude-haiku-5.5", maxTokens: 400, timeoutMs: 30_000, json: true },
+			{ model: env.OPENROUTER_VISION_MODEL || env.OPENROUTER_ROUTER_MODEL || "anthropic/claude-haiku-5.5", maxTokens: 2000, timeoutMs: 45_000, json: true },
 		);
 		const n = Number(JSON.parse(out!.slice(out!.indexOf("{"), out!.lastIndexOf("}") + 1)).capa);
 		return Number.isInteger(n) && n >= 1 && n <= images.length ? n - 1 : undefined;
