@@ -286,7 +286,7 @@ export function plainRaioX(b: Business, i: number, site: Site, instagram?: Insta
 			? ["Site", "endereço, horário, fotos e WhatsApp num lugar só"]
 			: weakSite(check)
 				? ["Site", `o site atual tira nota ${check!.score}/10`]
-				: notSite(instagram, igUnchecked);
+				: notSite(instagram, igUnchecked, site, check);
 	return raioXText(i, b.name, [
 		["🎨", "Identidade visual", photos],
 		["🌐", "Site", siteBullets(site, check)],
@@ -297,11 +297,17 @@ export function plainRaioX(b: Business, i: number, site: Site, instagram?: Insta
 	]);
 }
 
-/** The case when Site isn't it: Posts if the Instagram is missing or quiet, else identity. Only facts we have. */
-function notSite(instagram?: Instagram, igUnchecked = false): [string, string] {
-	if (!instagram && !igUnchecked) return ["Posts", "o negócio não aparece no Instagram"];
-	if (instagram && stale(instagram)) return ["Posts", "o Instagram está parado há mais de um mês"];
-	return ["Identidade visual", "padronizar logo e cores"];
+/**
+ * The pitch is always the site (it's what we make: no posts, no logo). Without a site problem: what the site does
+ * that the Instagram or the Google card doesn't. A good own site: say so, the gain here is small.
+ */
+function notSite(instagram?: Instagram, igUnchecked = false, site?: Site, check?: SiteCheck): [string, string] {
+	if (goodSite(site, check)) return ["Site", "já tem um site bom; aqui o ganho é menor"];
+	const gaps = site?.kind === "own" && site.ok ? [!site.mobile && "não se adapta ao celular", !site.whatsapp && "não tem botão de WhatsApp"].filter(Boolean) : [];
+	if (gaps.length) return ["Site", `o site atual ${gaps.join(" e ")}`];
+	if (!instagram && !igUnchecked) return ["Site", "sem Instagram, quem procura no Google só acha telefone e horário"];
+	if (instagram && stale(instagram)) return ["Site", "Instagram parado; o site mostra fotos, horário e WhatsApp sempre atualizados"];
+	return ["Site", "um endereço oficial, com fotos, horário e WhatsApp num lugar só"];
 }
 
 /** An own site that already works (checklist ≥ 8, or HTTPS + phone + WhatsApp when unscored): Site isn't the pitch. */
@@ -327,11 +333,11 @@ Cada lista tem de 1 a 3 tópicos curtos (até 10 palavras cada), sem ponto final
 - site: o fato do site, sem contradizer os fatos (ex.: "não tem site", "só telefone e horário no Google").
 - site_problemas: só quando houver site.critica nos fatos (o site atual lido por nós, com o print dele no celular como última imagem): exatamente 3 problemas concretos que o cliente encontra nesse site, do mais grave pro menos, até 12 palavras cada. Use o texto da página, o print e o checklist (não contradiga o checklist: se ele diz que tem WhatsApp, não diga que falta). Exemplos do tom: "cardápio só em PDF, ruim de ler no celular", "letra miúda e cinza sobre fundo branco", "o primeiro botão leva pro Facebook". Sem site.critica, devolva [].
 - avaliacoes: primeiro "nota (quantidade avaliações)", depois "elogiam: ..." e "reclamam: ..." (das avaliações dadas; omita o que não houver).
-- oportunidade: a vertente é UMA de "Identidade visual", "Site", "Posts", a de caso mais forte; "porque" em até 15 palavras. O Instagram está nos fatos (perfil, origem e, quando lido, seguidores, posts, dias desde o último post, posts nos últimos 30 dias): sem perfil, ou parado há mais de um mês, Posts é um caso forte. Site próprio com site.critica.nota até 5 é um caso forte de Site; com nota 8 ou mais (ou site próprio com HTTPS, celular e WhatsApp), NÃO escolha Site. Com instagram null, não diga que o negócio tem Instagram nem que clientes chegam por ele. O "porque" só cita fatos dados.
+- oportunidade: a vertente é SEMPRE "Site" (é o que o herói entrega: a gente não faz posts nem logo). "porque" em até 15 palavras: o que o site resolve pra ESTE negócio, com os fatos (sem site; site fraco, com a nota; Instagram parado ou inexistente, e o site mostra fotos, horário e WhatsApp mesmo assim; muitas avaliações e nenhuma página oficial). Site próprio com nota 8 ou mais (ou com HTTPS, celular e WhatsApp): "porque" diz que já tem um site bom e o ganho é menor. Com instagram null, não diga que o negócio tem Instagram nem que clientes chegam por ele. O "porque" só cita fatos dados.
 
 Regras: só use os fatos e o que está visível nas fotos. Não invente nomes, números, posts nem reclamações. Português do Brasil, direto, decimais com vírgula (4,6).`;
 
-const VERTENTES = ["Identidade visual", "Site", "Posts"];
+
 
 const jsonOf = (raw: string): any => {
 	try {
@@ -353,12 +359,12 @@ export function fromModel(i: number, name: string, raw: string, instagram?: Inst
 			["📸", "Instagram", instagramBullets(instagram)], // ours: the model doesn't get to rephrase where it came from
 			["⭐", "Avaliações", list(j.avaliacoes)],
 		];
-		let v = j.oportunidade?.vertente;
-		if (sections.some(([, , xs]) => !xs.length) || !VERTENTES.includes(v)) return;
+		let v = "Site"; // always: whatever the model says, the pitch is what we make
+		if (sections.some(([, , xs]) => !xs.length) || !j.oportunidade) return;
 		let why = typeof j.oportunidade.porque === "string" ? j.oportunidade.porque.trim().replace(/\.$/, "") : "";
 		// The opportunity cites only what the card shows: a good own site isn't a Site pitch, no Instagram isn't "chegam pelo Instagram".
-		if (v === "Site" && goodSite(site, check)) [v, why] = notSite(instagram);
-		else if (!instagram && claimsInstagram(why)) [v, why] = v === "Posts" ? ["Posts", "o negócio não aparece no Instagram"] : [v, ""];
+		if (goodSite(site, check)) [v, why] = notSite(instagram, false, site, check);
+		else if (!instagram && claimsInstagram(why)) [v, why] = notSite(undefined, false, site, check);
 		return raioXText(i, name, [...sections, ["👉", "Oportunidade", [why ? `*${v}*: ${why}` : `*${v}*`]]]);
 	} catch {
 		return;

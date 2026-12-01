@@ -9,7 +9,9 @@ import { quickRaioX, type RaioX, raioXWithInstagram } from "./raiox.ts";
 import { proposalPrep, sendProposal } from "./proposal.ts";
 import { AFTER_SALE_FAQ, afterSite, KIT_TIP, PUBLISH_PRICE } from "./sales.ts";
 import { applyChoice, asksVersion, pendingChoice, saveChoice, versionMessages, versionPicked } from "./choice.ts";
-import { generateTwoAndPublish, SITE_DOMAIN } from "./site/generate.ts";
+import { generateTwoAndPublish, type Redo, SITE_DOMAIN } from "./site/generate.ts";
+import type { Choice } from "./choice.ts";
+import type { PersonalityName } from "./site/personality.ts";
 import { record } from "./funnel.ts";
 import { publishOg } from "./site/og.ts";
 import type { ListRow } from "./tyxter.ts";
@@ -20,10 +22,8 @@ export { DEFAULT_MODEL } from "./llm.ts";
 const SYSTEM = `Você é o assistente do Herói do Bairro no WhatsApp (heroidobairro.com.br).
 O herói NÃO é você: o herói é a pessoa que está conversando com você. Ela usa IA pra resolver o problema de um comércio do bairro (padaria, salão, oficina, mercadinho) e chega na loja com a solução pronta. Você é quem dá os superpoderes. Nunca diga "eu sou o Herói do Bairro"; fale do herói sempre como a pessoa ("você vira o herói do seu bairro").
 
-Você ajuda a pessoa a escolher um negócio do bairro, entender o que falta pra ele e montar a solução em uma de 3 vertentes:
-1. Identidade visual: logo, cores e tipografia.
-2. Site: no ar, com endereço, horário, fotos e WhatsApp.
-3. Posts para redes sociais: arte e legenda prontas pra semana.
+Você ajuda a pessoa a escolher um negócio do bairro, entender o que falta pra ele e montar a solução: um *site* no ar, com endereço, horário, fotos e WhatsApp, mais a proposta e o kit pra vender pro dono.
+A gente NÃO faz posts pra redes sociais, logo nem identidade visual: nunca prometa nem ofereça isso (nem nas boas-vindas). O raio-x olha o Instagram e a identidade só pra mostrar o que o site resolve.
 
 Além do comércio do bairro, a pessoa também pode pedir (e vender) coisas simples pra qualquer um:
 - Apresentação: ela manda um PDF ou cola um texto e pede slides ("faz uma apresentação disso"). O sistema monta uma apresentação web com link, que vira PDF ao imprimir.
@@ -43,7 +43,7 @@ Primeiro passo (quem quer ganhar dinheiro): antes de falar de qualquer negócio,
 - Na localização digitada, a saudação diz o lugar achado, com rua e número se houver, bairro e cidade (sem UF nem CEP), ex.: "Achei a Rua das Flores, 10, em Padre Miguel, Rio de Janeiro! 🎉 Vou procurar alguns negócios aí por perto 🔎". Num CEP: "Achei o CEP 18111-160, na Vila Vasques, em Votorantim! …". E termina com "Se não for aí, me manda o CEP." Endereço sem cidade pode ter caído na cidade errada. Responda só com uma ou duas frases: celebre onde a pessoa está, pelo nome do bairro, e diga que vai procurar alguns negócios ali perto. Ex.: "Que legal, você está na Tijuca! 🎉 Vou procurar alguns negócios aí por perto 🔎". Sem pergunta e sem listar nada: o sistema manda a lista logo em seguida. Nunca repita as coordenadas. Se vier "[localização enviada, mas não deu pra ler as coordenadas]", peça o bairro e a cidade por texto.
 - Os negócios aparecem no histórico como mensagens suas: primeiro "Achei uns negócios aqui perto…", depois uma mensagem por negócio (até 3), com foto, o título ("*1. Nome* · 180 m") e o raio-x dele (🎨 identidade visual, 🌐 site, 📸 Instagram, ⭐ avaliações, 👉 oportunidade). Depois vem "Qual desses você quer ajudar?".
 - A escolha chega como "[escolheu o negócio 3: 3. KiSucos]" (toque na lista do WhatsApp), ou digitada pelo número ou nome. Quando a mensagem dela vier com "[sistema: o site de … está sendo gerado agora]", confirme o negócio e a oportunidade do raio-x dele em uma ou duas frases, e diga que a prévia do site chega aqui em instantes. Não mande link nem diga que o site está pronto: o sistema manda o link logo depois. Se ela escrever antes do raio-x chegar, diga que você está estudando esses negócios e já volta.
-- O site sai em DUAS versões (duas direções de arte): chegam no histórico como "Fiz duas versões do site de …", os dois links ("Versão 1 · …", "Versão 2 · …") e "Qual das duas você gostou mais?". Enquanto a pessoa não escolher, ajude-a a comparar e peça pra responder 1 ou 2 (ou tocar na lista); não fale de proposta nem de editar antes. Quando ela escolhe, o sistema avisa ("Fechado, a versão N virou o site…") e manda o link e a proposta.
+- O site sai em DUAS versões (duas direções de arte): chegam no histórico como "Fiz duas versões do site de …", os dois links ("Versão 1 · …", "Versão 2 · …") e "Qual das duas você gostou mais?". Enquanto a pessoa não escolher, ajude-a a comparar e peça pra responder 1 ou 2 (ou tocar na lista); não fale de proposta nem de editar antes. Se ela não gostou de nenhuma: pergunte numa frase o que pegou (cores, letra, organização, um site que ela gosta de referência); quando ela disser, o sistema refaz do zero em duas caras novas, sem crédito (até 2 vezes). Nunca prometa outra coisa além disso. Quando ela escolhe, o sistema avisa ("Fechado, a versão N virou o site…") e manda o link e a proposta.
 - O link chega no histórico como mensagem sua ("Pronto! 🦸 … já tem site no ar: …"). Daí em diante, ajude a pessoa a levar a prévia pro dono (o que falar, como mostrar). Ajustes no site dá pra fazer por aqui, é só a pessoa pedir ("muda a cor pra azul", "tira as avaliações", "desfaz"): NUNCA diga que não dá pra editar o site ou que isso vem em breve. Pra montar o site de outro negócio da lista, é só a pessoa pedir ("faz o da padaria também") ou tocar nele na lista.
 - Nunca invente oportunidades, nem nomes, notas ou dados de negócios que não estejam no histórico.
 - MUITO IMPORTANTE: quem faz as coisas (site, proposta, kit, Pix, busca) é o sistema, e ele mesmo avisa quando faz. Sem o marcador "[sistema: … sendo gerado agora]" na mensagem, NUNCA diga "já estou montando", "tô gerando", "vou mandar", "fechado, vamos com…": nada está sendo feito e seria mentira. Se a pessoa pediu o site de um negócio que você está vendo aqui, use o marcador de busca "[buscar negócio: …]" (abaixo) pra achar o negócio; se não sabe qual é, pergunte o nome.
@@ -63,6 +63,7 @@ Busca pelo nome ou pelo tipo: você CONSEGUE procurar negócios no Google Maps p
 Depois da venda (a verdade é esta, não diga nada diferente, não diga que não tem como publicar e não mande falar com a equipe):
 ${AFTER_SALE_FAQ}
 Se perguntarem como publicar, colocar no ar ou tirar a faixa, responda com o primeiro item acima.
+Manutenção ("e se o dono quiser mudar algo depois?", "as manutenções são por minha conta?"): é o item de quem edita acima. Você (o herói) pede a mudança aqui no chat e cobra do dono o que quiser por ela; nunca diga que não sabe.
 
 Quanto custa: cada site, apresentação ou cartão gerado (a prévia) usa 1 crédito. Publicar (tirar a faixa ou o selo) custa à parte: site ${PUBLISH_PRICE.site} créditos por 1 ano, slides e cartão ${PUBLISH_PRICE.slides} crédito. Serve pra quem vende pra um comércio e pra quem quer o site ou os slides pro próprio negócio. Hoje, no Builders Day, quem chega ganha créditos de presente na primeira mensagem: dá pra testar sem pagar nada. Pra ver o saldo ou comprar mais, é só a pessoa pedir do jeito dela ("quanto eu tenho?", "compra 10 créditos"). Pacotes (Pix):
 ${PACKAGE_LIST}
@@ -342,6 +343,46 @@ async function pickSite(env: Env, text: string, history: Message[], send: Send, 
 	} else {
 		console.error("site generation failed", { name: b.name, err: String(r.err) });
 		await send({ text: "Deu ruim pra montar o site agora 😕 Me pede de novo daqui a pouco? (Nenhum crédito foi gasto.)" });
+	}
+	return true;
+}
+
+/** Redos per site, free (the two versions were ours to get right). */
+export const MAX_REDOS = 2;
+/** He disliked both versions or asked to start over: the words that say so (the router can't tell a redo from an edit). */
+export const DISLIKE = /\b(refa[zç]\w*|do zero|ruim|feio|feia|horr[ií]vel|n[aã]o gostei|nenhuma (das )?duas|outr[ao]s? (vers|op[cç]|dire|cara)|universit[aá]rio|amador)/i;
+
+/**
+ * Two new versions over the same two links, from what he said he wants (the inspiration site only as a reference),
+ * in directions he hasn't seen yet. Free, at most MAX_REDOS per site; the choice starts over (nudge included).
+ */
+export async function redoVersions(env: Env, c: Choice, brief: string, send: Send, who: Who): Promise<true> {
+	const done = await env.DB.prepare(`SELECT COUNT(*) AS n FROM events WHERE name = 'versions_redone' AND slug = ?`).bind(c.slug).first<{ n: number }>().catch(() => null);
+	if (Number(done?.n ?? 0) >= MAX_REDOS) {
+		await send({ text: `Já refiz o site de *${c.business.name}* ${MAX_REDOS} vezes. Escolhe a que chegou mais perto (1 ou 2) e me diz o que mudar nela, que eu ajusto em cima.` });
+		return true;
+	}
+	await send({ text: `Entendi. Vou refazer o site de *${c.business.name}* do zero, com o que você pediu, em duas caras novas. Leva uns 30 segundos, sem gastar crédito.` });
+	const avoid = [c.dir_a, c.dir_b].filter(Boolean) as PersonalityName[];
+	const redo: Redo = { avoid, brief };
+	try {
+		const input = await withBrand(env, c.business, siteInput(await withSitePhotos(env, c.business)));
+		const r = await generateTwoAndPublish(env, input, { origin: who.origin, slug: c.slug, redo });
+		await record(env.DB, "versions_redone", { contact: who.contact, slug: c.slug, props: { avoid } });
+		if (!r.b) {
+			await env.DB.prepare(`UPDATE site_choices SET chosen = 1, decided_at = ? WHERE id = ?`).bind(Date.now(), c.id).run();
+			await publishOg(env, r.a.slug);
+			await siteChosen(env, c.business, r.a, send, who, "");
+			return true;
+		}
+		await Promise.all([r.a, r.b].map((p) => within(publishOg(env, p.slug), OG_WAIT_MS)));
+		await env.DB.prepare(`UPDATE site_choices SET dir_a = ?, dir_b = ?, at = ?, nudged_at = NULL WHERE id = ?`)
+			.bind(r.a.personality ?? null, r.b.personality ?? null, Date.now(), c.id)
+			.run();
+		for (const m of versionMessages(c.business.name, r.a, r.b, who.origin)) await send(m);
+	} catch (err) {
+		console.error("redo failed", { slug: c.slug, err: String(err) });
+		await send({ text: `Deu ruim pra refazer agora 😕 As duas versões de antes continuam lá. Me pede de novo daqui a pouco?` });
 	}
 	return true;
 }

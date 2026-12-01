@@ -7,7 +7,9 @@ import { type Env, WINDOW_MS } from "./db.ts";
 export const FOLLOWUP_AFTER_MS = 20 * 3_600_000;
 export const FOLLOWUP_BATCH = 10;
 
-export const followupText = (business: string) => `E aí, mostrou o site pro dono da *${business}*? Me conta o que ele disse que eu te ajudo a responder 💪`;
+// "E aí, mostrou pro dono?" got 0 answers in 5 (30/nov): an open question. Now one concrete thing to do next.
+export const followupText = (business: string) =>
+	`Bora levar o site da *${business}* pro dono hoje? 💪 Responde *como eu vendo?* que eu te mando o que falar, o preço e as respostas pras objeções. Já falou com ele? Me conta o que ele disse que eu te ajudo a responder.`;
 
 type Due = { id: number; contact: string; business: string; updated_at: number; last_in: number | null };
 

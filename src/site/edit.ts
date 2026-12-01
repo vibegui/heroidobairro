@@ -51,6 +51,8 @@ Devolva o site INTEIRO atualizado, no mesmo formato acima ({"theme","seo","secti
 - "Mais moderno", "mais chique" etc.: personalidade, fontes, variantes e texto.
 - Tirar uma seção = não devolver ela. Pôr uma seção = devolver ela (o sistema só mostra se houver dados pra ela).
 - Fatos (telefone, endereço, horário, fotos, nota, depoimentos, preços) vêm só dos dados. Se pedirem um fato que não está nos dados, não invente.
+- Pedido com várias coisas: faça TODAS as que dá com os dados (cor, fundo de uma seção, tirar ou pôr seção, texto) e devolva "mudou": true, com "changes" dizendo o que fez e, no fim, perguntando só o que faltou (ex.: "Pus o fundo amarelo e azul na seção A casa. Pros preços, me manda o valor de cada prato?"). Nunca deixe de fazer uma parte possível porque outra falta.
+- Você consegue pesquisar o negócio no Google e no Instagram (a gente faz isso antes de montar o site): nunca diga que não consegue pesquisar. Se o pedido manda pesquisar algo que não está nos dados, peça o @ ou o dado em uma pergunta curta.
 - Se você NÃO mudou nada (falta informação, o pedido não dá), devolva "mudou": false e em "changes" a pergunta pedindo exatamente o que falta (ex.: "Qual é o preço do pão francês?"). Se mudou, "mudou": true.`;
 
 const PRICE = /R\$\s?\d|\d+,\d{2}\b/;
@@ -128,7 +130,8 @@ export async function editSite(env: Env, slug: string, feedback: string): Promis
 		next = assemble({ ...input, brandColors: undefined }, { ...draft, logo: !!page.sections[0]?.logo });
 		next.seo = { ...next.seo, image: page.seo.image, noIndexing: page.seo.noIndexing };
 		changes = (typeof draft.changes === "string" && tidy(draft.changes).slice(0, 300)) || "Ajustei o site como você pediu.";
-		if (draft.mudou === false || NO_CHANGE.test(changes)) return { changed: false, changes: "", ask: changes };
+		// "mudou" decides; the words only when the model left it out (a partial edit ends with a question, and it changed).
+		if (draft.mudou === false || (draft.mudou !== true && NO_CHANGE.test(changes))) return { changed: false, changes: "", ask: changes };
 	} catch (err) {
 		console.error("site edit failed, kept as it was", { slug, err: String(err), ms: Date.now() - started });
 		return { changed: false, changes: "" };

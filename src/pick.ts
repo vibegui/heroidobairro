@@ -75,9 +75,15 @@ export function pickedNumber(text: string, found: Business[], asked: boolean, is
 }
 
 /** A nearby Business → the site generator's input: facts only (Google's hours, good review quotes). */
+/** "BIG BOX 211 Asa Norte: Adega, Açougue…", "Aldeia do Bispo - Padaria Artesanal": the name before the SEO tail. */
+export function brandName(name: string): string {
+	const head = name.split(/\s[|–-]\s|:\s/)[0]!.trim();
+	return head.length >= 3 ? head : name;
+}
+
 export function siteInput(b: Business): SiteInput {
 	return {
-		name: b.name,
+		name: brandName(b.name),
 		category: b.category,
 		address: b.address,
 		phone: b.phone,

@@ -741,10 +741,11 @@ const pick = <T,>(xs: T[], key: string): T => {
 	return xs[h % xs.length]!;
 };
 
-export function template(input: SiteInput, opts: { avoid?: PersonalityName } = {}): Page {
+export function template(input: SiteInput, opts: { avoid?: PersonalityName | PersonalityName[] } = {}): Page {
 	const k = kindOf(input);
-	const looks = k.looks.filter((l) => l.personality !== opts.avoid);
-	const look = pick(looks.length ? looks : [...SHOP.looks.filter((l) => l.personality !== opts.avoid)], input.name);
+	const avoid = [opts.avoid ?? []].flat();
+	const looks = k.looks.filter((l) => !avoid.includes(l.personality));
+	const look = pick(looks.length ? looks : [...SHOP.looks.filter((l) => !avoid.includes(l.personality))], input.name);
 	const v = pick(k.v, `${input.name}·v`);
 	const where = input.neighborhood ? ` em ${input.neighborhood}` : "";
 	const f = facts(input);
@@ -924,15 +925,27 @@ async function brandImages(env: Env, input: SiteInput): Promise<string[]> {
 	return out.filter((u): u is string => !!u);
 }
 
-async function draftWithModel(env: Env, input: SiteInput, second = false): Promise<Draft> {
+/** A redo: the hero disliked the last two (`avoid` = their directions) and said what he wants (`brief`). */
+export interface Redo {
+	avoid: PersonalityName[];
+	brief: string;
+}
+
+async function draftWithModel(env: Env, input: SiteInput, second = false, redo?: Redo): Promise<Draft> {
 	const images = input.logoUrl || input.instagramPosts?.length ? await brandImages(env, input).catch(() => []) : [];
 	const { currentSite, ...data } = input;
 	const old = currentSite
 		? `\n\nSite antigo do negócio (${currentSite.url}), o texto da página:\n${[currentSite.title, currentSite.description].filter(Boolean).join("\n")}\n${currentSite.text}`
 		: "";
 	// The second version starts from the other register (secondDirections), so the two come out different.
-	const suggested = (second ? secondDirections(input) : suggestDirections(input)).map((n) => `- ${n}: ${grammarText(grammarFor(n, input.name))}`).join("\n");
-	const facts = `Dados do negócio:\n${JSON.stringify(data, null, 1)}${old}\n\nDireções sugeridas pra este negócio, nesta ordem, cada uma com a gramática DESTE negócio (use essa, não a base):\n${suggested}${second ? "\n\nEsta é a SEGUNDA versão do site: o herói vai escolher entre duas. Use a primeira direção sugerida (ela tem outra energia que a primeira versão) e um Hero diferente do óbvio." : ""}`;
+	let picks = second ? secondDirections(input) : suggestDirections(input);
+	if (redo) {
+		// New directions only: what's left of the suggestions, then any other (A from the start, B from the end).
+		const rest = [...picks, ...PERSONALITY_NAMES].filter((n, i, a) => !redo.avoid.includes(n) && a.indexOf(n) === i);
+		picks = second ? rest.reverse() : rest; // all of them: his words pick the direction, not our order
+	}
+	const suggested = picks.map((n) => `- ${n}: ${grammarText(grammarFor(n, input.name))}`).join("\n");
+	const facts = `Dados do negócio:\n${JSON.stringify(data, null, 1)}${old}\n\nDireções sugeridas pra este negócio, nesta ordem, cada uma com a gramática DESTE negócio (use essa, não a base):\n${suggested}${second ? "\n\nEsta é a SEGUNDA versão do site: o herói vai escolher entre duas. Use a primeira direção sugerida (ela tem outra energia que a primeira versão) e um Hero diferente do óbvio." : ""}${redo ? `\n\nO herói NÃO gostou das duas versões anteriores e pediu um site novo, do zero. O que ele disse (siga, é o mais importante; um site citado é só inspiração, não copie): ${redo.brief.slice(0, 1500)}\nNÃO use ${redo.avoid.join(" nem ")}: ele já viu essas e não gostou.\nEscolha, entre as direções acima, a que MAIS combina com o que ele pediu (ex.: "moderna e limpa" → a mais minimalista e contemporânea; "mais tradicional" → a mais clássica), não a primeira da lista.${second ? " Esta é a segunda das duas novas: outra direção que também atenda o pedido, diferente da primeira." : ""}` : ""}`;
 	const user = images.length
 		? [
 				{ type: "text", text: `${facts}\n\nImagens da marca, nesta ordem: ${input.logoUrl ? "foto de perfil do Instagram, " : ""}fachada ou foto do Google${input.instagramPosts?.length ? ", posts recentes" : ""}.` },
@@ -948,14 +961,15 @@ async function draftWithModel(env: Env, input: SiteInput, second = false): Promi
 type Generated = { page: Page; source: "ai" | "template"; draft?: Draft };
 
 /** ONE model call (40s cap); without a key, or if it fails, the offline template. `second`: the B version. */
-export async function generatePage(env: Env, input: SiteInput, opts: { second?: boolean } = {}): Promise<Generated> {
-	if (!env.OPENROUTER_API_KEY) return { page: template(input), source: "template" };
+export async function generatePage(env: Env, input: SiteInput, opts: { second?: boolean; redo?: Redo } = {}): Promise<Generated> {
+	const offline = () => template(input, { avoid: opts.redo?.avoid });
+	if (!env.OPENROUTER_API_KEY) return { page: offline(), source: "template" };
 	try {
-		const draft = await draftWithModel(env, input, opts.second);
+		const draft = await draftWithModel(env, input, opts.second, opts.redo);
 		return { page: assemble(input, draft), source: "ai", draft };
 	} catch (err) {
 		console.error("site generation fell back to template", { name: input.name, err: String(err) });
-		return { page: template(input), source: "template" };
+		return { page: offline(), source: "template" };
 	}
 }
 
@@ -964,9 +978,9 @@ export async function generatePage(env: Env, input: SiteInput, opts: { second?: 
  * next suggested direction's grammar (its variants dropped, its fonts reset); a template page → the
  * template with another look.
  */
-export function restyle(input: SiteInput, g: Generated, avoid: PersonalityName): Page {
-	if (!g.draft) return template(input, { avoid });
-	const pool = [...suggestDirections(input), ...secondDirections(input), ...PERSONALITY_NAMES].filter((n) => n !== avoid);
+export function restyle(input: SiteInput, g: Generated, avoid: PersonalityName, also: PersonalityName[] = []): Page {
+	if (!g.draft) return template(input, { avoid: [avoid, ...also] });
+	const pool = [...suggestDirections(input), ...secondDirections(input), ...PERSONALITY_NAMES].filter((n) => n !== avoid && !also.includes(n));
 	const to = pool.find((n) => QUIET.has(n) !== QUIET.has(avoid)) ?? pool[0]!; // the other register first
 	const theme = g.draft.theme && typeof g.draft.theme === "object" ? (g.draft.theme as Record<string, unknown>) : {};
 	const sections = Array.isArray(g.draft.sections) ? g.draft.sections.map((x: any) => (x && typeof x === "object" && x.__resolveType !== type("Custom") ? { ...x, variant: undefined } : x)) : [];
@@ -1051,25 +1065,34 @@ export async function generateAndPublish(env: Env, input: SiteInput, opts: { slu
  * and if the model still lands on A's, B is re-laid in another one without a new call). If one of
  * them fails, the other goes alone as A (b undefined); both failing refunds and throws.
  */
-export async function generateTwoAndPublish(env: Env, input: SiteInput, opts: { origin?: string; contact?: string } = {}): Promise<{ a: Published; b?: Published }> {
+export async function generateTwoAndPublish(env: Env, input: SiteInput, opts: { origin?: string; contact?: string; slug?: string; redo?: Redo } = {}): Promise<{ a: Published; b?: Published }> {
 	if (!env.SITES) throw new Error("R2 binding SITES missing");
-	const slug = await freeSlug(env, slugify(input.name));
-	if (opts.contact) await spend(env.DB, opts.contact, slug);
+	const slug = opts.slug ?? (await freeSlug(env, slugify(input.name))); // a redo goes over the same two links
+	const ref = opts.redo ? `${slug}:redo:${Date.now()}` : slug;
+	if (opts.contact) await spend(env.DB, opts.contact, ref);
 	try {
-		const [ga, gb] = await Promise.allSettled([generatePage(env, input), generatePage(env, input, { second: true })]);
+		const seen = opts.redo?.avoid ?? [];
+		// A redo never lands on a direction he already turned down (the model may pick one anyway): re-laid, no new call.
+		const fresh = (g: Generated): Generated => {
+			const p = g.page.theme?.personality as PersonalityName | undefined;
+			return p && seen.includes(p) ? { ...g, page: restyle(input, g, p, seen) } : g;
+		};
+		const [ga, gb] = (await Promise.allSettled([generatePage(env, input, { redo: opts.redo }), generatePage(env, input, { second: true, redo: opts.redo })])).map((r) =>
+			r.status === "fulfilled" ? { ...r, value: fresh(r.value) } : r,
+		) as PromiseSettledResult<Generated>[];
 		const one = ga.status === "fulfilled" ? ga.value : gb.status === "fulfilled" ? gb.value : undefined;
 		if (!one) throw (ga as PromiseRejectedResult).reason;
 		const a = await storeSite(env, slug, one.page, input, one.source, opts.origin);
 		if (ga.status !== "fulfilled" || gb.status !== "fulfilled") return { a };
 		const pa = ga.value.page.theme?.personality;
-		const pageB = pa && gb.value.page.theme?.personality === pa ? restyle(input, gb.value, pa) : gb.value.page;
+		const pageB = pa && gb.value.page.theme?.personality === pa ? restyle(input, gb.value, pa, opts.redo?.avoid) : gb.value.page;
 		const b = await storeSite(env, versionSlug(slug), pageB, input, gb.value.source, opts.origin).catch((err) => {
 			console.error("version 2 failed to publish, A goes alone", { slug, err: String(err) });
 			return undefined;
 		});
 		return { a, b };
 	} catch (err) {
-		if (opts.contact) await grant(env.DB, opts.contact, 1, "refund", slug);
+		if (opts.contact) await grant(env.DB, opts.contact, 1, "refund", ref);
 		throw err;
 	}
 }

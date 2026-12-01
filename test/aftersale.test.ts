@@ -105,7 +105,7 @@ test("follow-up: one nudge ~20h after the site, only if quiet and inside the 24h
 	await env.DB.prepare("INSERT INTO messages (contact, direction, text, at) VALUES (?, 'in', 'faz o 1', ?)").bind(C, siteAt - 30_000).run();
 	expect(await sendFollowups(env, now - 3_600_000)).toBe(0); // too early
 	expect(await sendFollowups(env, now)).toBe(1);
-	expect(sent[0]).toContain("mostrou o site pro dono da *Padaria Estrela*");
+	expect(sent[0]).toContain("Bora levar o site da *Padaria Estrela* pro dono");
 	expect(await sendFollowups(env, now + 60_000)).toBe(0); // once per deal
 
 	// wrote after the site → never nudged

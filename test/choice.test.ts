@@ -122,5 +122,5 @@ test("sweep: ONE '1 ou 2?' after ~2h if quiet; after ~20h A is taken (auto, not 
 	expect(await directionStats(DB)).toEqual([]); // auto isn't a preference
 	sent.length = 0;
 	expect(await sendFollowups(env, late)).toBe(1);
-	expect(sent[0]).toContain("mostrou o site pro dono da *Bar do Zé*");
+	expect(sent[0]).toContain("Bora levar o site da *Bar do Zé* pro dono");
 });
