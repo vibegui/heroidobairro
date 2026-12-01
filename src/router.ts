@@ -6,7 +6,7 @@
 import { balance, creditsCommand, isCreditsCommand, isPackage, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
-import { deckMaterial, DID_YOU_MEAN, didYouMean, findExisting, handleIn, lastWork, makeCard, makeDeck, makeLanding, pendingPhoto, withLink } from "./make.ts";
+import { deckMaterial, DID_YOU_MEAN, didYouMean, findExisting, handleIn, lastWork, makeCard, makeDeck, makeLanding, pendingPhoto, usedPhoto, withLink } from "./make.ts";
 import { editCard } from "./site/holo.ts";
 import { publishOg } from "./site/og.ts";
 import { loadNearby, pickedNumber, tapped } from "./pick.ts";
@@ -288,6 +288,7 @@ async function cardEdit(env: Env, site: Deal, feedback: string, say: (t: string)
 		await say("Não consegui mudar o cartão dessa vez, ele continua como tava. Me fala de outro jeito?");
 		return true;
 	}
+	if (photo) await usedPhoto(env, who.contact);
 	if (who.charge) await useEdit(env.DB, site.slug);
 	await publishOg(env, site.slug); // the link preview shows the new card
 	await say(`Pronto, atualizei o cartão${photo ? " com a sua foto" : ""}: ${siteBase(site.slug, who.origin)}\n\nAbre de novo que já tá diferente.`);

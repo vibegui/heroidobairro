@@ -226,6 +226,9 @@ export async function pendingPhoto(env: Env, contact: string): Promise<{ bytes: 
 	return { bytes: new Uint8Array(await obj.arrayBuffer()), mime: obj.httpMetadata?.contentType ?? "image/jpeg" };
 }
 
+/** The photo went on a card: it doesn't go on the next one too. */
+export const usedPhoto = async (env: Env, contact: string) => void (await env.SITES?.delete(photoKey(contact)).catch(() => undefined));
+
 /** A link in the request (an event page, a menu): its text goes with the ask, so the card has the date and place. */
 export async function withLink(ask: string): Promise<string> {
 	const link = /https?:\/\/[^\s<>"]+/.exec(ask)?.[0];
@@ -243,6 +246,7 @@ export async function makeCard(env: Env, ask: string, send: Send, who: Who): Pro
 	try {
 		const r = await publishCard(env, { ask: await withLink(ask), photo }, { contact: who.charge ? who.contact : undefined, origin: who.origin });
 		const og = publishOg(env, r.slug); // the card tilted as the link preview (never rejects)
+		if (photo) await usedPhoto(env, who.contact);
 		await afterSite(env, who.contact, { name: r.card.title, category: "Cartão" }, r);
 		await send({
 			text: `Pronto! ✨ *${r.card.title}* virou cartão holográfico:\n${r.url}\n\nAbre no celular, toca pra abrir e inclina o telefone: o brilho acompanha. Manda esse link no WhatsApp que ele chega com a capa do cartão.${photo ? "" : " Quer com foto? Me manda a foto e pede de novo."} É uma prévia, com o selo do Herói. Pra tirar o selo, manda *publicar* (${PUBLISH_PRICE.card} crédito).${await creditsLine(env, who)}${CARD_TIP}`,

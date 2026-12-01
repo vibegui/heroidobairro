@@ -36,7 +36,7 @@ function r2() {
 		const bytes = typeof o.body === "string" ? new TextEncoder().encode(o.body) : o.body;
 		return { ...o, httpEtag: "e", json: async () => JSON.parse(o.body), text: async () => String(o.body), arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
 	};
-	return { store, get, head: async (k: string) => (store.has(k) ? {} : null), put: async (k: string, body: any, opts: any = {}) => void store.set(k, { body, ...opts }) } as any;
+	return { store, get, head: async (k: string) => (store.has(k) ? {} : null), put: async (k: string, body: any, opts: any = {}) => void store.set(k, { body, ...opts }), delete: async (k: string) => void store.delete(k) } as any;
 }
 
 async function setup() {
@@ -149,6 +149,12 @@ test("a photo first, the ask after: the photo goes on the card; stale photos and
 	expect(store.get(photoKey).httpMetadata.contentType).toBe("image/jpeg");
 	const slug = photoKey.split("/")[1];
 	expect(JSON.parse(store.get(`sites/${slug}/holo.json`).body).photo).toBe(`https://${slug}.heroidobairro.com.br/photo.jpg`);
+	// used once: the next card has no photo
+	expect(store.has(`inbox/${C.replace(/\D/g, "")}/photo`)).toBe(false);
+	const n = collect();
+	await makeCard(env, "cartão de aniversário", n.send, { contact: C, charge: true });
+	expect(n.texts()[0]).not.toContain("com a sua foto");
+	expect(await savePhoto(env, C, { kind: "image", asset_id: "mda_1b" })).toBe(true);
 
 	// older than the TTL: ignored
 	store.get(`inbox/${C.replace(/\D/g, "")}/photo`).customMetadata.at = String(Date.now() - PHOTO_TTL_MS - 1);
@@ -217,6 +223,7 @@ test("Gui's invite: the event link is read, then 'sim, e aqui está o esquilo' r
 	expect(card.photo).toStartWith(`https://${slug}.heroidobairro.com.br/photo.jpg?v=`);
 	expect(card.url).toBe(`https://${slug}.heroidobairro.com.br`);
 	expect(store.get(`sites/${slug}/photo.jpg`).httpMetadata.contentType).toBe("image/jpeg");
+	expect(store.has(`inbox/${C.replace(/\D/g, "")}/photo`)).toBe(false);
 	expect([...store.keys()].filter((k) => k.endsWith("/holo.json"))).toHaveLength(1); // no new card, no new charge
 	expect(await balance(env.DB, C)).toBe(2);
 	// an invite full of info ("livre") still shows the photo he sent
