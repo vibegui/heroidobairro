@@ -449,9 +449,27 @@ async function sendPick(env: Env, contact: string, m: Extract<Outbound, { list: 
 }
 
 // MCP gate: deco.chat identity JWT (email in ADMIN_EMAILS) or MCP_AUTH_TOKEN. Fails closed.
+// deco.chat's web app calls /mcp from the browser (origin chat.decocms.com, the identity JWT in a header): the
+// preflight carries no credentials, so it is answered before auth, and every answer says the origin may read it.
+const MCP_ORIGINS = ["https://chat.decocms.com", "https://vibebook.dev"];
+const cors = (origin: string | undefined): Record<string, string> =>
+	origin && MCP_ORIGINS.includes(origin)
+		? {
+				"access-control-allow-origin": origin,
+				"access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+				"access-control-allow-headers": "content-type, accept, authorization, mcp-session-id, mcp-protocol-version, x-vibebook-identity, x-mcp-auth",
+				"access-control-expose-headers": "mcp-session-id",
+				"access-control-max-age": "600",
+				vary: "origin",
+			}
+		: {};
 app.all("/mcp", async (c) => {
-	if (!(await mcpAuthorized(c.req.raw, c.env))) return c.json({ error: "unauthorized" }, 401);
-	return handleMcp(c.req.raw, c.env);
+	const h = cors(c.req.header("origin"));
+	if (c.req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
+	const res = (await mcpAuthorized(c.req.raw, c.env)) ? await handleMcp(c.req.raw, c.env) : c.json({ error: "unauthorized" }, 401);
+	const out = new Response(res.body, res);
+	for (const [k, v] of Object.entries(h)) out.headers.set(k, v);
+	return out;
 });
 
 export default {
