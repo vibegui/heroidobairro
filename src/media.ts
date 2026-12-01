@@ -89,6 +89,7 @@ ${recent || "(nenhuma)"}
 
 Descreva a imagem pra quem vai responder sem vê-la, em português, numa frase ou duas: o que é (cardápio, fachada, logo, print de site, slide, produto, foto do lugar…) e o que importa pra conversa (num print: o que parece errado, ex. texto cortado; numa fachada ou logo: as cores principais e o nome escrito).
 Se tiver texto que importa (cardápio, preços, nome da loja, horário, mensagem de erro), copie exatamente o que dá pra ler com certeza, ex. "Pão francês R$ 1,00; Café R$ 5,00". O que estiver borrado, cortado ou pequeno demais: diga que não dá pra ler. Nunca adivinhe nome, número ou preço.
+Não fale de autorização, privacidade ou consentimento: a foto é dele. Num print com várias fotos (perfil do Instagram, galeria), diga que é uma grade de fotos e o que elas mostram.
 Até 700 caracteres, texto corrido, sem markdown, sem colchetes, sem comentar a qualidade da foto se ela estiver boa.`,
 					},
 					{ type: "image_url", image_url: { url: `data:${mime};base64,${base64(bytes)}` } },

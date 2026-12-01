@@ -11,6 +11,7 @@ import { fetchScrape, type SiteContent, siteContent } from "./sitecheck.ts";
 import { generateAndPublish, type SiteInput, siteBase } from "./site/generate.ts";
 import { publishCard } from "./site/holo.ts";
 import { publishOg } from "./site/og.ts";
+import { decode as decodeJpeg, encode as encodeJpeg } from "jpeg-js";
 import { downloadMedia } from "./tyxter.ts";
 import { complete } from "./llm.ts";
 
@@ -226,6 +227,48 @@ export async function pendingPhoto(env: Env, contact: string): Promise<{ bytes: 
 	return { bytes: new Uint8Array(await obj.arrayBuffer()), mime: obj.httpMetadata?.contentType ?? "image/jpeg" };
 }
 
+/** "[imagem: … uma grade de fotos do Instagram …]": a screenshot of many photos, not one photo. */
+export const isGrid = (text: string) => /\[imagem:[^\]]*\b(grade|mosaico|colagem|v[áa]rias fotos)/i.test(text);
+
+const GRID_PROMPT = (ask: string) => `Esta imagem é um print com várias fotos em grade (ex.: o perfil do Instagram). Vai virar um cartão: ${ask.slice(0, 600)}
+Escolha UMA foto da grade pro cartão: a que mais combina com o pedido (o casal, a pessoa pra quem é o cartão), bonita e com rosto visível. Evite paisagem, prédio, documento e foto com texto.
+Diga onde a grade está na imagem (frações de 0 a 1 da largura e da altura: esquerda, direita, topo, base, sem menu nem cabeçalho), quantas linhas e colunas ela tem, e a escolhida (linha e coluna contando de 1).
+Responda SÓ um JSON: {"esquerda": 0.01, "direita": 0.99, "topo": 0.04, "base": 1, "linhas": 3, "colunas": 6, "linha": 1, "coluna": 4}`;
+
+/**
+ * A grid screenshot → the one photo that fits the card, cut out of it (one vision call says where the grid and the
+ * cell are). The whole screenshot when it isn't a JPEG or the answer doesn't add up.
+ * ponytail: uniform cells assumed (Instagram's grid); a free bounding box if other collages show up.
+ */
+export async function photoFromGrid(env: Env, photo: { bytes: Uint8Array; mime: string }, ask: string): Promise<{ bytes: Uint8Array; mime: string }> {
+	if (photo.mime !== "image/jpeg") return photo;
+	try {
+		const out = await complete(
+			env,
+			[{ role: "user", content: [{ type: "text", text: GRID_PROMPT(ask) }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${base64(photo.bytes)}` } }] }],
+			{ model: env.OPENROUTER_VISION_MODEL || env.OPENROUTER_ROUTER_MODEL || "anthropic/claude-haiku-5.5", maxTokens: 2000, timeoutMs: 45_000, json: true },
+		);
+		const g = JSON.parse(out!.slice(out!.indexOf("{"), out!.lastIndexOf("}") + 1));
+		const [l, r, t, b, rows, cols, row, col] = [g.esquerda, g.direita, g.topo, g.base, g.linhas, g.colunas, g.linha, g.coluna].map(Number);
+		if (!(l >= 0 && r <= 1 && l < r && t >= 0 && b <= 1 && t < b) || !(rows >= 1 && rows <= 10 && cols >= 1 && cols <= 8) || !(row >= 1 && row <= rows && col >= 1 && col <= cols)) return photo;
+		const img = decodeJpeg(photo.bytes, { useTArray: true, maxMemoryUsageInMB: 256 });
+		const cw = ((r - l) * img.width) / cols;
+		const ch = ((b - t) * img.height) / rows;
+		const pad = Math.round(Math.min(cw, ch) * 0.02); // the white gutter between cells
+		const x0 = Math.round(l * img.width + (col - 1) * cw) + pad;
+		const y0 = Math.round(t * img.height + (row - 1) * ch) + pad;
+		const w = Math.min(Math.round(cw) - 2 * pad, img.width - x0);
+		const h = Math.min(Math.round(ch) - 2 * pad, img.height - y0);
+		if (w < 80 || h < 80) return photo;
+		const data = new Uint8Array(w * h * 4);
+		for (let y = 0; y < h; y++) data.set(img.data.subarray(((y0 + y) * img.width + x0) * 4, ((y0 + y) * img.width + x0 + w) * 4), y * w * 4);
+		return { bytes: new Uint8Array(encodeJpeg({ data, width: w, height: h }, 90).data), mime: "image/jpeg" };
+	} catch (err) {
+		console.error("grid photo failed", { err: String(err) });
+		return photo;
+	}
+}
+
 /** The photo went on a card: it doesn't go on the next one too. */
 export const usedPhoto = async (env: Env, contact: string) => void (await env.SITES?.delete(photoKey(contact)).catch(() => undefined));
 
@@ -238,18 +281,26 @@ export async function withLink(ask: string): Promise<string> {
 	return `${ask}\n\nO que tem no link (${page.url}):\n${[page.title, page.description, page.text].filter(Boolean).join("\n").slice(0, 2500)}`;
 }
 
+export const FROM_GRID = "Escolhi uma foto do print pra ir no cartão. Quer outra? Abre ela e me manda só ela, que fica mais nítida.";
+
+/** Asked before a card with no photo (no credit spent): his answer, whatever it is, makes the card. */
+export const CARD_ASK = "Bora fazer esse cartão ✨";
+export const cardAsk = () =>
+	`${CARD_ASK} Pra ficar com a sua cara, me manda uma foto pra ir nele e, se quiser, uma frase ou lembrança especial. Sem foto? Responde *pode fazer* que eu faço só com o texto.`;
+
 /** A holographic card from the hero's request (+ the pending photo) → the link, a deal "Cartão" and the tip. */
 export async function makeCard(env: Env, ask: string, send: Send, who: Who): Promise<true> {
 	if (!(await hasCredit(env, who, "o cartão", send))) return true;
-	const photo = await pendingPhoto(env, who.contact).catch(() => undefined);
-	await send({ text: `Bora! Tô fazendo o cartão holográfico${photo ? " com a sua foto" : ""} ✨ Leva uns 15 segundos.` });
+	const pending = await pendingPhoto(env, who.contact).catch(() => undefined);
+	await send({ text: `Bora! Tô fazendo o cartão holográfico${pending ? " com a sua foto" : ""} ✨ Leva uns 15 segundos.` });
+	const photo = pending && isGrid(ask) ? await photoFromGrid(env, pending, ask) : pending;
 	try {
 		const r = await publishCard(env, { ask: await withLink(ask), photo }, { contact: who.charge ? who.contact : undefined, origin: who.origin });
 		const og = publishOg(env, r.slug); // the card tilted as the link preview (never rejects)
 		if (photo) await usedPhoto(env, who.contact);
 		await afterSite(env, who.contact, { name: r.card.title, category: "Cartão" }, r);
 		await send({
-			text: `Pronto! ✨ *${r.card.title}* virou cartão holográfico:\n${r.url}\n\nAbre no celular, toca pra abrir e inclina o telefone: o brilho acompanha. Manda esse link no WhatsApp que ele chega com a capa do cartão.${photo ? "" : " Quer com foto? Me manda a foto e pede de novo."} É uma prévia, com o selo do Herói. Pra tirar o selo, manda *publicar* (${PUBLISH_PRICE.card} crédito).${await creditsLine(env, who)}${CARD_TIP}`,
+			text: `Pronto! ✨ *${r.card.title}* virou cartão holográfico:\n${r.url}\n\nAbre no celular, toca pra abrir e inclina o telefone: o brilho acompanha. Manda esse link no WhatsApp que ele chega com a capa do cartão.${photo ? (photo !== pending ? ` ${FROM_GRID}` : "") : " Quer com foto? Me manda a foto que eu ponho nesse cartão."} É uma prévia, com o selo do Herói. Pra tirar o selo, manda *publicar* (${PUBLISH_PRICE.card} crédito).${await creditsLine(env, who)}${CARD_TIP}`,
 		});
 		await og;
 	} catch (err) {

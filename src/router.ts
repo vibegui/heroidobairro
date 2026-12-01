@@ -6,7 +6,7 @@
 import { balance, creditsCommand, isCreditsCommand, isPackage, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
 import { complete } from "./llm.ts";
-import { deckMaterial, DID_YOU_MEAN, didYouMean, findExisting, handleIn, lastWork, makeCard, makeDeck, makeLanding, pendingPhoto, usedPhoto, withLink } from "./make.ts";
+import { deckMaterial, DID_YOU_MEAN, didYouMean, findExisting, handleIn, lastWork, makeCard, makeDeck, makeLanding, pendingPhoto, usedPhoto, withLink, CARD_ASK, cardAsk, isGrid, photoFromGrid, FROM_GRID } from "./make.ts";
 import { editCard } from "./site/holo.ts";
 import { publishOg } from "./site/og.ts";
 import { loadNearby, pickedNumber, tapped } from "./pick.ts";
@@ -135,6 +135,14 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 		if (name) return makeLanding(env, { name, description: `${ask}\n(O nome certo é ${name}.)`, instagram: instagram || undefined, found: true }, send, who);
 	}
 	const kind = deal?.data ? (JSON.parse(deal.data) as { category?: string }).category : undefined;
+	// The answer to "me manda uma foto…" (a photo, a line, "pode fazer"): the card, from the ask before it + this.
+	if (lastOut?.text.startsWith(CARD_ASK)) {
+		const ask = history.slice(0, history.lastIndexOf(lastOut)).reverse().find((m) => m.direction === "in")?.text ?? "";
+		return makeCard(env, `${ask}\n${text}`, send, who);
+	}
+	// A photo right after a card: it goes on that card (same link), not on a new one.
+	if (deal && kind === "Cartão" && text.startsWith("[imagem:") && /^Pronto(! ✨|, atualizei o cartão)/.test(lastOut?.text ?? ""))
+		return siteEdit(env, deal, `${text}\nPõe essa foto no cartão.`, send, who, lastOut!.text);
 	const intent = await route(env, text, { history: history.slice(-9, -1), found, deal: deal && { ...deal, kind }, credits: who.charge ? await balance(env.DB, who.contact) : undefined, choosing: choosing?.business.name });
 	if (!intent) return false;
 	const say = async (t: string | string[] | null) => {
@@ -222,8 +230,12 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 				? makeDeck(env, { text: material, ask: text }, send, who)
 				: makeLanding(env, { name: deal.business, description: material }, send, who);
 		}
-		case "make_card":
+		case "make_card": {
+			// No photo yet: ask for one (and a line of his own) first; his answer makes the card (above).
+			const broke = who.charge && (await balance(env.DB, who.contact)) < 1; // makeCard says it: no question first
+			if (!broke && !(await pendingPhoto(env, who.contact).catch(() => undefined))) return say(cardAsk());
 			return makeCard(env, [intent.feedback?.trim(), text].filter((v, i, a) => v && a.indexOf(v) === i).join("\n"), send, who);
+		}
 		case "hero_panel":
 			return say(panelText(await panelLink(env, who.contact, who.origin)));
 		default:
@@ -282,7 +294,8 @@ async function siteEdit(env: Env, site: Deal, feedback: string | null, send: Sen
 /** A card (holo.ts) has no page to edit: the card is redone on the same link, with the photo he just sent. */
 async function cardEdit(env: Env, site: Deal, feedback: string, say: (t: string) => Promise<unknown>, who: Who): Promise<boolean> {
 	await say(`Ajustando o cartão *${site.business}*…`);
-	const photo = feedback.includes("[imagem:") ? await pendingPhoto(env, who.contact).catch(() => undefined) : undefined;
+	const pending = feedback.includes("[imagem:") ? await pendingPhoto(env, who.contact).catch(() => undefined) : undefined;
+	const photo = pending && isGrid(feedback) ? await photoFromGrid(env, pending, feedback) : pending;
 	const card = await editCard(env, site.slug, await withLink(feedback), photo).catch((err) => console.error("card edit failed", { slug: site.slug, err: String(err) }));
 	if (!card) {
 		await say("Não consegui mudar o cartão dessa vez, ele continua como tava. Me fala de outro jeito?");
@@ -291,7 +304,7 @@ async function cardEdit(env: Env, site: Deal, feedback: string, say: (t: string)
 	if (photo) await usedPhoto(env, who.contact);
 	if (who.charge) await useEdit(env.DB, site.slug);
 	await publishOg(env, site.slug); // the link preview shows the new card
-	await say(`Pronto, atualizei o cartão${photo ? " com a sua foto" : ""}: ${siteBase(site.slug, who.origin)}\n\nAbre de novo que já tá diferente.`);
+	await say(`Pronto, atualizei o cartão${photo ? " com a sua foto" : ""}: ${siteBase(site.slug, who.origin)}\n\nAbre de novo que já tá diferente.${photo !== pending ? `\n\n${FROM_GRID}` : ""}`);
 	return true;
 }
 
