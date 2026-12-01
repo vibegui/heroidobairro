@@ -210,7 +210,7 @@ body{min-height:100svh;display:grid;place-items:center;align-content:center;gap:
 .face::before{content:"";position:absolute;inset:52% 0 0;z-index:1;pointer-events:none;opacity:.32;background-image:radial-gradient(circle,color-mix(in oklch,var(--accent) 70%,white) 0 1px,transparent 1.5px),radial-gradient(circle,color-mix(in oklch,var(--accent) 45%,transparent) 0 2px,transparent 2.5px);background-position:0 0,17px 11px;background-size:37px 43px,53px 61px}
 .livre .face::before{inset:0}
 .photo{position:relative;margin:clamp(10px,3vw,14px) clamp(10px,3vw,14px) 0;overflow:hidden;border-radius:clamp(14px,3vw,20px);background:var(--art);isolation:isolate;display:grid;place-items:center}
-.photo img{position:absolute;inset:0;z-index:1;width:100%;height:100%;display:block;object-fit:contain}
+.photo img{position:absolute;inset:0;z-index:1;width:100%;height:100%;display:block;object-fit:cover;object-position:50% 30%}
 .photo img.fill{position:absolute;inset:-12%;z-index:0;width:124%;height:124%;object-fit:cover;filter:blur(18px) saturate(1.2);opacity:.85}
 .glyph{font-size:clamp(4rem,22vw,8rem);line-height:1;color:oklch(.97 .05 90);text-shadow:0 0 30px oklch(.9 .12 90/.8)}
 .copy{position:relative;z-index:4;display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:clamp(16px,5vw,26px)}
