@@ -36,7 +36,7 @@ function r2() {
 		const bytes = typeof o.body === "string" ? new TextEncoder().encode(o.body) : o.body;
 		return { ...o, httpEtag: "e", json: async () => JSON.parse(o.body), text: async () => String(o.body), arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
 	};
-	return { store, get, head: async (k: string) => (store.has(k) ? {} : null), put: async (k: string, body: any, opts: any = {}) => void store.set(k, { body, ...opts }) } as any;
+	return { store, get, head: async (k: string) => (store.has(k) ? {} : null), put: async (k: string, body: any, opts: any = {}) => void store.set(k, { body, ...opts }), delete: async (k: string) => void store.delete(k) } as any;
 }
 
 async function setup() {
@@ -120,8 +120,20 @@ test("router make_card: card in R2, 1 credit, a 'Cartão' deal, link + tip", asy
 	const calls = mock({ action: "make_card", feedback: "cartão de natal pra minha mãe, assinado Gui" });
 	const o = collect();
 	const text = "faz um cartão de natal pra minha mãe";
+	// no photo yet: one question first, nothing spent
 	expect(await routed(env, text, [{ id: 1, contact: C, direction: "in", text, at: 1 }], o.send, { contact: C, charge: true })).toBe(true);
+	expect(o.texts()[0]).toContain("me manda uma foto");
+	expect(calls).toHaveLength(0);
+	expect(await balance(env.DB, C)).toBe(2);
+	// "pode fazer": the card, from the first ask + the answer
+	const history = [
+		{ id: 1, contact: C, direction: "in" as const, text: `${text}, assinado Gui`, at: 1 },
+		{ id: 2, contact: C, direction: "out" as const, text: o.texts()[0], at: 2 },
+		{ id: 3, contact: C, direction: "in" as const, text: "pode fazer", at: 3 },
+	];
+	expect(await routed(env, "pode fazer", history, o.send, { contact: C, charge: true })).toBe(true);
 	expect(calls[0].messages[1].content).toContain("assinado Gui");
+	expect(calls[0].messages[1].content).toContain("pode fazer");
 	const key = [...store.keys()].find((k) => k.endsWith("/holo.json"))!;
 	expect(key).toMatch(/^sites\/feliz-natal-mae-[0-9a-f]{4}\/holo\.json$/);
 	const card = JSON.parse(store.get(key).body);
@@ -149,6 +161,12 @@ test("a photo first, the ask after: the photo goes on the card; stale photos and
 	expect(store.get(photoKey).httpMetadata.contentType).toBe("image/jpeg");
 	const slug = photoKey.split("/")[1];
 	expect(JSON.parse(store.get(`sites/${slug}/holo.json`).body).photo).toBe(`https://${slug}.heroidobairro.com.br/photo.jpg`);
+	// used once: the next card has no photo
+	expect(store.has(`inbox/${C.replace(/\D/g, "")}/photo`)).toBe(false);
+	const n = collect();
+	await makeCard(env, "cartão de aniversário", n.send, { contact: C, charge: true });
+	expect(n.texts()[0]).not.toContain("com a sua foto");
+	expect(await savePhoto(env, C, { kind: "image", asset_id: "mda_1b" })).toBe(true);
 
 	// older than the TTL: ignored
 	store.get(`inbox/${C.replace(/\D/g, "")}/photo`).customMetadata.at = String(Date.now() - PHOTO_TTL_MS - 1);
@@ -194,7 +212,9 @@ test("Gui's invite: the event link is read, then 'sim, e aqui está o esquilo' r
 	const ask = "https://partiful.com/e/UK6K01foYdEv1xjrICKP faz um cartao de convite pra esse evento e bota o endereco Rua Inglaterra, 426";
 	const history = [{ id: 1, contact: C, direction: "in" as "in" | "out", text: ask, at: 1 }];
 	const o = collect();
-	expect(await routed(env, ask, history, o.send, { contact: C, charge: true })).toBe(true);
+	expect(await routed(env, ask, history, o.send, { contact: C, charge: true })).toBe(true); // "me manda uma foto…"
+	history.push({ id: 11, contact: C, direction: "out", text: o.texts().at(-1)!, at: 1 }, { id: 12, contact: C, direction: "in", text: "pode fazer", at: 1 });
+	expect(await routed(env, "pode fazer", history, o.send, { contact: C, charge: true })).toBe(true);
 	expect(cardCalls[0].messages[1].content).toContain("Friday, Dec 4");
 	const key = [...store.keys()].find((k) => k.endsWith("/holo.json"))!;
 	const slug = key.split("/")[1];
@@ -217,8 +237,58 @@ test("Gui's invite: the event link is read, then 'sim, e aqui está o esquilo' r
 	expect(card.photo).toStartWith(`https://${slug}.heroidobairro.com.br/photo.jpg?v=`);
 	expect(card.url).toBe(`https://${slug}.heroidobairro.com.br`);
 	expect(store.get(`sites/${slug}/photo.jpg`).httpMetadata.contentType).toBe("image/jpeg");
+	expect(store.has(`inbox/${C.replace(/\D/g, "")}/photo`)).toBe(false);
 	expect([...store.keys()].filter((k) => k.endsWith("/holo.json"))).toHaveLength(1); // no new card, no new charge
 	expect(await balance(env.DB, C)).toBe(2);
 	// an invite full of info ("livre") still shows the photo he sent
 	expect(renderCard({ ...card, layout: "livre", blocks: [{ type: "highlight", text: "Sexta, 4/12" }] })).toContain('<div class="photo">');
+});
+
+test("Rafael's card: a grid screenshot right after the card goes on THAT card, one photo cut out of the grid, no new charge", async () => {
+	const { env, store } = await setup();
+	await grant(env.DB, C, 3, "promo_builders_day", C);
+	const { encode: encodeJpeg, decode: decodeJpeg } = await import("jpeg-js");
+	// a 600x400 "Instagram grid": 3 columns x 2 rows under a 40px header
+	const W = 600, H = 400;
+	const grid = new Uint8Array(W * H * 4).fill(255);
+	const grey = new Uint8Array(encodeJpeg({ data: grid, width: W, height: H }, 90).data);
+	const cardCalls = mock({});
+	const base = globalThis.fetch;
+	let intent: unknown = { action: "make_card", feedback: "cartão de amor pra Marcela, minha mulher" };
+	globalThis.fetch = (async (url: string, init?: RequestInit) => {
+		const body = String(init?.body ?? "");
+		if (String(url).includes("/media/blobs/")) return new Response(grey);
+		if (body.includes("print com várias fotos em grade"))
+			return Response.json({ choices: [{ message: { content: JSON.stringify({ esquerda: 0, direita: 1, topo: 0.1, base: 1, linhas: 2, colunas: 3, linha: 1, coluna: 2 }) } }] });
+		if (String(url).includes("tyxter") || body.includes("Você escreve o texto de um cartão")) return base(url, init);
+		return Response.json({ choices: [{ message: { content: JSON.stringify(intent) } }] });
+	}) as any;
+
+	// the card, made after "pode fazer"
+	const ask = "oi quero fazer um cartao de amor para a marcela, minha mulher, me ajuda?";
+	const history: any[] = [{ id: 1, contact: C, direction: "in", text: ask, at: 1 }];
+	const o = collect();
+	await routed(env, ask, history, o.send, { contact: C, charge: true });
+	history.push({ id: 2, contact: C, direction: "out", text: o.texts().at(-1), at: 2 }, { id: 3, contact: C, direction: "in", text: "pode fazer", at: 3 });
+	await routed(env, "pode fazer", history, o.send, { contact: C, charge: true });
+	expect(o.texts().at(-1)).toContain("Me manda a foto que eu ponho nesse cartão");
+	const key = [...store.keys()].find((k) => k.endsWith("/holo.json"))!;
+	const slug = key.split("/")[1];
+	expect(await balance(env.DB, C)).toBe(2);
+
+	// he sends a screenshot of her Instagram grid: no router call, the same card, the middle photo of the first row
+	expect(await savePhoto(env, C, { kind: "image", asset_id: "mda_9" })).toBe(true);
+	intent = { action: "make_card" }; // what the router said in production: must not be asked
+	const shot = "[imagem: É uma grade de fotos do Instagram, com pessoas em jantares e festas.] varias fotos do instagram dela, comigo e com outras pessoas";
+	history.push({ id: 4, contact: C, direction: "out", text: o.texts().at(-1), at: 4 }, { id: 5, contact: C, direction: "in", text: shot, at: 5 });
+	const p = collect();
+	await routed(env, shot, history, p.send, { contact: C, charge: true });
+	expect(p.texts().at(-1)).toContain(`Pronto, atualizei o cartão com a sua foto: https://${slug}.heroidobairro.com.br`);
+	expect(p.texts().at(-1)).toContain("Escolhi uma foto do print");
+	expect([...store.keys()].filter((k) => k.endsWith("/holo.json"))).toHaveLength(1);
+	expect(await balance(env.DB, C)).toBe(2);
+	const cut = decodeJpeg(store.get(`sites/${slug}/photo.jpg`).body);
+	expect(cut.width).toBeLessThan(200); // one cell (200x180 minus the gutter), not the 600x400 screenshot
+	expect(cut.height).toBeLessThan(180);
+	expect(cardCalls.at(-1).messages[1].content).toContain("Cartão atual");
 });
