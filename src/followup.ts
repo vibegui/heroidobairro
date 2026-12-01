@@ -3,13 +3,14 @@
 // retry or an overlapping cron never repeats it), only while WhatsApp's 24h window is still open. Cron, capped.
 import { notify } from "./credits.ts";
 import { type Env, WINDOW_MS } from "./db.ts";
+import { brandName } from "./pick.ts";
 
 export const FOLLOWUP_AFTER_MS = 20 * 3_600_000;
 export const FOLLOWUP_BATCH = 10;
 
 // "E aí, mostrou pro dono?" got 0 answers in 5 (30/nov): an open question. Now one concrete thing to do next.
 export const followupText = (business: string) =>
-	`Bora levar o site da *${business}* pro dono hoje? 💪 Responde *como eu vendo?* que eu te mando o que falar, o preço e as respostas pras objeções. Já falou com ele? Me conta o que ele disse que eu te ajudo a responder.`;
+	`Bora levar o site da *${brandName(business)}* pro dono hoje? 💪 Responde *como eu vendo?* que eu te mando o que falar, o preço e as respostas pras objeções. Já falou com ele? Me conta o que ele disse que eu te ajudo a responder.`;
 
 type Due = { id: number; contact: string; business: string; updated_at: number; last_in: number | null };
 
