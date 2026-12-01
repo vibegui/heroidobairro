@@ -146,6 +146,27 @@ export const didYouMean = (e: Existing) =>
 
 const LANDING_PHOTOS = 8;
 
+const COVER_PROMPT = (about: string, n: number) => `Estas são ${n} fotos dos posts do Instagram de: ${about}.
+Qual é a melhor capa pro site dele? A que mostra o serviço ou o produto: a pessoa trabalhando, treinando ou correndo, o prato, a loja, o resultado. Bem iluminada, sem texto grande por cima.
+Evite selfie com outra pessoa, ingresso, print, flyer, meme e foto escura.
+Responda SÓ um JSON: {"capa": <número da foto, de 1 a ${n}>}`;
+
+/** Which post image is the cover: one vision call over all of them. Undefined when it fails (keep the order). */
+export async function pickCover(env: Env, images: string[], about: string): Promise<number | undefined> {
+	if (images.length < 2) return;
+	try {
+		const out = await complete(
+			env,
+			[{ role: "user", content: [{ type: "text", text: COVER_PROMPT(about, images.length) }, ...images.map((url) => ({ type: "image_url" as const, image_url: { url } }))] }],
+			{ model: env.OPENROUTER_VISION_MODEL || env.OPENROUTER_ROUTER_MODEL || "anthropic/claude-haiku-5.5", maxTokens: 2000, timeoutMs: 45_000, json: true },
+		);
+		const n = Number(JSON.parse(out!.slice(out!.indexOf("{"), out!.lastIndexOf("}") + 1)).capa);
+		return Number.isInteger(n) && n >= 1 && n <= images.length ? n - 1 : undefined;
+	} catch (err) {
+		console.error("cover pick failed", { err: String(err) });
+	}
+}
+
 /** The profile as the landing's facts and photos, or what to tell the hero when it can't be read. */
 export async function instagramInput(env: Env, handle: string, base: SiteInput): Promise<SiteInput | string> {
 	const ask = "Me conta em poucas palavras o que ele faz (serviços, onde atende, preço, contato) que eu monto a página com isso. (Nenhum crédito foi gasto.)";
@@ -153,6 +174,9 @@ export async function instagramInput(env: Env, handle: string, base: SiteInput):
 	if (!p) return `Não consegui ler o Instagram @${handle} agora 😕 (não achei o perfil ou o Instagram não respondeu). ${ask}`;
 	if (p.private) return `O Instagram @${handle} é fechado (privado), então não consigo ver o que tem lá 🔒 ${ask}`;
 	if (!p.bio && !p.captions?.length && !p.postImages?.length) return `O Instagram @${handle} tá vazio pra mim (sem bio nem posts) 😕 ${ask}`;
+	// The newest post is often a selfie or a ticket: the cover is the post that shows the service (post-0 is the hero).
+	const cover = p.postImages && (await pickCover(env, p.postImages, [base.name, p.category, p.bio].filter(Boolean).join(" · ")));
+	if (cover) p.postImages = [p.postImages![cover], ...p.postImages!.filter((_, i) => i !== cover)];
 	const linkInBio = p.externalUrl && !/instagram\.com|wa\.me|whatsapp\.com/i.test(p.externalUrl) ? p.externalUrl : undefined;
 	const shop = { name: base.name, mapsUrl: `https://instagram.com/${handle}` }; // brand key: one per handle
 	const [brand, content] = await Promise.all([saveBrand(env, shop, { handle, via: "site", ...p }), linkInBio ? linkInBioContent(env, linkInBio) : undefined]);
