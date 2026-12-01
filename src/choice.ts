@@ -1,5 +1,6 @@
 // Two versions per site: a pick makes A (<slug>) and B (<slug>-v2) in two art directions, the hero gets
-// both cards and a "1 ou 2?" list, and the one they choose becomes <slug> (B's files over A's; the other
+// both cards and a "1 ou 2?" list with ONE domain: <slug>.heroidobairro.com.br/home-1 and /home-2 (index.ts
+// serves B's files there). After the choice both paths, and the old <slug>-v2 host, redirect to /, and the one they choose becomes <slug> (B's files over A's; the other
 // deleted). D1 `site_choices` keeps every choice (direction chosen vs rejected, per category), so we learn
 // which directions win. Until they choose, A is the site and there's no deal yet (the proposal waits).
 import { notify } from "./credits.ts";
@@ -36,8 +37,8 @@ export const label = (dir?: string | null) => (dir && dir in PERSONALITIES ? PER
 
 /** The two cards (our og image + direction + link) and the list to choose. */
 export function versionMessages(name: string, a: Published, b: Published, origin?: string): Outbound[] {
-	const link = (p: Published) => (origin ? p.preview_url : p.url);
-	const card = (n: 1 | 2, p: Published): Outbound => ({ image: `${siteBase(p.slug, origin)}/og.jpg`, caption: `*Versão ${n}* · ${label(p.personality)}\n${link(p)}` });
+	const link = (p: Published, n: 1 | 2) => (origin ? p.preview_url : `${siteBase(a.slug)}/home-${n}`);
+	const card = (n: 1 | 2, p: Published): Outbound => ({ image: `${siteBase(p.slug, origin)}/og.jpg`, caption: `*Versão ${n}* · ${label(p.personality)}\n${link(p, n)}` });
 	return [
 		{ text: `Fiz *duas versões* do site de *${name}*, cada uma com uma cara. Abre as duas no celular 👇` },
 		card(1, a),
@@ -172,4 +173,16 @@ export async function sweepChoices(env: Env, now = Date.now()): Promise<{ nudged
 		out.nudged++;
 	}
 	return out;
+}
+
+/**
+ * /home-1 and /home-2 on <slug>'s host: A or B while the choice is open; once chosen (or never two), null →
+ * a redirect to /. The old <slug>-v2 host (links already shared): its A once B is gone.
+ */
+export async function versionSlug(db: D1Database, slug: string, n: 1 | 2): Promise<string | null> {
+	const r = await db.prepare(`SELECT slug_b, chosen FROM site_choices WHERE slug = ? ORDER BY at DESC, id DESC LIMIT 1`).bind(slug).first<{ slug_b: string; chosen: number | null }>();
+	return r && r.chosen == null ? (n === 1 ? slug : r.slug_b) : null;
+}
+export async function chosenFor(db: D1Database, slugB: string): Promise<string | null> {
+	return (await db.prepare(`SELECT slug FROM site_choices WHERE slug_b = ? ORDER BY at DESC LIMIT 1`).bind(slugB).first<{ slug: string }>())?.slug ?? null;
 }

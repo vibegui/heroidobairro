@@ -93,8 +93,8 @@ test("pick → confirm, TWO versions in two directions (1 credit), their cards, 
 	const listText = asText(out[4]!); // before the matchers below (bun's toMatchObject writes the matchers into the object)
 	expect(out[0]).toEqual({ text: "Recebi: 2" }); // the agent's confirmation (echo offline)
 	expect(out[1]).toEqual({ text: expect.stringMatching(/^Fiz \*duas versões\* do site de \*Cantinho da Angélica\*.*Usou 1 crédito pelas duas \(saldo: 2\)\.$/s) });
-	expect(out[2]).toEqual({ image: `${S}/og.jpg`, caption: expect.stringMatching(new RegExp(`^\\*Versão 1\\* · .+\\n${S}$`)) });
-	expect(out[3]).toEqual({ image: `${V2}/og.jpg`, caption: expect.stringMatching(new RegExp(`^\\*Versão 2\\* · .+\\n${V2}$`)) });
+	expect(out[2]).toEqual({ image: `${S}/og.jpg`, caption: expect.stringMatching(new RegExp(`^\\*Versão 1\\* · .+\\n${S}/home-1$`)) });
+	expect(out[3]).toEqual({ image: `${V2}/og.jpg`, caption: expect.stringMatching(new RegExp(`^\\*Versão 2\\* · .+\\n${S}/home-2$`)) }); // one domain
 	expect(out[4]).toMatchObject({ list: { body: expect.stringContaining(CHOOSE), rows: [{ id: "versao:1" }, { id: "versao:2" }] } });
 	const dir = (slug: string) => JSON.parse(store.get(`sites/${slug}/pages-home.json`)!).theme.personality;
 	expect(dir("cantinho-da-angelica")).not.toBe(dir("cantinho-da-angelica-v2")); // two different art directions

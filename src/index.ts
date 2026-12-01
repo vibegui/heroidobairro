@@ -3,7 +3,7 @@ import { mcpAuthorized } from "./auth.ts";
 import { creditsCommand, grantPromo, notify, onPaymentPaid, reconcilePending } from "./credits.ts";
 import { type Env, ensureSchema, firstDelivery, getConversation, rememberWaId, saveMessage, setName } from "./db.ts";
 import { dev } from "./dev.ts";
-import { sweepChoices } from "./choice.ts";
+import { chosenFor, sweepChoices, versionSlug } from "./choice.ts";
 import { checkPendingDomains, hostSite } from "./domains.ts";
 import { sendFollowups } from "./followup.ts";
 import { fetchLocation, isLocation, locationText } from "./location.ts";
@@ -37,7 +37,17 @@ app.use("*", async (c, next) => {
 	}
 	if (!slug || RESERVED.has(slug)) return next();
 	if (c.req.path.startsWith("/m/")) return next(); // brand images, on every host
-	if (c.req.path === "/") return viewed(c, "site_view", slug, await serveSite(c.env, slug));
+	if (c.req.path === "/") {
+		const res = await serveSite(c.env, slug);
+		// A -v2 link shared before the choice: B is gone, its site lives on <slug>.
+		const main = res.status === 404 && slug.endsWith("-v2") ? await chosenFor(c.env.DB, slug) : null;
+		return main ? c.redirect(`https://${main}.${SITE_DOMAIN}/`, 302) : viewed(c, "site_view", slug, res);
+	}
+	const home = /^\/home-([12])$/.exec(c.req.path)?.[1];
+	if (home) {
+		const v = await versionSlug(c.env.DB, slug, Number(home) as 1 | 2);
+		return v ? viewed(c, "site_view", v, await serveSite(c.env, v)) : c.redirect("/", 302);
+	}
 	if (c.req.path === "/og.jpg") return serveOg(c.env, slug);
 	if (c.req.path === "/photo.jpg") return servePhoto(c.env, slug);
 	const proposal = /^\/p\/([^/]+)$/.exec(c.req.path)?.[1];
