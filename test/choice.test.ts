@@ -7,7 +7,7 @@ import type { Outbound } from "../src/reply.ts";
 import { routed } from "../src/router.ts";
 import { generateTwoAndPublish } from "../src/site/generate.ts";
 import { replyText } from "../src/tyxter.ts";
-import { fakeD1 } from "./helpers.ts";
+import { fakeD1, toolReply } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -64,7 +64,7 @@ test("router: choose_version picks; an edit while choosing asks to choose first"
 	let intent: unknown = { action: "edit_site", feedback: "muda a cor pra azul" };
 	globalThis.fetch = (async (_u: string, init: RequestInit) => {
 		const body = JSON.parse(String(init.body));
-		return Response.json({ choices: [{ message: { content: body.response_format ? JSON.stringify(intent) : "ok" } }] });
+		return body.tools ? toolReply(intent) : Response.json({ choices: [{ message: { content: "ok" } }] });
 	}) as any;
 	// The two versions + the pending choice, as a pick leaves them.
 	const out: Outbound[] = [];

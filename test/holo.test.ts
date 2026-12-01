@@ -1,13 +1,13 @@
 import { afterEach, expect, test } from "bun:test";
 import { balance, grant } from "../src/credits.ts";
 import { ensureSchema } from "../src/db.ts";
-import { makeCard, PHOTO_TTL_MS, photoMime, savePhoto } from "../src/make.ts";
+import { CARD_ASK, makeCard, PHOTO_TTL_MS, photoMime, savePhoto } from "../src/make.ts";
 import type { Outbound } from "../src/reply.ts";
 import { routed } from "../src/router.ts";
 import { latestDeal } from "../src/sales.ts";
 import { cleanCard, holoOgHtml, renderCard, templateCard } from "../src/site/holo.ts";
 import { inboundImage } from "../src/tyxter.ts";
-import { fakeD1 } from "./helpers.ts";
+import { fakeD1, toolReply } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -53,11 +53,12 @@ function mock(intent: unknown, file: Uint8Array = JPEG) {
 		if (String(url).includes("/download-url")) return Response.json({ download_url: "https://api.tyxter.com/v1/media/blobs/tok" });
 		if (String(url).includes("/media/blobs/")) return new Response(file);
 		const body = JSON.parse(String(init!.body));
+		if (body.tools) return toolReply(intent);
 		if ((body.messages[0].content as string).includes("Você escreve o texto de um cartão")) {
 			cardCalls.push(body);
 			return Response.json({ choices: [{ message: { content: JSON.stringify(CARD) } }] });
 		}
-		return Response.json({ choices: [{ message: { content: JSON.stringify(intent) } }] });
+		return toolReply(intent);
 	}) as any;
 	return cardCalls;
 }
@@ -206,7 +207,7 @@ test("Gui's invite: the event link is read, then 'sim, e aqui está o esquilo' r
 		if (String(url).startsWith("https://partiful.com/")) return new Response(page, { headers: { "content-type": "text/html; charset=utf-8" } });
 		// the router call gets the current intent; the card prompt and Tyxter go to mock()
 		if (String(url).includes("tyxter") || String(init?.body).includes("Você escreve o texto de um cartão")) return base(url, init);
-		return Response.json({ choices: [{ message: { content: JSON.stringify(intent) } }] });
+		return toolReply(intent);
 	}) as any;
 
 	const ask = "https://partiful.com/e/UK6K01foYdEv1xjrICKP faz um cartao de convite pra esse evento e bota o endereco Rua Inglaterra, 426";
@@ -261,7 +262,7 @@ test("Rafael's card: a grid screenshot right after the card goes on THAT card, o
 		if (body.includes("print com várias fotos em grade"))
 			return Response.json({ choices: [{ message: { content: JSON.stringify({ esquerda: 0, direita: 1, topo: 0.1, base: 1, linhas: 2, colunas: 3, linha: 1, coluna: 2 }) } }] });
 		if (String(url).includes("tyxter") || body.includes("Você escreve o texto de um cartão")) return base(url, init);
-		return Response.json({ choices: [{ message: { content: JSON.stringify(intent) } }] });
+		return toolReply(intent);
 	}) as any;
 
 	// the card, made after "pode fazer"
@@ -291,4 +292,19 @@ test("Rafael's card: a grid screenshot right after the card goes on THAT card, o
 	expect(cut.width).toBeLessThan(200); // one cell (200x180 minus the gutter), not the 600x400 screenshot
 	expect(cut.height).toBeLessThan(180);
 	expect(cardCalls.at(-1).messages[1].content).toContain("Cartão atual");
+});
+
+test("the agent already asked about a photo itself: 'pode fazer' makes the card, no second question", async () => {
+	const { env, store } = await setup();
+	await grant(env.DB, C, 2, "promo_builders_day", C);
+	mock({ action: "make_card", feedback: "cartão de amor pra Marcela" });
+	const history = [
+		{ id: 1, contact: C, direction: "in" as const, text: "quero um cartão de amor pra marcela", at: 1 },
+		{ id: 2, contact: C, direction: "out" as const, text: "Que lindo! Quer escrever alguma mensagem? Se quiser, manda uma foto dos dois que eu ponho no cartão.", at: 2 },
+		{ id: 3, contact: C, direction: "in" as const, text: "pode fazer sem foto", at: 3 },
+	];
+	const o = collect();
+	expect(await routed(env, "pode fazer sem foto", history, o.send, { contact: C, charge: true })).toBe(true);
+	expect(o.texts().join("\n")).not.toContain(CARD_ASK);
+	expect([...store.keys()].some((k) => k.endsWith("/holo.json"))).toBe(true);
 });

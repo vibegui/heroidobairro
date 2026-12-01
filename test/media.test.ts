@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import app from "../src/index.ts";
 import { AUDIO_FAILED, AUDIO_MODEL, audioFormat, IMAGE_FAILED, MAX_AUDIO_BYTES } from "../src/media.ts";
 import { ROUTER_MODEL } from "../src/router.ts";
-import { fakeD1, SECRET, sign } from "./helpers.ts";
+import { fakeD1, SECRET, sign, toolReply } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -17,7 +17,8 @@ function mock(llm: (body: any) => string, opts: { download?: number } = {}) {
 		if (u.includes("openrouter.ai")) {
 			const body = JSON.parse(init.body);
 			calls.llm.push(body);
-			return Response.json({ choices: [{ message: { content: llm(body) } }] });
+			const out = llm(body);
+			return body.tools ? toolReply(out.startsWith("{") ? JSON.parse(out) : out) : Response.json({ choices: [{ message: { content: out } }] });
 		}
 		if (u.includes("/download-url")) {
 			calls.downloads++;
@@ -49,15 +50,16 @@ test("voice note → transcribed (pt-BR, input_audio) → saved as [áudio] and 
 	const rows = await post(voice);
 	const audio = calls.llm.find((b) => b.model === AUDIO_MODEL);
 	expect(audio.messages[0].content[1]).toEqual({ type: "input_audio", input_audio: { data: "AQID", format: "ogg" } });
-	const router = calls.llm.find((b) => b.model === ROUTER_MODEL);
-	expect(router.messages[1].content).toContain("Mensagem nova: [áudio] quanto eu tenho de crédito?");
+	const router = calls.llm.find((b) => b.tools);
+	expect(router.model).toBe(ROUTER_MODEL);
+	expect(router.messages.at(-1).content).toContain("[áudio] quanto eu tenho de crédito?");
 	expect(rows[0]).toEqual({ direction: "in", text: "[áudio] quanto eu tenho de crédito?" });
 	expect(calls.sends.join("\n")).toContain("10"); // the balance (promo credits), from the router's "balance"
 });
 
 test("photo with a caption → described with the caption → [imagem: …] legenda → router → reply", async () => {
 	const calls = mock((b) => {
-		if (b.response_format) return JSON.stringify({ action: "chat" });
+		if (b.tools) return "Vi o cardápio! Quer que eu coloque esses preços no site?";
 		if (Array.isArray(b.messages[0].content)) return "Cardápio em lousa: Pão francês R$ 0,90. [teste]";
 		return "Vi o cardápio! Quer que eu coloque esses preços no site?";
 	});
@@ -66,7 +68,7 @@ test("photo with a caption → described with the caption → [imagem: …] lege
 	expect(vision.messages[0].content[0].text).toContain('com a legenda "olha o cardápio"');
 	expect(vision.messages[0].content[1].image_url.url).toBe("data:image/jpeg;base64,AQID"); // not an image/* from the blob: jpeg
 	expect(rows[0]!.text).toBe("[imagem: Cardápio em lousa: Pão francês R$ 0,90. teste] olha o cardápio"); // brackets stripped
-	expect(calls.llm.find((b) => b.response_format).messages[1].content).toContain("Mensagem nova: [imagem: Cardápio");
+	expect(calls.llm.find((b) => b.tools).messages.at(-1).content).toContain("[imagem: Cardápio");
 	expect(calls.sends).toEqual(["Vi o cardápio! Quer que eu coloque esses preços no site?"]);
 });
 

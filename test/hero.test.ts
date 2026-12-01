@@ -5,7 +5,7 @@ import { COOKIE, LINK_TTL, panelLink, redeem, sha256 } from "../src/hero.ts";
 import app from "../src/index.ts";
 import type { Outbound } from "../src/reply.ts";
 import { routed } from "../src/router.ts";
-import { fakeD1 } from "./helpers.ts";
+import { fakeD1, toolReply } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -122,7 +122,7 @@ test("WhatsApp: \"meus sites\" (shortcut, no model) and the router's hero_panel 
 	let modelCalls = 0;
 	globalThis.fetch = (async () => {
 		modelCalls++;
-		return Response.json({ choices: [{ message: { content: JSON.stringify({ action: "hero_panel" }) } }] });
+		return toolReply({ action: "hero_panel" });
 	}) as any;
 	const run = async (text: string) => {
 		const out: Outbound[] = [];

@@ -6,7 +6,7 @@ import type { Outbound } from "../src/reply.ts";
 import { IS_IT, PICK_ONE, reply } from "../src/reply.ts";
 import { ROUTER_MODEL, routed } from "../src/router.ts";
 import { afterSite } from "../src/sales.ts";
-import { fakeD1 } from "./helpers.ts";
+import { fakeD1, toolReply } from "./helpers.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -33,10 +33,10 @@ function mockLLM(intent: unknown, other = "ok") {
 	const routerCalls: any[] = [];
 	globalThis.fetch = (async (_url: string, init: RequestInit) => {
 		const body = JSON.parse(String(init.body));
-		if (body.response_format) {
+		if (body.tools) {
 			routerCalls.push(body);
 			if (intent instanceof Error) throw intent;
-			return Response.json({ choices: [{ message: { content: typeof intent === "string" ? intent : JSON.stringify(intent) } }] });
+			return toolReply(intent);
 		}
 		return Response.json({ choices: [{ message: { content: other } }] });
 	}) as any;
@@ -94,15 +94,13 @@ test("buy: \"compra 10 créditos pra mim\" → the Pix for package 10", async ()
 	expect(r.texts[0]).toContain("https://pay/p1");
 });
 
-test("fallbacks: router error, bad JSON, chat, no key, or a shortcut → false (the old flow answers)", async () => {
+test("fallbacks: agent error, no key, or a shortcut → false (the old flow answers); text → sent as is", async () => {
 	const { env } = await setup();
 	const h = conv(["in", "oi"]);
 	mockLLM(new Error("timeout"));
 	expect((await run(env, "oi", h)).handled).toBe(false);
-	mockLLM("não sei");
-	expect((await run(env, "oi", h)).handled).toBe(false);
-	mockLLM({ action: "chat" });
-	expect((await run(env, "oi", h)).handled).toBe(false);
+	mockLLM("Oi! Quer virar o herói do seu bairro?"); // text, no tool: the agent's own answer goes out
+	expect(await run(env, "oi", h)).toMatchObject({ handled: true, texts: ["Oi! Quer virar o herói do seu bairro?"] });
 	mockLLM({ action: "make_site", business_index: 9 }); // not on the list
 	expect((await run(env, "faz o 9", h)).handled).toBe(false);
 	const calls = mockLLM({ action: "kit" });
@@ -131,8 +129,7 @@ function mockAll(intent: unknown, places: string[]) {
 			return Response.json({ places: places.map(place) });
 		}
 		if (u.startsWith("https://openrouter.ai")) {
-			const content = body.response_format ? JSON.stringify(intent) : "ok";
-			return Response.json({ choices: [{ message: { content } }] });
+			return body.tools ? toolReply(intent) : Response.json({ choices: [{ message: { content: "ok" } }] });
 		}
 		return Response.json({});
 	}) as any;

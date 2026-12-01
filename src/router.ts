@@ -1,19 +1,19 @@
-// Intent router: the hero writes naturally ("faz o mais1 café tb", "como eu vendo isso?", "compra 10 créditos
-// pra mim") and we DO it, instead of asking for a magic word. One fast model call per inbound text, BEFORE the
-// keyword commands, then the EXISTING implementations run (pick → site, sales.ts, proposal.ts, credits.ts,
-// search by name). Exact shortcuts (a list tap, "saldo", "comprar 10", "kit", a CEP, "2" right after the list)
-// skip it. No key, an error, a timeout or bad JSON → null, and the old flow answers as before.
+// The agent: every inbound text goes to ONE Haiku call with tools over the whole conversation. It answers in
+// text (a question, a doubt, small talk) or calls a tool, and the EXISTING implementations run (pick → site,
+// sales.ts, proposal.ts, credits.ts, edit.ts, make.ts). Only structured inputs skip it: a list tap, a typed
+// number right after the list, a location, a CEP, the exact commands we teach ("saldo", "comprar 10", "kit",
+// "fechei 300", "proposta"). No key, an error or a timeout → false, and the old flow answers as before.
 import { balance, creditsCommand, isCreditsCommand, isPackage, NoCredits, PACKAGE_LIST } from "./credits.ts";
 import type { Env, Message } from "./db.ts";
-import { complete } from "./llm.ts";
+import { completeWithTools, type Tool } from "./llm.ts";
 import { deckMaterial, DID_YOU_MEAN, didYouMean, findExisting, handleIn, lastWork, makeCard, makeDeck, makeLanding, pendingPhoto, usedPhoto, withLink, CARD_ASK, cardAsk, isGrid, photoFromGrid, FROM_GRID } from "./make.ts";
 import { editCard } from "./site/holo.ts";
 import { publishOg } from "./site/og.ts";
 import { loadNearby, pickedNumber, tapped } from "./pick.ts";
-import { cepIn } from "./places.ts";
+import { cepIn, geocodeText } from "./places.ts";
 import { isProposalCommand, proposalCommand } from "./proposal.ts";
 import { asksVersion, CHOOSE, CHOOSE_FIRST, pendingChoice, versionPicked } from "./choice.ts";
-import { chooseVersion, coordinates, DISLIKE, IS_IT, PICK_ONE, redoVersions, reply, type Send, type Who } from "./reply.ts";
+import { AGENT_SYSTEM, chooseVersion, coordinates, IS_IT, PICK_ONE, redoVersions, reply, toTurns, type Send, type Who } from "./reply.ts";
 import { type Deal, PUBLISH_ANSWER, latestDeal, listDeals, parseCommand, salesCommand } from "./sales.ts";
 import { isPanelCommand, panelLink, panelText } from "./hero.ts";
 import { editSite, editsLeft, unlockEdits, undoSite, useEdit } from "./site/edit.ts";
@@ -21,9 +21,9 @@ import { siteBase, slugify } from "./site/generate.ts";
 
 /** Fast and cheap; override with OPENROUTER_ROUTER_MODEL. */
 export const ROUTER_MODEL = "anthropic/claude-haiku-5.5";
-export const ROUTER_TIMEOUT_MS = 4000;
+export const ROUTER_TIMEOUT_MS = 25_000; // it also writes the chat answer now
 
-const ACTIONS = ["choose_version", "make_site", "kit", "proposal", "buy", "balance", "search_name", "search_nearby_again", "objection", "closed", "lost", "edit_site", "undo_site", "unlock_edits", "make_deck", "make_landing", "convert", "publish", "hero_panel", "make_card", "chat"] as const;
+const ACTIONS = ["choose_version", "redo_versions", "make_site", "kit", "proposal", "buy", "balance", "search_name", "search_place", "search_nearby_again", "objection", "closed", "lost", "edit_site", "undo_site", "unlock_edits", "make_deck", "make_landing", "convert", "publish", "hero_panel", "make_card", "chat"] as const;
 export interface Intent {
 	action: (typeof ACTIONS)[number];
 	business_index?: number;
@@ -34,92 +34,90 @@ export interface Intent {
 	said?: string;
 	feedback?: string;
 	format?: "landing" | "deck";
+	/** edit_site: he asked us to look the business up (Google, Instagram) first. */
+	search?: boolean;
+	/** chat: the answer itself. */
+	reply?: string;
 }
 
-const PROMPT = `Você classifica a mensagem de um usuário de WhatsApp do Herói do Bairro (ele escolhe um comércio do bairro, a gente gera o site dele, e ele vende o site pro dono). Responda SÓ um objeto JSON:
-{"action": "...", "business_index"?: n, "query"?: "...", "type"?: true, "package"?: "5"|"10"|"50"|"100", "price"?: n, "said"?: "...", "feedback"?: "..."}
-Ações:
-- choose_version: SÓ quando "Escolha pendente" diz sim: ele está dizendo qual das duas versões do site gostou mais ("gostei mais da segunda", "a 1 ficou melhor", "fico com a primeira", "a de cor escura"). business_index = 1 ou 2. Se não der pra saber qual, chat.
-- make_site: quer que a gente FAÇA o site de um negócio ("faz o 2", "faz o mais1 café tb", "quero a padaria", "pode fazer esse"). Se ele está na ÚLTIMA LISTA: business_index = número dele na lista. Se não está: sem business_index, query = o nome (+ bairro/cidade se disse).
-- search_name: quer só procurar/ver um negócio pelo nome (query = nome + bairro/cidade se disse), ou um tipo de negócio ("padarias no Leblon": query = "padaria, Leblon", type = true).
-- search_nearby_again: quer buscar de novo / outros negócios perto da localização que já mandou.
-- kit: quer saber como vender, o que falar com o dono, o kit de venda.
-- proposal: quer a proposta / o PDF pra mostrar pro dono.
-- buy: quer comprar créditos. package = valor em reais se disse (5, 10, 50 ou 100).
-- balance: quer saber o saldo / quantos créditos tem.
-- objection: conta o que o DONO respondeu ("ele disse que já tem instagram"). said = o que o dono disse.
-- closed: fechou a venda. price = valor em reais se disse.
-- lost: o dono não quis / perdeu a venda.
-- edit_site: quer MUDAR o site que a gente já fez (cor, texto, título, tirar/pôr seção, cardápio, "tá difícil de ler", "deixa mais moderno"). feedback = o pedido, com as palavras dele. query = o nome do negócio só se ele disse qual.
-- unlock_edits: aceita usar 1 crédito pra liberar mais edições do site (responde que sim à nossa oferta).
-- undo_site: quer desfazer a última mudança no site ("desfaz", "volta como tava").
-- make_deck: quer uma APRESENTAÇÃO / slides / slideshow / pitch de um assunto ou de um texto que mandou ("faz uns slides disso", "transforma isso numa apresentação"). query = o título se disse; feedback = o pedido, com as palavras dele.
-- make_landing: quer uma PÁGINA / landing / site simples que NÃO é de um comércio do Google (um evento, um serviço próprio, um projeto, um curso, uma campanha: "faz uma landing pro meu curso de violão"). query = o nome do que vai na página; feedback = a descrição, com as palavras dele (tudo que ele contou: o que é, preço, contato, data).
-  Um Instagram (@perfil ou link instagram.com) com pedido de página/landing/site pra essa pessoa ou negócio também é make_landing ("faz uma landing com o insta dele", "@fulano.personal faz um site pra ele"): query = o nome da pessoa/negócio se disse; feedback = o pedido inteiro, com o @ ou o link.
-- convert: quer o ÚLTIMO trabalho que a gente fez (ver "Último site feito") em OUTRO formato, sem contar assunto novo ("ficou legal mas eu queria um one-pager, não slide", "transforma isso num site", "faz em slides"). format = "landing" (página, one-pager, site) ou "deck" (slides, apresentação). NUNCA use make_landing/make_deck pra isso: a mensagem é um pedido sobre o último trabalho, não o conteúdo da página.
-- Reclamação, elogio ou comentário sobre o que a gente fez ("ficou cortado", "gostei", "tá estranho") NÃO é make_landing nem make_deck: é edit_site se pede mudança, senão chat.
-- make_card: quer um CARTÃO (de Natal, de aniversário, de Dia das Mães, um convite, um cartão-presente de uma loja pros clientes, "cartão holográfico"), pra ele mesmo mandar pra alguém ("faz um cartão de natal pra minha mãe", "cartão de natal pros clientes da padaria"). feedback = o pedido inteiro, com as palavras dele (ocasião, pra quem, de quem, o que escrever, data, valor).
-- publish: pergunta como publicar / colocar no ar / deixar oficial / tirar a faixa "não oficial" / o que fazer depois que o dono aceitou.
-- hero_panel: quer ver o painel/área dele: os sites que já fez, as propostas, as vendas, o histórico ("quais sites eu já fiz?", "cadê minhas propostas", "quanto já vendi").
-- chat: qualquer outra coisa (oi, dúvidas, endereço, bairro, CEP, localização, conversa).
-Áudio chega como "[áudio] transcrição": classifique a transcrição como se ele tivesse digitado.
-Foto chega como "[imagem: o que tem nela] legenda". Com legenda ou mensagem anterior pedindo mudança no site já feito (pôr os preços/itens do cardápio, usar as cores da fachada/logo, consertar o que o print mostra), edit_site, com feedback = só o pedido em poucas palavras (a gente junta a descrição da foto). Foto sem pedido claro: chat (a gente pergunta o que ele quer).
-Na dúvida, chat.`;
+const fn = (name: Intent["action"], description: string, properties: Record<string, unknown> = {}, required: string[] = []): Tool => ({
+	type: "function",
+	function: { name, description, parameters: { type: "object", properties, required } },
+});
+const str = (description: string) => ({ type: "string", description });
+const num = (description: string) => ({ type: "number", description });
+const FEEDBACK = str("O pedido inteiro, com as palavras dele (junte o que ele disse nas mensagens anteriores sobre isso).");
 
-/** "com o insta dele", "do instagram": the ask names an Instagram (with or without the handle). */
-const INSTA = /\binsta(gram)?\b/i;
+/** What the agent can do. Each one runs code that already existed (the switch in routed()). */
+export const TOOLS: Tool[] = [
+	fn("choose_version", "SÓ com 'Escolha pendente: sim'. Ele diz qual das duas versões do site gostou mais ('a segunda', 'a de cor escura'). Sem saber qual, pergunte.", { business_index: num("1 ou 2") }, ["business_index"]),
+	fn("redo_versions", "SÓ com 'Escolha pendente: sim'. Ele não gostou de nenhuma das duas versões E já disse o que quer diferente (ou pediu 'refaz do zero'). Faz duas versões novas sem crédito. Se ele só disse que não gostou, pergunte o que pegou antes.", { feedback: FEEDBACK }),
+	fn("make_site", "Fazer o site de um comércio ('faz o 2', 'faz o mais1 café tb', 'quero a padaria'). Na última lista: business_index. Fora dela: query com o nome (+ bairro/cidade se disse).", { business_index: num("número na última lista"), query: str("nome do negócio, + bairro/cidade se disse") }),
+	fn("search_name", "Procurar um negócio pelo nome, ou um tipo de negócio num lugar ('padarias no Leblon': query 'padaria, Leblon', type true).", { query: str("nome ou tipo, + bairro/cidade se souber"), type: { type: "boolean", description: "true se é um tipo de negócio" } }, ["query"]),
+	fn("search_place", "Ele digitou um lugar (CEP, endereço, bairro e cidade) pra gente procurar negócios perto dali.", { query: str("o lugar como ele escreveu") }, ["query"]),
+	fn("search_nearby_again", "Buscar de novo / outros negócios perto da localização que ele já mandou."),
+	fn("kit", "Como vender pro dono: o que falar, preço, objeções (o kit de venda)."),
+	fn("proposal", "Quer a proposta / o PDF pra mostrar pro dono."),
+	fn("buy", "Comprar créditos.", { package: str("valor em reais se disse: 5, 10, 50 ou 100") }),
+	fn("balance", "Saber o saldo de créditos."),
+	fn("objection", "Ele conta o que o DONO respondeu ('ele disse que já tem instagram').", { said: str("o que o dono disse") }, ["said"]),
+	fn("closed", "Fechou a venda com o dono.", { price: num("valor em reais se disse") }),
+	fn("lost", "O dono não quis / perdeu a venda."),
+	fn("edit_site", "Mudar o site, cartão ou página que a gente já fez (texto, cor, foto, seção, cardápio, preços, 'põe essa foto no cartão', 'tá difícil de ler'). Uma foto mandada logo depois de um cartão pronto vai nesse cartão. Reclamação com pedido de mudança também é aqui.", { feedback: FEEDBACK, query: str("o nome do negócio só se ele disse qual"), search: { type: "boolean", description: "true se ele pediu pra procurar o negócio no Google/Instagram antes de corrigir" } }, ["feedback"]),
+	fn("undo_site", "Desfazer a última mudança no site ('desfaz', 'volta como tava')."),
+	fn("unlock_edits", "Ele aceita usar 1 crédito pra liberar mais edições (responde sim à nossa oferta)."),
+	fn("make_deck", "Uma APRESENTAÇÃO / slides de um assunto ou de um texto que ele mandou.", { query: str("título se disse"), feedback: FEEDBACK }),
+	fn("make_landing", "Uma PÁGINA simples que NÃO é de um comércio da lista (evento, curso, serviço próprio, projeto, ou a página de alguém a partir do Instagram). Também quando ele confirma o nome que a gente sugeriu ('você quis dizer…?' → 'sim'): query = esse nome.", { query: str("o nome que vai no topo da página"), feedback: FEEDBACK }),
+	fn("convert", "O ÚLTIMO trabalho em outro formato, sem assunto novo ('queria um one-pager, não slide', 'faz em slides').", { format: { type: "string", enum: ["landing", "deck"] } }, ["format"]),
+	fn("make_card", "Um CARTÃO (Natal, aniversário, amor, convite, cartão-presente de loja, 'holográfico'). Se ele mandou um link de evento, ponha o link no pedido.", { feedback: FEEDBACK }, ["feedback"]),
+	fn("publish", "Pergunta como publicar / colocar no ar / tirar a faixa / o que fazer depois que o dono aceitou."),
+	fn("hero_panel", "Quer ver o painel dele: sites que já fez, propostas, vendas, histórico."),
+];
+
 
 const clip = (s: string, n = 300) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
-/** The model's call; null when it can't decide (no key, error, timeout, bad JSON, an index not on the list). */
+/** The agent's turn: a tool → its Intent; text → chat with the answer. Null when it can't (no key, error, timeout, a bad call). */
 export async function route(
 	env: Env,
 	text: string,
 	ctx: { history: Message[]; found: { name: string; category?: string }[]; deal?: { business: string; slug: string; status: string; kind?: string }; credits?: number; choosing?: string },
 ): Promise<Intent | null> {
 	if (!env.OPENROUTER_API_KEY) return null;
-	const context = [
-		`Últimas mensagens:\n${ctx.history.map((m) => `${m.direction === "in" ? "usuário" : "nós"}: ${clip(m.text)}`).join("\n") || "(nenhuma)"}`,
+	const state = [
 		`Última lista de negócios:\n${ctx.found.map((b, i) => `${i + 1}. ${b.name}${b.category ? ` (${b.category})` : ""}`).join("\n") || "(nenhuma)"}`,
-		`Último site feito: ${ctx.deal ? `${ctx.deal.business} (${ctx.deal.slug}${ctx.deal.kind ? `, ${ctx.deal.kind}` : ""}), status ${ctx.deal.status}` : "nenhum"}`,
+		`Último trabalho feito: ${ctx.deal ? `${ctx.deal.business} (${ctx.deal.slug}${ctx.deal.kind ? `, ${ctx.deal.kind}` : ""}), status ${ctx.deal.status}` : "nenhum"}`,
 		`Créditos: ${ctx.credits ?? "?"}`,
 		`Escolha pendente: ${ctx.choosing ? `sim, entre duas versões do site de ${ctx.choosing}` : "não"}`,
-		`Mensagem nova: ${text}`,
 	].join("\n\n");
 	try {
 		const started = Date.now();
-		const out = await complete(env, [{ role: "system", content: PROMPT }, { role: "user", content: context }], {
-			model: env.OPENROUTER_ROUTER_MODEL || ROUTER_MODEL,
-			maxTokens: 500, // room for a feedback that copies a menu off a photo (200 got cut: null, keyword flow)
+		const out = await completeWithTools(env, [{ role: "system", content: AGENT_SYSTEM }, { role: "system", content: `Estado agora:\n${state}` }, ...toTurns(ctx.history, text)], TOOLS, {
+			model: env.OPENROUTER_CHAT_MODEL || env.OPENROUTER_ROUTER_MODEL || ROUTER_MODEL,
+			maxTokens: 2000, // Haiku thinks first; a feedback may copy a menu off a photo
 			timeoutMs: ROUTER_TIMEOUT_MS,
-			json: true,
 		});
-		const j = JSON.parse(out!.slice(out!.indexOf("{"), out!.lastIndexOf("}") + 1)) as Intent;
-		console.log("router", { action: j.action, ms: Date.now() - started });
-		if (!ACTIONS.includes(j.action)) return null;
+		const j: Intent | null = out.tool ? ({ ...out.tool.args, action: out.tool.name } as Intent) : out.content ? { action: "chat", reply: out.content } : null;
+		console.log("agent", { action: j?.action, ms: Date.now() - started });
+		if (!j || !ACTIONS.includes(j.action)) return null;
 		if (j.action === "make_site" && !ctx.found[Number(j.business_index) - 1] && !j.query?.trim()) return null; // not on the list and no name
-		if (j.action === "search_name" && !j.query?.trim()) return null;
+		if ((j.action === "search_name" || j.action === "search_place") && !j.query?.trim()) return null;
 		if (j.action === "choose_version" && (!ctx.choosing || ![1, 2].includes(Number(j.business_index)))) return null;
+		if (j.action === "redo_versions" && !ctx.choosing) return null;
 		return j;
 	} catch (err) {
-		console.error("router failed, keyword flow", { err: String(err) });
+		console.error("agent failed, keyword flow", { err: String(err) });
 		return null;
 	}
 }
 
-/**
- * While choosing between the two versions: what he said since the list when it asks for a redo. "refaz", "do zero"
- * now; or he disliked them before ("ficou muito ruim") and this message says what he wants (a few words at least).
- * Undefined: no redo (picking, comparing, asking).
- */
-export function redoBrief(text: string, history: Message[]): string | undefined {
+/** While choosing between the two versions: everything he said since the "1 ou 2?" (the brief of a redo). */
+export function saidSinceChoice(text: string, history: Message[]): string {
 	const rev = [...history].reverse().findIndex((m) => m.direction === "out" && (m.text.startsWith(CHOOSE) || asksVersion(m.text)));
 	const at = rev < 0 ? -1 : history.length - 1 - rev;
 	const said = history.slice(at + 1).filter((m) => m.direction === "in").map((m) => m.text);
 	if (!said.includes(text)) said.push(text);
-	const now = /\b(refa[zç]\w*|do zero)\b/i.test(text);
-	const before = said.slice(0, -1).some((t) => DISLIKE.test(t)) && text.trim().split(/\s+/).length >= 4;
-	return now || before ? said.join("\n") : undefined;
+	return said.join("\n");
 }
 
 /**
@@ -133,41 +131,30 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 	// Shortcuts, unambiguous and free: the old flow handles them.
 	const choosing = await pendingChoice(env.DB, who.contact);
 	if (choosing && versionPicked(text, asksVersion(lastOut?.text))) return false; // "2", a tap: reply() → chooseVersion
-	// Disliked both: "refaz do zero", or the brief after "ficou ruim" → two new versions with what he said.
-	const brief = choosing ? redoBrief(text, history) : undefined;
-	if (choosing && brief) return redoVersions(env, choosing, brief, send, who);
 	if (tapped(text) || isCreditsCommand(text) || parseCommand(text) || isProposalCommand(text) || cepIn(text) || coordinates(text) || pickedNumber(text, found, asked)) return false;
 
 	if (isPanelCommand(text)) return send({ text: panelText(await panelLink(env, who.contact, who.origin)) }).then(() => true);
 
 	const deal = await latestDeal(env.DB, who.contact);
-	if (lastOut?.text.startsWith(EDITS_OFFER) && YES.test(text)) {
-		const offered = (await listDeals(env.DB, who.contact)).find((d) => lastOut.text.includes(`*${d.business}*`)) ?? deal;
-		if (offered) return unlock(env, offered, history, send, who);
-	}
-	if (lastOut?.text.startsWith(DID_YOU_MEAN) && YES.test(text)) {
-		// "sim" to "você quis dizer Filhos do Vento?": that page, from what he asked + the profile we found.
-		const name = /\*([^*]+)\*/.exec(lastOut.text)?.[1];
-		const ask = history.slice(0, history.lastIndexOf(lastOut)).reverse().find((m) => m.direction === "in")?.text ?? "";
-		const instagram = handleIn(lastOut.text) ?? (name && (await findExisting(env, name, ask))?.instagram);
-		if (name) return makeLanding(env, { name, description: `${ask}\n(O nome certo é ${name}.)`, instagram: instagram || undefined, found: true }, send, who);
-	}
 	const kind = deal?.data ? (JSON.parse(deal.data) as { category?: string }).category : undefined;
-	// The answer to "me manda uma foto…" (a photo, a line, "pode fazer"): the card, from the ask before it + this.
-	if (lastOut?.text.startsWith(CARD_ASK)) {
-		const ask = history.slice(0, history.lastIndexOf(lastOut)).reverse().find((m) => m.direction === "in")?.text ?? "";
-		return makeCard(env, `${ask}\n${text}`, send, who);
-	}
-	// A photo right after a card: it goes on that card (same link), not on a new one.
-	if (deal && kind === "Cartão" && text.startsWith("[imagem:") && /^Pronto(! ✨|, atualizei o cartão)/.test(lastOut?.text ?? ""))
-		return siteEdit(env, deal, `${text}\nPõe essa foto no cartão.`, send, who, lastOut!.text);
-	const intent = await route(env, text, { history: history.slice(-9, -1), found, deal: deal && { ...deal, kind }, credits: who.charge ? await balance(env.DB, who.contact) : undefined, choosing: choosing?.business.name });
+	const intent = await route(env, text, { history, found, deal: deal && { ...deal, kind }, credits: who.charge ? await balance(env.DB, who.contact) : undefined, choosing: choosing?.business.name });
 	if (!intent) return false;
 	const say = async (t: string | string[] | null) => {
 		for (const m of [t ?? []].flat()) await send({ text: m });
 		return true;
 	};
 	switch (intent.action) {
+		case "chat":
+			return say(intent.reply ?? null);
+		case "redo_versions":
+			return redoVersions(env, choosing!, saidSinceChoice(text, history), send, who);
+		case "search_place": {
+			const typed = await geocodeText(env, intent.query!.trim());
+			if (!typed) return say("Não achei esse lugar 😕 Me manda o CEP, ou a localização pelo 📎 (Localização).");
+			const marker = `[localização digitada: ${typed.address} · ${typed.latitude.toFixed(5)}, ${typed.longitude.toFixed(5)}]`;
+			await reply(env, marker, [...history.slice(0, -1), { ...history.at(-1)!, text: marker }], send, who);
+			return true;
+		}
 		case "choose_version":
 			return chooseVersion(env, text, history, send, { ...who, version: Number(intent.business_index) as 1 | 2 });
 		case "make_site":
@@ -208,10 +195,12 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 			if (choosing) return say(CHOOSE_FIRST); // two versions still open (a redo was caught above): the edit goes on the chosen one
 			const want = intent.query?.trim() && slugify(intent.query);
 			const named = want ? (await listDeals(env.DB, who.contact)).find((d) => want.includes(slugify(d.business)) || slugify(d.business).includes(want)) : undefined;
-			const site = named ?? deal;
+			const deals = named || !lastOut?.text.startsWith(EDITS_OFFER) ? [] : await listDeals(env.DB, who.contact);
+			const offered = deals.find((d) => lastOut!.text.includes(`*${d.business}*`)); // "sim" to the offer: that site
+			const site = named ?? offered ?? deal;
 			if (!site) return say("Ainda não fiz nenhum site pra você. Me manda sua localização que eu te mostro uns negócios aqui perto.");
 			if (intent.action === "unlock_edits") return unlock(env, site, history, send, who);
-			return siteEdit(env, site, intent.action === "undo_site" ? null : withPhoto(intent.feedback?.trim() || text, history), send, who, lastOut?.text);
+			return siteEdit(env, site, intent.action === "undo_site" ? null : withPhoto(intent.feedback?.trim() || text, history), send, who, lastOut?.text, intent.search);
 		}
 		case "make_deck": {
 			// Slides need material: what was pasted, else the last thing we made; never a deck about the request itself.
@@ -225,13 +214,17 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 			// An Instagram in the ask (or in the hero's last few messages) is the page's source: read it first.
 			const recent = history.slice(-5).filter((m) => m.direction === "in").map((m) => m.text).reverse();
 			const instagram = [text, intent.feedback ?? "", ...recent].map(handleIn).find(Boolean);
-			if (!instagram && INSTA.test(text)) return say("Bora! Me manda o @ ou o link do Instagram dele que eu leio o perfil e monto a página com o que tem lá.");
 			if (!intent.query?.trim()) {
 				if (instagram) return makeLanding(env, { name: instagram, description: intent.feedback?.trim() || text, instagram }, send, who);
 				return say("Bora! Me conta o nome que vai no topo da página e o que ela precisa ter (o que é, preço, contato, data).");
 			}
 			const name = intent.query.trim();
 			const description = intent.feedback?.trim() || text;
+			// "sim" to "você quis dizer Filhos do Vento?": that page, with the profile we found then.
+			if (lastOut?.text.startsWith(DID_YOU_MEAN) && lastOut.text.includes(`*${name}*`)) {
+				const ig = instagram ?? handleIn(lastOut.text) ?? (await findExisting(env, name, description))?.instagram;
+				return makeLanding(env, { name, description: `${description}\n(O nome certo é ${name}.)`, instagram: ig || undefined, found: true }, send, who);
+			}
 			// A named thing with no Instagram: does it already exist (and did he mistype it)? Not again right after we asked.
 			if (!instagram && !lastOut?.text.startsWith(DID_YOU_MEAN)) {
 				const found = await findExisting(env, name, text);
@@ -249,10 +242,18 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 				: makeLanding(env, { name: deal.business, description: material }, send, who);
 		}
 		case "make_card": {
-			// No photo yet: ask for one (and a line of his own) first; his answer makes the card (above).
+			// A photo right after a card is for THAT card (same link, no new charge), whatever the model said.
+			if (deal && kind === "Cartão" && text.startsWith("[imagem:") && /^Pronto(! ✨|, atualizei o cartão)/.test(lastOut?.text ?? ""))
+				return siteEdit(env, deal, `${text}\nPõe essa foto no cartão.`, send, who, lastOut!.text);
+			// No photo yet: ask for one (and a line of his own) first; his answer makes the card, with the ask before it.
 			const broke = who.charge && (await balance(env.DB, who.contact)) < 1; // makeCard says it: no question first
-			if (!broke && !(await pendingPhoto(env, who.contact).catch(() => undefined))) return say(cardAsk());
-			return makeCard(env, [intent.feedback?.trim(), text].filter((v, i, a) => v && a.indexOf(v) === i).join("\n"), send, who);
+			const rev = [...history].reverse().findIndex((m) => m.direction === "out" && m.text.startsWith(CARD_ASK));
+			const at = rev < 0 ? -1 : history.length - 1 - rev;
+			// We asked already: our question, or the agent's own ("…também pode mandar uma foto dos dois").
+			const askedPhoto = (at >= 0 && at >= history.length - 6) || history.slice(-4).some((m) => m.direction === "out" && /\bfoto/i.test(m.text) && !m.text.startsWith("Pronto"));
+			if (!broke && !askedPhoto && !(await pendingPhoto(env, who.contact).catch(() => undefined))) return say(cardAsk());
+			const before = askedPhoto ? history.slice(0, at).reverse().find((m) => m.direction === "in")?.text : undefined;
+			return makeCard(env, [before, intent.feedback?.trim(), text].filter((v, i, a) => v && a.indexOf(v) === i).join("\n"), send, who);
 		}
 		case "hero_panel":
 			return say(panelText(await panelLink(env, who.contact, who.origin)));
@@ -263,8 +264,6 @@ export async function routed(env: Env, text: string, history: Message[], send: S
 
 // ---- editing the site from the chat (src/site/edit.ts). 5 edits included per site; undo is free.
 export const EDITS_OFFER = "As edições inclusas desse site";
-const YES = /^\s*(sim|s|quero|pode|bora|ok|claro|libera|manda)\b/i;
-const SEARCH = /\b(procur|pesquis|busc)\w*\b[^.]*\b(google|instagram|insta|internet)\b/i;
 const FAILED = "Não consegui mudar dessa vez, o site continua como tava. Me fala de outro jeito?";
 
 /**
@@ -277,7 +276,7 @@ export function withPhoto(feedback: string, history: Message[]): string {
 }
 
 /** feedback null = undo. `who.charge` false (playground): no quota. `before`: our last message (cards use it). */
-async function siteEdit(env: Env, site: Deal, feedback: string | null, send: Send, who: Who, before?: string): Promise<boolean> {
+async function siteEdit(env: Env, site: Deal, feedback: string | null, send: Send, who: Who, before?: string, search = false): Promise<boolean> {
 	const say = (text: string) => send({ text });
 	const link = siteBase(site.slug, who.origin);
 	try {
@@ -291,7 +290,7 @@ async function siteEdit(env: Env, site: Deal, feedback: string | null, send: Sen
 			return true;
 		}
 		// "corrige pra X, procura no Google e no Instagram": we can, so we do (the page remade from the profile found).
-		if (SEARCH.test(feedback)) {
+		if (search) {
 			const found = await findExisting(env, site.business, feedback);
 			if (found?.exists && found.instagram) {
 				await say(`Achei *${found.name ?? site.business}* (@${found.instagram}). Vou refazer a página com o que tá lá.`);

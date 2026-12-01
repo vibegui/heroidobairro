@@ -39,3 +39,11 @@ export function fakeR2() {
 	};
 }
 
+
+/** OpenRouter's answer to the agent (src/router.ts): a tool call for `intent`, or plain text for { action: "chat", reply }. */
+export function toolReply(intent: any): Response {
+	if (typeof intent === "string") return Response.json({ choices: [{ message: { content: intent } }] });
+	const { action, reply, ...args } = intent ?? {};
+	if (!action || action === "chat") return Response.json({ choices: [{ message: { content: reply ?? "ok" } }] });
+	return Response.json({ choices: [{ message: { content: null, tool_calls: [{ type: "function", function: { name: action, arguments: JSON.stringify(args) } }] } }] });
+}
