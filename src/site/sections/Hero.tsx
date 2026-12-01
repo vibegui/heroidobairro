@@ -57,7 +57,7 @@ const fit = (name: string) => {
  * card) · centered (no photo: color or texture) · minimal (type only) · poster (the name as a giant
  * poster on a field of the brand color, the photo tilted under it, the rating as a sticker; works
  * without a photo too) · collage (big name beside two overlapping tilted photos) · type (the name set
- * edge to edge with the photo as a pill between its words) · board (a lanchonete letter board: white
+ * edge to edge, the photo as a wide band under it) · board (a lanchonete letter board: white
  * letters on black felt, photo beside) · ticket (a perforated ticket: name and title on the stub,
  * rating/address/open-now on the tear-off) · cover (a newspaper or magazine cover: masthead, rules,
  * headline, photo with the address as its caption) · map (the street map full bleed with a card on it;
@@ -125,17 +125,13 @@ export default function Hero(p: Props) {
 		</>
 	);
 	if (v === "type") {
-		// The photo sits inside the name, after its first word (or after it, for one-word names).
-		const words = p.name.split(/\s+/);
-		const cut = Math.max(1, Math.ceil(words.length / 2) - (words.length > 2 ? 1 : 0));
-		const pill = p.photo && <img class="hero-pill" src={p.photo} alt="" fetchpriority="high" />;
+		// The photo as a wide band under the name (it used to be a pill inside the name: a thumbnail nobody could see).
 		return (
 			<section id="top" class={`hero hero-type${long}`} style={`--fit:${fit(p.name)}`}>
 				<div class="wrap hero-in">
 					{kind && <p class="hero-kind">{kind}</p>}
-					<h1>
-						{words.slice(0, cut).join(" ")} {pill} {words.slice(cut).join(" ")}
-					</h1>
+					<h1>{p.name}</h1>
+					{p.photo && <img class="hero-band" src={p.photo} alt="" fetchpriority="high" />}
 					<div class="hero-row">
 						<div>
 							{p.title && p.title !== p.name && <p class="hero-title">{p.title}</p>}
@@ -329,10 +325,11 @@ export const css = `
 .hero-collage .hero-pic{max-height:720px}
 .hero-collage .hero-pic2{left:-14%;bottom:-48px}
 }
-/* type: the name edge to edge, the photo as a pill inside it */
+/* type: the name edge to edge, the photo as a wide band under it */
 .hero-type{padding:var(--s7) 0 var(--s8)}
 .hero-type h1{max-width:none;font-size:min(150px,calc(var(--fit)*.82vw));line-height:.95;text-transform:var(--h-case)}
-.hero-pill{display:inline-block;height:.78em;width:1.7em;object-fit:cover;vertical-align:-.06em;border-radius:999px;margin:0 .04em}
+.hero-band{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;margin-top:var(--s5);border-radius:var(--img-r)}
+@media (min-width:860px){.hero-band{aspect-ratio:21/9}}
 .hero-row{display:grid;gap:var(--s5);margin-top:var(--s6);padding-top:var(--s5);border-top:1px solid var(--line-strong)}
 .hero-row .actions{margin-top:0}
 @media (min-width:860px){.hero-row{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:var(--s8);align-items:start}.hero-row .hero-title{margin-top:0}}
